@@ -108,4 +108,5 @@ Brian (2026-11-11): "For now ship the search bot as expert and queue the round 4
 - Example: `hard` at 500 simulations is weaker but visibly below `expert`.
 - Why it matters: A23 (strict ordering, gaps of 1.5) cannot be met as configured; Task 29 stays unticked. Details in `docs/open-items.md`.
 - Options: (a) `hard` = ISMCTS-500, `expert` = ISMCTS-10,000 + exact endgame, record the short gap; (b) keep the app's current budgets. Default: (a).
+- Card sent 2026-11-29.
 - Orchestrator (2026-11-10): default (a) taken; Brian may change it.
