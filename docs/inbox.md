@@ -6,6 +6,7 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 ## Open
 
 **Weighing the hidden cards by the history fixes most grading errors late in the deal. Regrade offline with it (research step 2)?** (Task 56)
+Card sent 2026-11-29
 - What it is: the PUCT-2000 grader now has `belief="history"`: each possible split of the
   hidden cards counts as much as it explains the earlier plays. On Task 54's spots where the
   split matters, up to 12 cards: right move 80 % → 88 %, loss 0.21 → 0.08 a decision, EV off by
