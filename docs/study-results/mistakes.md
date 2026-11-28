@@ -167,7 +167,7 @@ line; Task 43 may move it). A deal-seat **passes** with at least 3 sharp decisio
 - Grade noise (§2: 84 % repeatability) moves some seats across the line; the count is stable to
   a few percent, not to the exact seat.
 
-## 4. Task 50: branch exploration (method; results pending jobs 444-447)
+## 4. Task 50: branch exploration (jobs 444-447)
 
 Driver `experiments/branch_explore.py`, explorer `python/big2/teach/grading/branches.py`
 (game-agnostic), queue script `experiments/branch_explore_job.ps1`.
@@ -198,5 +198,49 @@ Driver `experiments/branch_explore.py`, explorer `python/big2/teach/grading/bran
   line (its bot took a 1 %-prior move early) to 62 % at 9 grades. The `net-t4.34` seat
   stayed at 0 %: at τ 4.34 the stand-in is close to uniform over dozens of legal moves, so
   that band cannot reach 90 % at any practical cap.
-- **Jobs** (cpu): 444 pilot (100 deal-seats, cap 80), 445 its report
+- **Jobs** (cpu, run from the big2-2 worktree): 444 pilot (100 deal-seats, cap 80), 445 its report
   (`runs/p6_branches/pilot/report.md`), 446 full run at cap 40, 447 its report.
+
+### Pilot (job 444: 100 deal-seats, cap 80; report job 445)
+
+Coverage a deal-seat: mean / 10th percentile / share reaching 90 % / mean graded decisions.
+Caps 20 and 40 are prefixes of the cap-80 run.
+
+| band | deal-seats | main line: coverage / graded | cap 20 | cap 40 | cap 80 | s a deal-seat (bots) |
+|---|---|---|---|---|---|---|
+| net-t4.34 | 15 | 0.2 % / 8.5 | 2.4 % / 0.0 % / 0.0 % / 20.0 | 3.3 % / 0.0 % / 0.0 % / 40.0 | 5.3 % / 0.0 % / 0.0 % / 80.0 | 87 (0) |
+| easy | 15 | 3.6 % / 7.6 | 32.4 % / 0.0 % / 0.0 % / 20.0 | 52.3 % / 13.9 % / 0.0 % / 38.7 | 63.8 % / 22.9 % / 0.0 % / 70.7 | 56 (0) |
+| medium | 14 | 1.0 % / 8.1 | 34.1 % / 0.0 % / 0.0 % / 18.0 | 54.3 % / 6.7 % / 0.0 % / 32.7 | 62.0 % / 6.7 % / 0.0 % / 55.6 | 42 (1) |
+| hard | 14 | 5.2 % / 9.9 | 28.1 % / 0.0 % / 0.0 % / 18.7 | 49.9 % / 15.7 % / 0.0 % / 35.9 | 64.8 % / 43.1 % / 0.0 % / 68.8 | 57 (1) |
+| net-t1 | 14 | 11.9 % / 8.5 | 38.0 % / 0.3 % / 0.0 % / 19.4 | 54.4 % / 6.4 % / 0.0 % / 36.1 | 68.0 % / 20.5 % / 0.0 % / 64.9 | 45 (0) |
+| expert | 14 | 17.4 % / 6.9 | 43.5 % / 0.1 % / 0.0 % / 17.6 | 49.8 % / 4.4 % / 0.0 % / 29.1 | 55.6 % / 7.7 % / 0.0 % / 46.6 | 57 (17) |
+| net | 14 | 29.5 % / 7.9 | 37.7 % / 1.9 % / 21.4 % / 16.6 | 51.9 % / 2.9 % / 21.4 % / 32.3 | 61.5 % / 13.2 % / 21.4 % / 61.4 | 46 (0) |
+| all | 100 | 9.7 % / 8.2 | 30.6 % / 0.0 % / 3.0 % / 18.6 | 44.8 % / 0.0 % / 3.0 % / 35.1 | 54.0 % / 2.4 % / 3.0 % / 64.2 | 56 (3) |
+
+Invalid trees 0; 0.95 s a new grade.
+
+**Cap: 40.** 90 % coverage is out of reach at any of the three caps (3 % of deal-seats reach
+it, all in bands where the main line alone nearly covers). Each doubling buys less: mean
+coverage 31 % -> 45 % (cap 20 -> 40, +14 points) -> 54 % (cap 80, +9 points for twice the
+grades). At 40 every band but `net-t4.34` covers about half of a bracket player's paths;
+`net-t4.34` (τ 4.34, near uniform over dozens of moves) stays under 10 % at any cap.
+
+### Full run (job 446: 2,046 deal-seats, cap 40; report job 447)
+
+| band | deal-seats | main line: coverage / graded | cap 40: mean / p10 / >= 90 % / graded | s a deal-seat (bots) |
+|---|---|---|---|---|
+| net-t4.34 | 375 | 0.6 % / 9.2 | 7.4 % / 0.0 % / 0.0 % / 40.0 | 42 (0) |
+| easy | 248 | 4.6 % / 7.4 | 52.4 % / 7.1 % / 0.8 % / 35.5 | 26 (0) |
+| medium | 291 | 6.2 % / 8.4 | 49.5 % / 4.8 % / 2.1 % / 35.0 | 27 (0) |
+| hard | 291 | 5.9 % / 8.6 | 55.5 % / 12.5 % / 0.7 % / 34.6 | 29 (1) |
+| net-t1 | 289 | 13.9 % / 7.8 | 53.7 % / 8.0 % / 1.0 % / 34.5 | 25 (0) |
+| expert | 258 | 8.9 % / 7.6 | 56.6 % / 10.4 % / 1.9 % / 33.6 | 33 (10) |
+| net | 294 | 21.7 % / 8.0 | 54.0 % / 9.8 % / 1.7 % / 35.9 | 27 (0) |
+| all | 2,046 | 8.6 % / 8.2 | 45.1 % / 0.0 % / 1.1 % / 35.8 | 30 (1) |
+
+At cap 20 (prefix) the bands sit at 31-39 % (net-t4.34 4.4 %). `trees.jsonl`: 2,046 lines,
+one per (band, deal, seat), 126,563 nodes, every tree passes `validate_tree`. 1.05 s a new
+grade; the run took 2.2 h on 8 threads (17 thread-hours, under the 75 estimated: about 28
+new grades a deal-seat, not 40, since main-line grades are reused and forced decisions are free).
+The file lives in the big2-2 worktree's `runs/p6_branches/full/` and is copied to the
+big2-workers worktree (gitignored, 152 MB). Task 44 fits `elo` on its nodes.
