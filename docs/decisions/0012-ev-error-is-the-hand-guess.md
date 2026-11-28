@@ -1,0 +1,12 @@
+# 0012: the grading error is the guess of the hidden cards; test the history weighting
+
+Date: 2026-11-29
+
+Settled with Brian on 2026-11-29. These points are closed; don't re-ask them.
+- **PUCT-2000's B3-02 grade (Q-heart 12.5 worse) is wrong** (Task 53). Weighted by the history, Q-heart is 1 point better. The search computes correctly for the deals it believes in. The belief network puts A-spade with seat 3 at 7 %, though the earlier plays make it certain, because it reads only the last 12 actions (`crates/big2/src/features.rs:49`).
+- **More simulations don't fix it** (Task 51: gain over the raw network +0.34 at 2,000, +0.28 at 4,000, +0.12 at 8,000). Brian stopped the search-budget work: "we already know the puct fails our task".
+- **The EV is inaccurate where the hidden cards matter, not elsewhere** (Task 55, 12 or fewer cards left). Where every hidden split gives the same best move, PUCT picks it 98.5 % of the time and its EV is exact where scores are fixed. Where the split matters, it picks the right move 80 % of the time.
+- **Face-up averaging is not the true hidden-card EV** (each deal is solved with every hand open). It is exact only where the hidden split can't change the result. Brian: "So even endgame solutions aren't exact" (agreed).
+- **Why J-club looked 15 points better without the history:** in deals where seat 1 holds A-spade and seat 3 holds J-spade, keeping Q-heart beats J-spade and saves about 30 points (deal 706: -14 vs -44). Those deals are ruled out by the earlier plays. Brian: "That actually makes a lot of sense".
+
+Next: Task 56 replaces the belief network with the history weighting (each hidden deal weighs how likely the earlier plays are under the playing policy) and tests it against the exact answers. The research is in `C:\Users\brian\.orchestrator\out\ev-research.md`. The regrade (35-50 thread-hours) and the phone version wait on its result. (Brian, 2026-11-29: "Go ahead")
