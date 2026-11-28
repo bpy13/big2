@@ -55,6 +55,7 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 - Options: (a) drop B3-02 (J♣ and Q♥ are 1 point apart: no clear answer); (b) keep it with Q♥
   best and J♣ "good"; (c) as (a), plus a task that reweights the other 35 puzzles by their own
   history likelihood to find the ones with the same flaw. Default: (c).
+- Card sent 2026-11-29.
 
 ## Answered
 
