@@ -6,6 +6,7 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 ## Open
 
 **Where the hidden cards cannot change the answer, the bot is right. Anything to do with that?** (Task 55)
+Card sent 2026-11-29 (information only, relayed in chat)
 - What it is: your question on Task 54's positions: where the best move is the same in every
   possible split of the hidden cards, does the bot get it right, and its EV? Every split was
   solved. Up to 12 cards: 200 of 300 spots have one best move in every split; the raw network
