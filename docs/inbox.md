@@ -87,6 +87,7 @@ Card sent 2026-11-29 (information only, relayed in chat)
 - Card sent 2026-11-29.
 
 **Late in the deal the bot is mostly right but not exact. Train on exact endgame answers?** (Task 54)
+Card sent 2026-11-29 (with the B3-02 card; Task 56 since tests the history weighting first)
 - What it is: 300 late decisions per band from the hour-24 network's own games, each checked
   against the exact answer (every hidden-hand deal solved, weighted by how likely it makes the
   plays so far). Up to 12 cards left in all hands: the raw network picks a best move 87.7 % of
