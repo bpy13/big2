@@ -1,6 +1,7 @@
 # Board
 
 ## Workers
+- slot 1: Task 55 (certain spots), building
 
 ## Results
 - Task 54 (slot 1, 2026-11-29): **done**, entry in the inbox. Exact late-deal truth, 300 net-t1 decisions a band: up to 12 cards network right move 87.7 %, loss 0.14, EV error +0.02 (abs 0.96); puct2000 92.3 %, 0.07, +0.07 (abs 0.71). 13-16 (job 450): network 80.7 %, 0.17, -0.07 (abs 1.61); puct2000 83.0 %, 0.13, +0.02 (abs 1.42); 14 s a position mean (0.45 s up to 12). 17-20 cost only. `docs/study-results/endgame-accuracy.md`. No paid API spend.
