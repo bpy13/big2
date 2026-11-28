@@ -1,0 +1,61 @@
+﻿rules RuleSet { straights: WithLowTwos, flush_order: RankFirst, pass_rule: MayReenter, scoring: Tiered, last_card_duty: true, four_card_plays: false }
+  seat 0: 3c 4c 5c 6d 7d 9s Tc Jc Qh
+  seat 1: 3h 4h 5s 6c Qd As
+  seat 2: 8c 8h 8s
+  seat 3: 4s Js
+legal: ["Jc", "Qh", "pass"]
+Jc: scores [-14, 2, 2, 10], winner seat 3 (278.5 s)
+    seat 1: pass             hands after: 3c 4c 5c 6d 7d 9s Tc Qh | 3h 4h 5s 6c Qd As | 8c 8h 8s | 4s Js
+    seat 2: pass             hands after: 3c 4c 5c 6d 7d 9s Tc Qh | 3h 4h 5s 6c Qd As | 8c 8h 8s | 4s Js
+    seat 3: Js               hands after: 3c 4c 5c 6d 7d 9s Tc Qh | 3h 4h 5s 6c Qd As | 8c 8h 8s | 4s
+    seat 0: Qh               hands after: 3c 4c 5c 6d 7d 9s Tc | 3h 4h 5s 6c Qd As | 8c 8h 8s | 4s
+    seat 1: As               hands after: 3c 4c 5c 6d 7d 9s Tc | 3h 4h 5s 6c Qd | 8c 8h 8s | 4s
+    seat 2: pass             hands after: 3c 4c 5c 6d 7d 9s Tc | 3h 4h 5s 6c Qd | 8c 8h 8s | 4s
+    seat 3: pass             hands after: 3c 4c 5c 6d 7d 9s Tc | 3h 4h 5s 6c Qd | 8c 8h 8s | 4s
+    seat 0: pass             hands after: 3c 4c 5c 6d 7d 9s Tc | 3h 4h 5s 6c Qd | 8c 8h 8s | 4s
+    seat 1: 3h               hands after: 3c 4c 5c 6d 7d 9s Tc | 4h 5s 6c Qd | 8c 8h 8s | 4s
+    seat 2: 8s               hands after: 3c 4c 5c 6d 7d 9s Tc | 4h 5s 6c Qd | 8c 8h | 4s
+    seat 3: pass             hands after: 3c 4c 5c 6d 7d 9s Tc | 4h 5s 6c Qd | 8c 8h | 4s
+    seat 0: 9s               hands after: 3c 4c 5c 6d 7d Tc | 4h 5s 6c Qd | 8c 8h | 4s
+    seat 1: Qd               hands after: 3c 4c 5c 6d 7d Tc | 4h 5s 6c | 8c 8h | 4s
+    seat 2: pass             hands after: 3c 4c 5c 6d 7d Tc | 4h 5s 6c | 8c 8h | 4s
+    seat 3: pass             hands after: 3c 4c 5c 6d 7d Tc | 4h 5s 6c | 8c 8h | 4s
+    seat 0: pass             hands after: 3c 4c 5c 6d 7d Tc | 4h 5s 6c | 8c 8h | 4s
+    seat 1: 4h               hands after: 3c 4c 5c 6d 7d Tc | 5s 6c | 8c 8h | 4s
+    seat 2: pass             hands after: 3c 4c 5c 6d 7d Tc | 5s 6c | 8c 8h | 4s
+    seat 3: 4s               hands after: 3c 4c 5c 6d 7d Tc | 5s 6c | 8c 8h | 
+
+Qh: scores [-44, 12, 12, 20], winner seat 3 (118.2 s)
+    seat 1: As               hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 3h 4h 5s 6c Qd | 8c 8h 8s | 4s Js
+    seat 2: pass             hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 3h 4h 5s 6c Qd | 8c 8h 8s | 4s Js
+    seat 3: pass             hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 3h 4h 5s 6c Qd | 8c 8h 8s | 4s Js
+    seat 0: pass             hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 3h 4h 5s 6c Qd | 8c 8h 8s | 4s Js
+    seat 1: 3h               hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 4h 5s 6c Qd | 8c 8h 8s | 4s Js
+    seat 2: 8c               hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 4h 5s 6c Qd | 8h 8s | 4s Js
+    seat 3: Js               hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 4h 5s 6c Qd | 8h 8s | 4s
+    seat 0: pass             hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 4h 5s 6c Qd | 8h 8s | 4s
+    seat 1: Qd               hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 4h 5s 6c | 8h 8s | 4s
+    seat 2: pass             hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 4h 5s 6c | 8h 8s | 4s
+    seat 3: pass             hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 4h 5s 6c | 8h 8s | 4s
+    seat 0: pass             hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 4h 5s 6c | 8h 8s | 4s
+    seat 1: 4h               hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 5s 6c | 8h 8s | 4s
+    seat 2: pass             hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 5s 6c | 8h 8s | 4s
+    seat 3: 4s               hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 5s 6c | 8h 8s | 
+
+pass: scores [-43, 9, 13, 21], winner seat 3 (74.2 s)
+    seat 1: Qd               hands after: 3c 4c 5c 6d 7d 9s Tc Jc Qh | 3h 4h 5s 6c As | 8c 8h 8s | 4s Js
+    seat 2: pass             hands after: 3c 4c 5c 6d 7d 9s Tc Jc Qh | 3h 4h 5s 6c As | 8c 8h 8s | 4s Js
+    seat 3: pass             hands after: 3c 4c 5c 6d 7d 9s Tc Jc Qh | 3h 4h 5s 6c As | 8c 8h 8s | 4s Js
+    seat 0: Qh               hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 3h 4h 5s 6c As | 8c 8h 8s | 4s Js
+    seat 1: As               hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 3h 4h 5s 6c | 8c 8h 8s | 4s Js
+    seat 2: pass             hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 3h 4h 5s 6c | 8c 8h 8s | 4s Js
+    seat 3: pass             hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 3h 4h 5s 6c | 8c 8h 8s | 4s Js
+    seat 0: pass             hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 3h 4h 5s 6c | 8c 8h 8s | 4s Js
+    seat 1: 3h               hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 4h 5s 6c | 8c 8h 8s | 4s Js
+    seat 2: 8c               hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 4h 5s 6c | 8h 8s | 4s Js
+    seat 3: Js               hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 4h 5s 6c | 8h 8s | 4s
+    seat 0: pass             hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 4h 5s 6c | 8h 8s | 4s
+    seat 1: pass             hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 4h 5s 6c | 8h 8s | 4s
+    seat 2: pass             hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 4h 5s 6c | 8h 8s | 4s
+    seat 3: 4s               hands after: 3c 4c 5c 6d 7d 9s Tc Jc | 4h 5s 6c | 8h 8s | 
+

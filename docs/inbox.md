@@ -37,6 +37,25 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
   take only the trivial rule, accuracy and rating. Default: (a).
 - Card sent 2026-11-28 (orchestrator).
 
+**B3-02: Q♥ is not a blunder. Drop it from the puzzles, or keep it with J♣ and Q♥ both graded good?** (Task 53)
+- What it is: an exact solve of B3-02 (seat 0 to beat 10♠, holding 3♣ 4♣ 5♣ 6♦ 7♦ 9♠ 10♣ J♣ Q♥).
+  With the real hands: J♣ -40, Q♥ **-39**, pass -46. Over all 4,620 possible deals of the hidden
+  cards, weighted by how likely each makes the earlier plays (the net-t1 policy all seats used):
+  J♣ -40.0, Q♥ **-39.0**, pass -46.0. So Q♥ is 1 point better, not 12.5 worse.
+- Example: why the grade said -12.5. Its belief network puts A♠ with seat 3 only 7 % of the time
+  (uniform would give 18 %). The history makes it certain: seat 1 passed on your A♥ (with A♠ it
+  almost always beats it), and seat 3 led 10♠ with three cards left. With A♠ in seat 1's hand
+  instead, J♣ would be about 30 points better, because Q♥ is needed later to beat seat 3's J♠.
+  The grade's search is fine: with the same belief the exact answer is also about -15.
+  Your club-flush point: the flush is never played in any exact line, because seat 3 goes out
+  within two plays (A♠, then 4♠). Q♥'s edge is only that seat 1 cannot overtake it with J♠
+  (Q♦ is lower), so seat 1 keeps 6 cards. Details: `docs/study-results/b3-02-exact.md`.
+- Why it matters: the puzzle teaches the wrong answer, and other late-deal puzzles where a pass
+  or a low lead gives away the top card may share the flaw.
+- Options: (a) drop B3-02 (J♣ and Q♥ are 1 point apart: no clear answer); (b) keep it with Q♥
+  best and J♣ "good"; (c) as (a), plus a task that reweights the other 35 puzzles by their own
+  history likelihood to find the ones with the same flaw. Default: (c).
+
 ## Answered
 
 **Keep the hour-24 self-play network for `expert`, or keep the old one?** (Task 36)

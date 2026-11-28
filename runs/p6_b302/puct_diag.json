@@ -1,0 +1,32 @@
+{
+ "network prior": {
+  "Qh": 0.2764,
+  "Jc": 0.7188,
+  "pass": 0.0048
+ },
+ "reference: net belief, 2000 sims, seed 0": {
+  "Jc": -13.08,
+  "Qh": -25.8,
+  "pass": -22.59
+ },
+ "net belief, seed 1": {
+  "Jc": -13.44,
+  "Qh": -25.05,
+  "pass": -22.5
+ },
+ "net belief, 20000 sims": {
+  "Jc": -10.48,
+  "Qh": -26.99,
+  "pass": -19.94
+ },
+ "uniform belief (rules mask), 2000 sims": {
+  "Jc": -15.13,
+  "Qh": -29.0,
+  "pass": -27.44
+ },
+ "uniform belief (rules mask), 20000 sims": {
+  "Jc": -14.16,
+  "Qh": -30.93,
+  "pass": -27.68
+ }
+}
