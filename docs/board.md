@@ -1,6 +1,7 @@
 # Board
 
 ## Workers
+- slot 1: Task 56 (history-weighted PUCT grader), building
 
 ## Results
 - Task 55 (slot 1, 2026-11-29): **done**, entry in the inbox. Every hidden split solved face up on Task 54's positions. Up to 12 cards: 200/300 move-certain (26 also score-certain), right move network 95.5 %, puct2000 98.5 %, loss 0.01; in the 26, both 100 %, EV error network -0.26 (abs 0.41), puct 0.00. 13-16: 68/300 certain (2 score-certain, 26 unresolved at 240 s), both 98.5 %. Uncertain spots: right 69-80 %, loss 0.2-0.4. `docs/study-results/endgame-accuracy.md` §4. 3.3 thread-h, run directly. No paid API spend.
