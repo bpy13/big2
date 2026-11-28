@@ -21,7 +21,7 @@ move. (b) PUCT-2000 as grading ran it (belief net, 2,000 simulations per option,
 information-set endgame at <= 12 hidden cards and <= 10 in all hands): its pick and its EV.
 
 Program: `crates/search/examples/endgame_accuracy.rs`; selection and report:
-`experiments/endgame_accuracy.py`; data `runs/p6_endgame/`.
+`experiments/endgame_accuracy.py`; data `runs/p6_endgame/` (in the big2-2 worktree, `.worktrees/.worktrees/big2-2`).
 
 **Scope (orchestrator's call, 2026-11-29, Brian: "Taking this much resource is unrealistic"):**
 bands up to 12 and 13-16 only; 17-20 is reported as timing and cost only (§3). 21-24 was out
@@ -36,11 +36,20 @@ own move minus that move's exact value (+ = too hopeful). ± is the 95 % range o
 |---|---|---|---|---|---|---|---|
 | up to 12 | 300 | network | 87.7 % | 0.14 ± 0.06 | +0.02 ± 0.19 | 0.96 | 92.7 % |
 | up to 12 | 300 | puct2000 | 92.3 % | 0.07 ± 0.04 | +0.07 ± 0.14 | 0.71 | 95.3 % |
-| 13-16 | 300 | network | queue job 450 | | | | |
-| 13-16 | 300 | puct2000 | queue job 450 | | | | |
+| 13-16 | 300 | network | 80.7 % | 0.17 ± 0.08 | -0.07 ± 0.28 | 1.61 | 88.3 % |
+| 13-16 | 300 | puct2000 | 83.0 % | 0.13 ± 0.07 | +0.02 ± 0.24 | 1.42 | 89.7 % |
 
 Up to 12 cards: PUCT used its exact endgame in 56 % of these decisions and still picks a wrong
 move in 7.7 %: its endgame weights the deals by the belief net, not by the history.
+
+13-16 cards (queue job 450): PUCT never reaches its exact endgame here, and its edge over the
+raw network shrinks to 2.3 points of right-move rate. 42 of the 300 positions held less than
+99 % of the weight solved within 60 s (27 under 90 %, 7 under 50 %, lowest 31 %); for those the
+rest comes from the paired 30-deal tail. Its 95 % range on a move's exact value is ±0.01
+median, ±0.07 at the 90th percentile and ±0.74 at worst, small beside the bots' errors.
+Worst for both bots (13-16): `1255300008-48`, 15 cards left, seat 0 to beat 3♥ holding
+3♣ 4♦ 9♣ J♦ J♣: J♦ is best (+2.9); the network plays 9♣ (-3.0, its EV +5.0), PUCT 4♦ (-4.0,
+its EV +4.4), losses 5.9 and 6.9.
 
 The 5 worst positions per band and bot, in plain words: `runs/p6_endgame/report.md`. Worst
 for both bots (up to 12): `1255300271-42`, 9 cards left, seat 2 leads holding 8♥ 10♦ J♥
@@ -52,7 +61,10 @@ PUCT EV +3.0); J♥ is best (+1.0), loss 2.9.
 | cards left | deals (median) | deals for 90 % of weight (median) | deals solved (median) | s a position median / mean / max |
 |---|---|---|---|---|
 | up to 12 | 105 | 4 | 9 | 0.09 / 0.45 / 10.2 |
-| 13-16 | queue job 450 | | | |
+| 13-16 | 2,520 | 28 | 81 | 2.14 / 14.4 / 62.6 |
+
+13-16: 43 of 300 positions hit the 60 s cap (then the sampled tail). Job 450 took 11.5 min wall
+on the cpu lane for all 300.
 
 Pilot, 13-16 (6 positions): 0.0-1.5 s to solve one deal (all moves); one position (84,084 deals,
 222 for 90 % of the weight) reached 61 % in 60 s and needed the sampled tail.

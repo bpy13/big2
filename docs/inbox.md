@@ -57,6 +57,26 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
   history likelihood to find the ones with the same flaw. Default: (c).
 - Card sent 2026-11-29.
 
+**Late in the deal the bot is mostly right but not exact. Train on exact endgame answers?** (Task 54)
+- What it is: 300 late decisions per band from the hour-24 network's own games, each checked
+  against the exact answer (every hidden-hand deal solved, weighted by how likely it makes the
+  plays so far). Up to 12 cards left in all hands: the raw network picks a best move 87.7 % of
+  the time and loses 0.14 points a decision; PUCT-2000 (the new expert) 92.3 %, 0.07. At 13-16
+  cards: network 80.7 %, 0.17; PUCT 83.0 %, 0.13. EV error is near zero on average (within
+  ±0.3) but off by 1.0-1.6 points per position (mean absolute; network 0.96 / 1.61, PUCT
+  0.71 / 1.42). Details: `docs/study-results/endgame-accuracy.md`.
+- Example: 15 cards left, you hold 3♣ 4♦ 9♣ J♦ J♣ and must beat 3♥. J♦ is best (+2.9). The
+  network plays 9♣ (-3.0) and thinks it is worth +5.0; PUCT plays 4♦ (-4.0).
+- Why it matters: exact answers are cheap here (0.45 s a position up to 12 cards, 14 s at
+  13-16, one thread), so about 100,000 exact training positions cost ~12 CPU-hours up to 12
+  cards, ~400 at 13-16; from 17 cards they cost 0.04-100 CPU-hours each, so exact labels stop at
+  16. The gain on offer is small (0.1-0.2 points a late decision); whether better late values
+  carry back to earlier play is untested. The truth credits the mover with seeing the cards
+  later in the deal, so it is slightly optimistic.
+- Options: (a) a task that fine-tunes the network on exact labels up to 12 cards (~12 CPU-h,
+  plus a few GPU-h) and checks its play against today's network; (b) the same up to 16 cards
+  (~400 CPU-h); (c) no training on exact endgames for now. Default: (a).
+
 ## Answered
 
 **Keep the hour-24 self-play network for `expert`, or keep the old one?** (Task 36)
