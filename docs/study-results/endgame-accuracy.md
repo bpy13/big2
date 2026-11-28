@@ -145,3 +145,59 @@ B positions where a bot errs (no wrong move; EV off by 1 point or more, all the 
 Program: `crates/search/examples/certain_spots.rs` (`lines` mode for the solved lines);
 report: `experiments/certain_spots.py`; data `runs/p6_certain/`. Cost: 4.5 thread-min up to 12
 cards, 3.2 thread-h at 13-16 (26 minutes on 8 threads, run directly). No paid API spend.
+
+## 5. History weighting (plan Task 56)
+
+The PUCT-2000 grader with the history rule in place of the belief network: every deal of the
+cards the mover cannot see weighs the product, over every earlier decision of the other seats,
+of the hour-24 network's prior (temperature 1) of the move actually played with that deal's
+cards; a move the deal makes illegal weighs 0; no tempering. `analyze(..., belief="history")`
+(PUCT only; the PUCT network is the policy): every deal is listed when there are at most
+`history_max_deals` (default 200,000; always the case here), else `belief_candidates` uniform
+deals are drawn and weighted. The same weights go into the exact information-set endgame.
+Everything else as Task 42 graded: 2,000 simulations per option, c_puct 2.5, exact endgame at
+<= 12 hidden and <= 10 cards in all hands, same options and seed per decision.
+
+Same 300 positions a band and truth as §1. Right move and loss are against the
+history-weighted exact values of §1 for every class (so class A differs a little from §4,
+which counted a move right if it was best in every split). EV error as §1.
+
+| cards left | spots | n | grader | right move | mean loss | EV error (mean) | EV error (mean abs) | s a decision (median / mean) |
+|---|---|---|---|---|---|---|---|---|
+| up to 12 | all | 300 | belief net | 92.3 % | 0.07 ± 0.04 | +0.07 ± 0.14 | 0.71 | 0.05 / 0.09 |
+| up to 12 | all | 300 | history | 94.3 % | 0.03 ± 0.03 | +0.01 ± 0.04 | 0.10 | 0.13 / 0.40 |
+| up to 12 | split does not matter (A) | 200 | belief net | 98.5 % | 0.01 ± 0.01 | +0.05 ± 0.13 | 0.43 | 0.03 / 0.06 |
+| up to 12 | split does not matter (A) | 200 | history | 97.5 % | 0.01 ± 0.01 | -0.03 ± 0.04 | 0.06 | 0.08 / 0.33 |
+| up to 12 | split matters (C) | 100 | belief net | 80.0 % | 0.21 ± 0.12 | +0.09 ± 0.34 | 1.28 | 0.13 / 0.15 |
+| up to 12 | split matters (C) | 100 | history | **88.0 %** | 0.08 ± 0.07 | +0.09 ± 0.09 | 0.19 | 0.21 / 0.54 |
+| 13-16 | all | 300 | belief net | 83.0 % | 0.13 ± 0.07 | +0.02 ± 0.24 | 1.42 | 0.27 / 0.33 |
+| 13-16 | all | 300 | history | 86.7 % | 0.07 ± 0.05 | +0.10 ± 0.14 | 0.60 | 4.26 / 6.39 |
+| 13-16 | split does not matter (A) | 68 | belief net | 98.5 % | 0.00 | -0.52 ± 0.47 | 1.00 | 0.15 / 0.20 |
+| 13-16 | split does not matter (A) | 68 | history | 98.5 % | 0.00 | -0.02 ± 0.15 | 0.25 | 2.34 / 5.59 |
+| 13-16 | split matters (C) | 206 | belief net | 75.7 % | 0.18 ± 0.10 | +0.25 ± 0.30 | 1.64 | 0.32 / 0.38 |
+| 13-16 | split matters (C) | 206 | history | **81.1 %** | 0.10 ± 0.07 | +0.15 ± 0.19 | 0.76 | 4.26 / 5.82 |
+| 13-16 | open (§4) | 26 | belief net | 100 % | 0.00 | -0.35 ± 0.67 | 0.73 | 0.26 / 0.26 |
+| 13-16 | open (§4) | 26 | history | 100 % | 0.00 | +0.01 ± 0.18 | 0.21 | 9.93 / 13.01 |
+
+Paired, where the split matters: up to 12, the history grader is right where the belief net was
+wrong on 13 positions and the reverse on 5 (sign test p ≈ 0.10); loss cut 0.13 ± 0.11 a
+decision, mean absolute EV error cut 1.09 ± 0.22. At 13-16: 25 against 14 (p ≈ 0.11), loss cut
+0.09 ± 0.12, EV error cut 0.88 ± 0.25. Every wrong move left (17 up to 12, 40 at 13-16) comes
+from the search, none from the exact endgame (with history weights it reproduces the truth);
+5 and 11 of them lose more than 0.5 points, worst 2.7 and 7.0.
+
+**B3-02** (10 seeds, 2,000 simulations a move): Q♥ - J♣ = **+0.97 ± 0.03** (J♣ -39.97,
+Q♥ -39.00, pass -45.95; exact +1.0, belief net -12.5); 0.53 s a move, ESS 5.1 deals.
+
+**Time.** Weighing the deals costs 0.33 s median (0.56 mean) a position at 13-16 and almost
+nothing up to 12. The grader rebuilds the weights in each of its root-fixed searches (one per
+graded option, about 9 a decision), which makes up most of the 4.3 s median; built once per
+decision it would cost about 0.3 s more than today's grader.
+
+**Verdict.** Pass. Where the split matters, up to 12 cards the right-move rate rises from 80 %
+to 88 % and the loss falls by 60 %; B3-02 puts Q♥ 1.0 point above J♣, as the exact answer.
+The EV error falls by a factor 3-7 in every class. The 13-16 band gains less (76 % to 81 %).
+
+Program: `analyze(belief="history")` (`crates/pybind/src/lib.rs`, `HistoryLik`), driver and
+report `experiments/history_belief.py`, data `runs/p6_history/`. Cost: 4.6 min on 8 workers
+(run directly), about 0.6 thread-hours. No paid API spend.

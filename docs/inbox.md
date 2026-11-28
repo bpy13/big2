@@ -5,6 +5,17 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 
 ## Open
 
+**Weighing the hidden cards by the history fixes most grading errors late in the deal. Regrade offline with it (research step 2)?** (Task 56)
+- What it is: the PUCT-2000 grader now has `belief="history"`: each possible split of the
+  hidden cards counts as much as it explains the earlier plays. On Task 54's spots where the
+  split matters, up to 12 cards: right move 80 % → 88 %, loss 0.21 → 0.08 a decision, EV off by
+  0.19 instead of 1.28. At 13-16 cards: 76 % → 81 %, EV off 0.76 instead of 1.64.
+- Example: B3-02: Q♥ now 0.97 ± 0.03 points above J♣ (exact +1.0; before -12.5).
+- Why it matters: grades and puzzles built on today's belief network carry these errors; the
+  cost is about 0.3 s more a decision. Details: `docs/study-results/endgame-accuracy.md` §5.
+- Options: (a) a task for step 2: regrade Task 42's decisions and the puzzles with the history
+  rule (exact answers up to 16 cards), 35-50 thread-hours; (b) not now. Default: (a).
+
 **Where the hidden cards cannot change the answer, the bot is right. Anything to do with that?** (Task 55)
 Card sent 2026-11-29 (information only, relayed in chat)
 - What it is: your question on Task 54's positions: where the best move is the same in every

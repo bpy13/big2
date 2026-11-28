@@ -80,3 +80,54 @@ def test_root_move_spends_the_whole_budget_on_one_move() -> None:
     other = next(1 << c for c in range(52) if not held >> c & 1)
     with pytest.raises(ValueError):  # a card the seat does not hold
         analyze(s, algorithm="puct", net=str(NET), iterations=10, root_move=other)
+
+
+REVIEW = ROOT / "runs" / "p6_mistakes" / "review36-regraded.json"
+
+
+def _b302() -> Big2State:
+    """B3-02 (deal 5574300040, turn 41): seat 0 to beat 10♠ (plan Task 53)."""
+    import json
+
+    rec = next(r for r in json.loads(REVIEW.read_text()) if r["id"] == "B3-02")
+    s = Big2State.new_deal(seed=5574300040)
+    for a in rec["history"]:
+        s.apply(0 if a == "pass" else parse_cards(a))
+    return s
+
+
+@pytest.mark.skipif(not (NET.exists() and REVIEW.exists()), reason="network or review file missing")
+def test_history_belief_finds_b302_exact_answer() -> None:
+    """Task 56: weighing every deal by the history gives Task 53's exact answer on B3-02
+    (J♣ -40, Q♥ -39, pass -46), where the belief net put Q♥ 12.5 points behind."""
+    s = _b302()
+    kw = dict(algorithm="puct", net=str(NET), c_puct=2.5, iterations=500, seed=1, belief="history")
+    ev = {
+        m: analyze(s, root_move=parse_cards(m) if m != "pass" else 0, **kw)["moves"][0][
+            "mean_score"
+        ]
+        for m in ("Jc", "Qh", "pass")
+    }
+    assert ev["Qh"] == pytest.approx(-39.0, abs=0.5)
+    assert ev["Jc"] == pytest.approx(-40.0, abs=0.5)
+    assert ev["pass"] == pytest.approx(-46.0, abs=0.5)
+    # Too many deals to list: weighted uniform draws instead, the same answer.
+    drawn = {
+        m: analyze(s, root_move=parse_cards(m), history_max_deals=0, belief_candidates=8192, **kw)[
+            "moves"
+        ][0]["mean_score"]
+        for m in ("Jc", "Qh")
+    }
+    assert drawn["Qh"] > drawn["Jc"]
+
+
+@pytest.mark.skipif(not NET.exists(), reason="network file missing")
+def test_history_belief_needs_puct_and_a_network() -> None:
+    s = Big2State.new_deal(seed=11)
+    with pytest.raises(ValueError, match="puct"):
+        analyze(s, iterations=10, belief="history")
+    with pytest.raises(ValueError, match="net"):
+        analyze(s, algorithm="puct", iterations=10, belief="history")
+    s.apply(s.legal_actions()[0])
+    r = analyze(s, algorithm="puct", net=str(NET), iterations=50, belief="history")
+    assert r["belief_ess"] >= 1.0
