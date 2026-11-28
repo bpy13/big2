@@ -1,9 +1,9 @@
 # Board
 
 ## Workers
-- slot 1: Task 55 (certain spots), building
 
 ## Results
+- Task 55 (slot 1, 2026-11-29): **done**, entry in the inbox. Every hidden split solved face up on Task 54's positions. Up to 12 cards: 200/300 move-certain (26 also score-certain), right move network 95.5 %, puct2000 98.5 %, loss 0.01; in the 26, both 100 %, EV error network -0.26 (abs 0.41), puct 0.00. 13-16: 68/300 certain (2 score-certain, 26 unresolved at 240 s), both 98.5 %. Uncertain spots: right 69-80 %, loss 0.2-0.4. `docs/study-results/endgame-accuracy.md` §4. 3.3 thread-h, run directly. No paid API spend.
 - Task 54 (slot 1, 2026-11-29): **done**, entry in the inbox. Exact late-deal truth, 300 net-t1 decisions a band: up to 12 cards network right move 87.7 %, loss 0.14, EV error +0.02 (abs 0.96); puct2000 92.3 %, 0.07, +0.07 (abs 0.71). 13-16 (job 450): network 80.7 %, 0.17, -0.07 (abs 1.61); puct2000 83.0 %, 0.13, +0.02 (abs 1.42); 14 s a position mean (0.45 s up to 12). 17-20 cost only. `docs/study-results/endgame-accuracy.md`. No paid API spend.
 - Task 50 (slot 1, 2026-11-29): **done**. Cap fixed at 40 (pilot mean coverage 31 / 45 / 54 % at caps 20 / 40 / 80; 90 % reached by 3 % of seats at any cap). Full run: 2,046 deal-seat trees, 126,563 nodes, all valid; mean coverage 45 % (bands 50-57 %, `net-t4.34` 7 %), 17 thread-hours. `runs/p6_branches/full/trees.jsonl` (gitignored; big2-2 and big2-workers worktrees). Grades are PUCT-2000 + belief net, so they inherit whatever Brian picks for Task 44. Jobs 444-447. `docs/study-results/mistakes.md` §4. No paid API spend.
 - Task 54 (slot 2, 2026-11-29): built and queued, **not ticked**. Up to 12 cards (300 net-t1 decisions, exact history-weighted truth): network right move 87.7 %, mean loss 0.14, EV error +0.02 (abs 0.96); puct2000 92.3 %, 0.07, +0.07 (abs 0.71). 13-16: cpu job 450 (`jobq.ps1 log 450`). 17-20 cost only (orchestrator's call): 4-45 s a deal, 0.04-100 CPU-h a position exact. `docs/study-results/endgame-accuracy.md`. No paid API spend.

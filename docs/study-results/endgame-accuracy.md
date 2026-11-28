@@ -85,3 +85,63 @@ Pilot of 6 positions (`runs/p6_endgame/pilot/exact-17-20.jsonl`, 240 s budget ea
 One exact deal costs 4-45 s at 17-20 cards (B3-02, 20 cards: 25-50 s a move). Exact truth is
 0.04 to 100 CPU-hours a position; with 40 sampled deals instead, about 15 min a position, so
 300 positions ≈ 75-100 CPU-hours. Up to 16 cards exact truth costs seconds a position.
+
+## 4. Certain spots (plan Task 55)
+
+Brian (2026-11-29): on the spots where the hidden cards cannot change the answer, does the bot
+pick the right move and give the right EV? Same 300 positions a band as §1. For each, every
+split of the cards the mover cannot see that is consistent with the history (every earlier
+move legal with those cards) is solved face up, every legal move (Task 53's solver).
+
+* **A, move-certain:** some move is best (or tied best) in every split. Right move: the bot's
+  move is one of those.
+* **B, move-and-score certain** (part of A): every legal move has one score in every split, so
+  its value is exact with no weighting. EV error: the bot's EV of its move minus that score.
+* **C, the rest.** Points lost in A use the history-weighted value over all splits; in C,
+  Task 54's value (§1).
+
+A position stops at the first split that leaves no move best in every split (class C); 13-16
+positions still move-certain after 240 s are left out (26 "open"). The all-split weighted
+values agree with Task 54's to within 0.02 points on every A position.
+
+| cards left | n | A (incl. B) | of which B | C | open |
+|---|---|---|---|---|---|
+| up to 12 | 300 | 200 | 26 | 100 | 0 |
+| 13-16 | 300 | 68 | 2 | 206 | 26 |
+
+| cards left | class | bot | right move | mean loss | EV error (mean) | EV error (mean abs) |
+|---|---|---|---|---|---|---|
+| up to 12 | A (200) | network | 95.5 % | 0.01 ± 0.02 | | |
+| up to 12 | A (200) | puct2000 | 98.5 % | 0.01 ± 0.01 | | |
+| up to 12 | B (26) | network | 100 % | 0 | -0.26 ± 0.38 | 0.41 |
+| up to 12 | B (26) | puct2000 | 100 % | 0 | 0.00 | 0.00 |
+| up to 12 | C (100) | network | 69.0 % | 0.39 ± 0.18 | | |
+| up to 12 | C (100) | puct2000 | 80.0 % | 0.21 ± 0.12 | | |
+| 13-16 | A (68) | network | 98.5 % | 0.00 | | |
+| 13-16 | A (68) | puct2000 | 98.5 % | 0.00 | | |
+| 13-16 | B (2) | network | 100 % | 0 | 0.00 | 0.00 |
+| 13-16 | B (2) | puct2000 | 100 % | 0 | 0.00 | 0.00 |
+| 13-16 | C (206) | network | 71.8 % | 0.25 ± 0.12 | | |
+| 13-16 | C (206) | puct2000 | 75.7 % | 0.18 ± 0.10 | | |
+
+Reading: two thirds of the up-to-12 spots (and a quarter of 13-16) have one answer whatever
+the hidden cards, and there both bots nearly always find it; the few misses cost almost
+nothing (they are best in all but a few unlikely splits). The losses of §1 come almost all
+from class C, where the answer depends on who holds what. In B, PUCT's EV is exact (its exact
+endgame applies); the network's value head is off by 0.41 points on average, up to 4.1.
+
+B positions where a bot errs (no wrong move; EV off by 1 point or more, all the network):
+
+- `1255300210-58`, 11 cards left, seat 2 leads holding 3♥ 5♦ 6♦ 6♣ 10♦ J♦ Q♣ (seat 0 6♠ 9♦,
+  seat 1 5♣, seat 3 8♣). Every move scores 0. The network leads 6♦ 6♣ and thinks it is worth
+  -4.1: nobody can beat the pair, seat 2 runs Q♣, J♦, 10♦, 5♦, seat 3 beats 5♦ with 8♣ and
+  goes out; seat 2 is left with 3♥.
+- `1255300210-54`, the same deal a turn earlier (12 cards left), seat 2 to beat 7♣: the network
+  plays A♦ (EV -2.2, exact 0); same ending, seat 3 goes out with 8♣.
+- `1255300050-45`, 9 cards left, seat 0 to beat Q♠ holding 6♦ 6♠ 9♣ 10♥ 2♣ (seat 1 6♣, seat 2
+  A♣, seat 3 10♠ 2♦). The network plays 2♣ (EV -2.0, exact 0), then 6♦ 6♠ and 10♥; seat 2 beats
+  10♥ with A♣ and goes out.
+
+Program: `crates/search/examples/certain_spots.rs` (`lines` mode for the solved lines);
+report: `experiments/certain_spots.py`; data `runs/p6_certain/`. Cost: 4.5 thread-min up to 12
+cards, 3.2 thread-h at 13-16 (26 minutes on 8 threads, run directly). No paid API spend.

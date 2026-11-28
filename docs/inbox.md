@@ -5,6 +5,23 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 
 ## Open
 
+**Where the hidden cards cannot change the answer, the bot is right. Anything to do with that?** (Task 55)
+- What it is: your question on Task 54's positions: where the best move is the same in every
+  possible split of the hidden cards, does the bot get it right, and its EV? Every split was
+  solved. Up to 12 cards: 200 of 300 spots have one best move in every split; the raw network
+  finds it 95.5 % of the time, PUCT-2000 98.5 %, losing 0.01 points a decision. 26 of them have
+  every move's score fixed too: both bots pick right every time; PUCT's EV is exact, the
+  network's is off by 0.41 points on average. At 13-16 cards: 68 of 300 certain (26 not
+  resolved in 4 minutes), right 98.5 % for both; 2 fully fixed. The rest (100 and 206 spots)
+  are where Task 54's losses come from: right move 69-80 %, loss 0.2-0.4.
+- Example: 11 cards left, seat 2 leads holding 3♥ 5♦ 6♦ 6♣ 10♦ J♦ Q♣; every move scores 0
+  (seat 3 goes out with 8♣ whatever happens). The network leads the pair, right, but expects -4.1.
+- Why it matters: errors late in the deal are about reading the hidden cards, not about
+  playing out a known position; the Task 54 question (train on exact endgames) would mostly
+  teach the uncertain spots. Details: `docs/study-results/endgame-accuracy.md` §4.
+- Options: (a) nothing more, for information; (b) a follow-up on the uncertain spots (how
+  much a better read of the hidden cards would gain). Default: (a).
+
 **Grade words, accuracy and the luck-removed rating: do these settings go into the app?** (Task 43)
 - What it is: how the app grades one move, scores one game, and rates a player. (1) A move's loss
   is the points the expert's search says it gave away. Trivial moves (only one legal move, or
