@@ -16,3 +16,5 @@ Head to head (2026-11-29): Task 56 passed. Brian asked "how does it compete, as 
 EV heads (2026-11-29): train the network's cards-left heads on history-search labels, move training unchanged. Brian: "its preference for the best move still the same way, based on its matches performance, but the EV estimation or the cards left estimation based on how closely it matches the history search method", then "yes, let's go"; plan Task 58.
 
 Cheap history search (2026-11-29): the network cannot learn the history weighting (Fable research, out/ev-embed-research.md); make the weighting cheap instead (incremental, and ahead of the decision). Brian: "make history search cheap first"; plan Task 60. The quick network gain (extra training on real endings) is not started.
+
+Where to use cheap history search (2026-11-30): Task 60 cut it to 0.3 s a move on the phone up to 12 cards (2.7 s at 13-16, ~12 s from 17), same answers on 597 of 597 listed positions. Brian: "c: no switch yet"; hints and reviews keep today's search, history search stays for offline grading.
