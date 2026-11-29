@@ -6,7 +6,7 @@
 #   -Stage eval -Hours <N> (cpu lane): hour N (and r3) vs the app's `expert` (ISMCTS-10,000),
 #                1,000 deals per lineup, seed 7; at hour 8 writes stop.json; refreshes
 #                table_expert.md. -Final: the last trained checkpoint up to hour N, 2,000 deals.
-#   -Stage h2h -Hours <N> (cpu lane): hour N against hour N-4 and hour 8, networks only,
+#   -Stage h2h -Hours <N> [-Against 24 [-Lineups ABAB]] (cpu lane): hour N against hour N-4 and hour 8 (or the -Against hours), networks only,
 #                2,000 deals per lineup, seed 7 (Task 36c); refreshes table_h2h.md.
 #   -Stage nodup-train (gpu lane): Task 36d, 10-minute arms plain and oracle (no duplicate)
 #   -Stage nodup-eval (cpu lane): each arm (and Task 36's smoke network) vs r3 and `expert`
@@ -19,6 +19,9 @@ param(
     [Parameter(Mandatory = $true)][ValidateSet('smoke', 'train', 'eval', 'h2h', 'nodup-train', 'nodup-eval')][string]$Stage,
     [int]$Hours = 0,
     [switch]$Final,
+    [int[]]$Against = @(),
+    [string[]]$Lineups = @(),
+    [int]$Deals = 0,
     [int]$Threads = 0
 )
 $repo = 'C:\Users\brian\OneDrive\Documents\workspace\repo\.worktrees\big2-workers'
@@ -31,7 +34,13 @@ $script = "$repo\experiments\selfplay_luck.py"
 switch ($Stage) {
     'smoke' { & $py $script smoke }
     'train' { & $py $script train --until-hours $Hours }
-    'h2h' { & $py $script h2h --hour $Hours }
+    'h2h' {
+        $a = @('h2h', '--hour', $Hours)
+        if ($Against.Count -gt 0) { $a += '--against'; $a += $Against }
+        if ($Lineups.Count -gt 0) { $a += '--lineups'; $a += $Lineups }
+        if ($Deals -gt 0) { $a += '--deals'; $a += $Deals }
+        & $py $script @a
+    }
     'nodup-train' { & $py $script nodup-train }
     'nodup-eval' { & $py $script nodup-eval }
     'eval' {

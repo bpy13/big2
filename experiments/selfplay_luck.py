@@ -21,7 +21,7 @@ Usage (each stage is one queue job, see ``experiments/selfplay_luck_job.ps1``)::
   mean of both) is the one that left the least return variance over the second half of the
   three runs' logs. Both go to ``runs/selfplay_luck/choice.json``.
 * **train**: resumes ``runs/selfplay_luck`` until ``--until-hours`` of training in all; one
-  ``hour_XX.pt`` per hour. Does nothing once ``stop.json`` says stop or at 24 hours.
+  ``hour_XX.pt`` per hour. Does nothing once ``stop.json`` says stop or at 72 hours.
 * **eval** (Task 36b): the hour's network (playing its prior's top move, no search) against
   the app's `expert` (ISMCTS-10,000), the only benchmark since 2026-11-27; the same 1,000
   deals (seed 7) each time, both lineups, 95 % bootstrap ranges over deals. The start r3 plays
@@ -60,7 +60,8 @@ EVAL_SEED = 7
 LINEUPS = ("1+3", "ABAB")
 HOURS = (0, 4, 8, 12, 16, 20, 24)
 STOP_HOUR = 8
-MAX_HOURS = 24
+#: Task 59 (Brian, 2026-11-29): training goes on past hour 24 (to hour 72) once mahjong ends.
+MAX_HOURS = 72
 #: Baseline name -> ``oracle_weight``.
 BASELINES = {"duplicate": 0.0, "oracle": 1.0, "mix": 0.5}
 
@@ -302,11 +303,11 @@ H2H_DEALS = 2000
 FIRST_ABOVE_EXPERT = 8
 
 
-def h2h_pairs(hour: int, against: int | None = None) -> list[tuple[str, int]]:
+def h2h_pairs(hour: int, against: list[int] | None = None) -> list[tuple[str, int]]:
     """The older selves hour ``hour`` plays: the previous 4-hour checkpoint and hour 8,
-    or just hour ``against`` when given (Task 48)."""
-    if against is not None:
-        return [("other", against)]
+    or just the hours in ``against`` when given (Tasks 48, 59)."""
+    if against:
+        return [("other", a) for a in dict.fromkeys(against)]
     pairs = [("prev", hour - 4)]
     if hour > FIRST_ABOVE_EXPERT + 4:
         pairs.append(("h8", FIRST_ABOVE_EXPERT))
@@ -316,16 +317,18 @@ def h2h_pairs(hour: int, against: int | None = None) -> list[tuple[str, int]]:
 def h2h_stage(args: argparse.Namespace) -> None:
     """Hour N against its older selves, networks only (prior top move, no search)."""
     hour = args.hour
+    lineups = tuple(getattr(args, "lineups", None) or LINEUPS)
+    tag = "" if lineups == LINEUPS else "_" + "_".join(lu.replace("+", "p") for lu in lineups)
     for name, older in h2h_pairs(hour, getattr(args, "against", None)):
         folder = OUT / "h2h" / f"h{hour:02d}_vs_h{older:02d}"
-        path = folder / f"results_{args.deals}.json"
+        path = folder / f"results_{args.deals}{tag}.json"
         if path.exists():
             continue
         if not (ROOT / hour_ckpt(hour)).exists() or not (ROOT / hour_ckpt(older)).exists():
             log(f"h2h: missing checkpoint for hour {hour} or {older}; skipped")
             continue
         res: dict[str, Any] = {"hour": hour, "older": older, "kind": name, "deals": args.deals}
-        for lu in LINEUPS:
+        for lu in lineups:
             log(f"h2h: hour {hour} vs hour {older}, {lu}, {args.deals} deals")
             r = match(
                 spec(hour_ckpt(hour)),
@@ -344,7 +347,9 @@ def h2h_table() -> str:
     lines = ["| Hour | Against | Deals | 1+3 | ABAB |", "|---:|---|---:|---:|---:|"]
     for f in sorted((OUT / "h2h").glob("h*/results_*.json")):
         r = json.loads(f.read_text())
-        cells = [fmt(r[lu]["paired_diff"], r[lu]["paired_ci95"]) for lu in LINEUPS]
+        cells = [
+            fmt(r[lu]["paired_diff"], r[lu]["paired_ci95"]) if lu in r else "-" for lu in LINEUPS
+        ]
         kinds = {"prev": "previous", "h8": "first above expert", "other": "chosen"}
         what = f"hour {r['older']} ({kinds[r['kind']]})"
         lines.append(f"| {r['hour']} | {what} | {r['deals']:,} | " + " | ".join(cells) + " |")
@@ -529,7 +534,18 @@ def main() -> None:
     h = sub.add_parser("h2h")
     h.add_argument("--hour", type=int, required=True)
     h.add_argument("--deals", type=int, default=H2H_DEALS)
-    h.add_argument("--against", type=int, help="play only this older hour (default: previous, 8)")
+    h.add_argument(
+        "--against",
+        type=int,
+        nargs="+",
+        help="play only these older hours (default: previous, 8)",
+    )
+    h.add_argument(
+        "--lineups",
+        nargs="+",
+        choices=LINEUPS,
+        help="play only these lineups (default: both); results go to results_<deals>_<lineups>.json",
+    )
     for name in ("nodup-train", "nodup-eval"):
         n = sub.add_parser(name)
         n.add_argument(
