@@ -230,3 +230,40 @@ deals a lineup, `docs/study-results/expert-search-budget.md`).
 Program: `experiments/history_h2h.py` (`--opponent net|raw`, `--lineup`), job script
 `experiments/history_h2h_job.ps1`; data `runs/p6_history_h2h/` and `runs/p6_history_h2h_raw/`.
 No paid API spend.
+
+## 7. EV heads from history search (plan Task 58)
+
+**Setting.** 200,000 non-forced decisions from 40,000 new hour-24 self-play deals, 40,000 a
+band (early 37-52 cards, middle 21-36, 17-20, 13-16, up to 12), each labelled by one PUCT-2000
+history search (§5 settings, 256 candidate deals; EV only, since the search does not report
+cards left per seat). Only the 56 cards-left rows of the head's last layer were trained (policy
+row and shared layers frozen, KL pull 0.05 to the old distributions), 10 % of deals held out.
+Saved as `runs/p6_net/selfplay-h24-evh.pt` / `.pknn` beside the old network.
+
+**Result.** On held-out labels the new heads track history search better: mean abs error
+3.51 → 2.63 points. Against the exact answers on Task 54's 600 positions they gain nothing:
+
+| cards left | spots | n | heads | EV error (mean) | mean abs | all moves (mean abs) |
+|---|---|---:|---|---:|---:|---:|
+| up to 12 | all | 300 | old | +0.02 | 0.96 | 1.26 |
+| up to 12 | all | 300 | new | +0.06 | 0.96 | 1.25 |
+| up to 12 | split does not matter (A) | 200 | old / new | -0.09 / -0.06 | 0.67 / 0.64 | 1.16 / 1.13 |
+| up to 12 | split matters (C) | 100 | old / new | +0.23 / +0.30 | 1.53 / 1.60 | 1.46 / 1.50 |
+| 13-16 | all | 300 | old | -0.07 | 1.61 | 1.87 |
+| 13-16 | all | 300 | new | -0.10 | 1.69 | 1.95 |
+| 13-16 | split does not matter (A) | 68 | old / new | -0.77 / -0.89 | 1.52 / 1.61 | 2.32 / 2.38 |
+| 13-16 | split matters (C) | 206 | old / new | +0.25 / +0.25 | 1.74 / 1.79 | 1.80 / 1.88 |
+
+Raw network top move, old vs new: identical on 600 of 600 positions.
+
+PUCT-2000 with `belief="history"` (the §5 grader), old vs new network: the same to two
+decimals in every row (up to 12: 94.3 % right, loss 0.03, EV abs error 0.10; 13-16: 86.7 %,
+0.07, 0.60 old / 0.59 new). Up to 12 the exact endgame decides; at 13-16 the leaf value
+barely moves the search.
+
+**B3-02** (network alone, EV a move): old J♣ -37.0, Q♥ -35.6, pass -45.1; new -36.9, -35.2,
+-42.7; exact -40.0, -39.0, -46.0. The gap stays: the plays that place A♠ are older than the
+network's 12-action history, so no head training can see them.
+
+Program: `experiments/ev_heads.py` (`ev_heads_job.ps1 -Stage all`), cpu job 460, labels 29.8
+thread-hours; data and `report.md` in `runs/p6_evheads/`. No paid API spend.

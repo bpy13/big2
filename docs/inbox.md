@@ -5,6 +5,19 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 
 ## Open
 
+**Training the network's EV toward history search made it no more accurate. Drop the new heads?** (Task 58)
+- What it is: the hour-24 network's cards-left heads were retrained on 200,000 decisions
+  labelled by the history search, move choice frozen. On held-out labels they track the search
+  better (off by 2.63 points instead of 3.51), but against the exact answers on Task 54's 600
+  late positions they are no better: EV off by 0.96 both up to 12 cards, 1.69 vs 1.61 at 13-16.
+  The grader with the new network scores the same to two decimals. Top move identical on all 600.
+- Example: B3-02, network alone: Q♥ -35.2 (old -35.6, exact -39.0); the plays that place A♠ are
+  older than the network's 12-action history, so the heads cannot see them.
+- Why it matters: decides whether `selfplay-h24-evh` replaces anything. Details:
+  `docs/study-results/endgame-accuracy.md` §7.
+- Options: (a) keep the old network everywhere, file the new one as a negative result; (b) use
+  the new heads anyway; (c) a follow-up giving the network a longer history. Default: (a).
+
 **Weighing the hidden cards by the history fixes most grading errors late in the deal. Regrade offline with it (research step 2)?** (Task 56)
 Card sent 2026-11-29
 - What it is: the PUCT-2000 grader now has `belief="history"`: each possible split of the
