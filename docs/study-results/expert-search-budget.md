@@ -1,4 +1,4 @@
-# Expert search budget (Phase 6, Tasks 37-40)
+# Expert search budget (Phase 6, Tasks 37-39, 51, 52)
 
 ## 0. The self-play network in Rust (Task 37)
 
@@ -29,9 +29,10 @@ WebAssembly is about 4x slower than native. Sources: `runs/p6_net/forward_native
 
 ## 1. The depth and budget study: method (Task 39)
 
-Status 2026-11-27 (slot 1): code built and queued; the table, curve and knee arrive when queue
-jobs 409-415 end (the first jobs 391-397 and 402-407 were cancelled before any ran, while Brian
-picked the expert network; decision 0007 picked hour 24, the network this study already used) (`runs/p6_budget/report.md`, `curve.svg`, `curve.png`). Decision
+Run as queue jobs 409-415 (2026-11-27 to 2026-11-30; the first jobs 391-397 and 402-407 were
+cancelled before any ran, while Brian picked the expert network; decision 0007 picked hour 24,
+the network this study already used). Outputs `runs/p6_budget/report.md`, `report.json`,
+`curve.svg`, `curve.png`; the table, curve and knee are §2-§4. Decision
 [0006](../decisions/0006-task-39-budget-study-method.md) records the orchestrator's call to run
 the study as planned (about 125 CPU-h) with the assumptions below.
 
@@ -83,7 +84,134 @@ Driver `experiments/expert_search_budget.py` (stages `screen`, `timing`, `finali
   12 ms — the rest is the rules-mask determinizer (rejection sampling), which sets a floor
   under every shallow setting.
 
-## Exploration weight (Task 52)
+## 2. The table (Task 39, jobs 409-415)
+
+Every setting against the raw hour-24 network on the same deals (seed 7), 1+3 and ABAB,
+duplicate seats, paired by deal; gain = points a deal over the raw network, averaged over the
+two lineups, 95 % bootstrap range over deals. Screen rows 300 deals a lineup; finalists 2,000.
+Time: one thread, 300 positions from the network's own games; native = release build on this
+PC, Node = Node 20 WebAssembly (finalists only), phone = 3 x Node (assumed; hk-games has no
+phone timing yet). Non-finalists' phone column = native x 12.7 (the finalists' median
+Node/native factor 4.23, times 3). The last two columns are 1,000 deals a lineup against the
+app's `expert` (ISMCTS-10,000); the raw network's own row there is Task 36b's. Sorted by native
+median ms. Source: `runs/p6_budget/report.md`, `report.json` (job 415).
+
+| Setting | Deals | Gain over raw network (both lineups) | 1+3 | ABAB | native ms median / p95 | Node ms median / p95 | phone ms median / p95 (est.) | vs `expert` 1+3 | vs `expert` ABAB |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| raw network | 1,000 | (0) | | | 0.15 / 0.3 | | | +3.62 [+3.02, +4.24] | +3.25 [+2.47, +4.06] |
+| k3-n64-d0 | 300 | -9.44 [-10.67, -8.23] | -8.87 [-10.13, -7.64] | -10.01 [-11.84, -8.20] | 6 / 12 |  | 70 / 148 |  |  |
+| puct200 (finalist) | 2,000 | +0.11 [-0.06, +0.28] | +0.07 [-0.08, +0.21] | +0.16 [-0.10, +0.43] | 11 / 18 | 51 / 109 | 152 / 326 | +3.60 [+2.99, +4.21] | +3.29 [+2.53, +4.10] |
+| k3-n16-dfull | 300 | -2.16 [-3.04, -1.26] | -2.40 [-3.56, -1.26] | -1.91 [-3.18, -0.65] | 26 / 109 |  | 326 / 1386 |  |  |
+| k3-n64-d4 | 300 | -5.65 [-6.75, -4.59] | -4.96 [-6.13, -3.71] | -6.35 [-7.90, -4.86] | 27 / 71 |  | 340 / 903 |  |  |
+| puct500 (finalist) | 2,000 | +0.18 [-0.02, +0.36] | +0.10 [-0.07, +0.26] | +0.25 [-0.03, +0.53] | 39 / 90 | 116 / 187 | 347 / 561 | +3.71 [+3.11, +4.33] | +3.40 [+2.66, +4.19] |
+| k3-n64-d8 | 300 | -3.53 [-4.62, -2.42] | -3.14 [-4.33, -1.93] | -3.92 [-5.60, -2.29] | 47 / 119 |  | 599 / 1507 |  |  |
+| k3-n32-dfull | 300 | -1.32 [-2.21, -0.40] | -1.37 [-2.51, -0.20] | -1.27 [-2.55, +0.05] | 52 / 191 |  | 665 / 2419 |  |  |
+| puct1000 (finalist) | 2,000 | +0.17 [-0.06, +0.39] | +0.11 [-0.08, +0.29] | +0.23 [-0.10, +0.54] | 62 / 163 | 234 / 401 | 701 / 1204 | +3.78 [+3.18, +4.40] | +3.47 [+2.70, +4.27] |
+| k3-n64-d16 | 300 | -1.09 [-2.14, +0.01] | -1.07 [-2.25, +0.16] | -1.10 [-2.50, +0.33] | 69 / 188 |  | 876 / 2383 |  |  |
+| k2-n64-dfull | 300 | -0.40 [-1.33, +0.51] | -0.76 [-1.89, +0.41] | -0.05 [-1.24, +1.12] | 81 / 239 |  | 1027 / 3039 |  |  |
+| k3-n64-d16-mix0.5 | 300 | +0.33 [-0.60, +1.29] | -0.13 [-1.25, +1.00] | +0.80 [-0.43, +2.09] | 93 / 184 |  | 1177 / 2343 |  |  |
+| k3-n64-d8-mix0.5 | 300 | -0.05 [-0.93, +0.83] | +0.20 [-0.79, +1.22] | -0.30 [-1.58, +0.93] | 94 / 189 |  | 1191 / 2403 |  |  |
+| k3-n64-dfull | 300 | -0.70 [-1.64, +0.25] | -0.87 [-2.02, +0.29] | -0.53 [-1.79, +0.69] | 94 / 189 |  | 1194 / 2394 |  |  |
+| puct2000 (finalist) | 2,000 | +0.34 [+0.10, +0.57] | +0.26 [+0.05, +0.47] | +0.41 [+0.07, +0.75] | 109 / 192 | 463 / 854 | 1390 / 2563 | +3.86 [+3.25, +4.45] | +3.52 [+2.74, +4.35] |
+| k8-n64-dfull | 300 | -1.32 [-2.29, -0.34] | -1.40 [-2.63, -0.21] | -1.24 [-2.52, -0.01] | 122 / 471 |  | 1553 / 5979 |  |  |
+| k5-n64-dfull | 300 | -1.22 [-2.19, -0.25] | -1.24 [-2.39, -0.13] | -1.19 [-2.44, +0.04] | 149 / 440 |  | 1895 / 5591 |  |  |
+| k3-n128-dfull | 300 | +0.09 [-0.90, +1.03] | +0.03 [-1.18, +1.17] | +0.15 [-1.14, +1.40] | 187 / 387 |  | 2373 / 4919 |  |  |
+| k3-n256-dfull (finalist) | 2,000 | +0.04 [-0.35, +0.42] | -0.01 [-0.45, +0.42] | +0.09 [-0.41, +0.58] | 381 / 789 | 1639 / 3361 | 4916 / 10082 | +3.90 [+3.27, +4.57] | +3.34 [+2.57, +4.11] |
+
+Beyond 2,000 simulations (Task 51, same measure, 2,000 deals a lineup; stopped by Brian
+2026-11-29 after 8,000, the report job cancelled, so the rows come from
+`runs/p6_budget/beyond/puct<N>/results_2000.json`; ms = the run's own mean wall time a move,
+not the one-thread timing above): 4,000 +0.28 [+0.00, +0.55] (1+3 +0.27, ABAB +0.28; 240 ms),
+8,000 +0.12 [-0.20, +0.41] (1+3 +0.15, ABAB +0.08; 590 ms). Task 52 (section 5) tried smaller
+exploration weights at 2,000: both lose to the raw network.
+
+What the rows say:
+
+- **Play-outs never beat the raw network.** Every `k, n, depth` setting from the plan's grid is
+  at or below zero; the two with `value_mix 0.5` and `n 128` sit at +0.1 to +0.3 with ranges of
+  about ±1 (300 deals). Shallow cut-offs scored by the value head are the worst (`depth 0` -9.4,
+  `depth 4` -5.7, `depth 8` -3.5): the value head alone misorders moves, and paired play-outs
+  over 64 sampled deals cannot repair that. Full play-outs with the network playing every seat
+  lose 0.4-1.3 points: the deals are drawn uniformly (rules mask only), and the move that is
+  best against the uniform deal is not the best against the real one. More candidates (`k` 5,
+  8) hurt; more deals (`n` 128, 256) only bring the result back to zero.
+- **PUCT gains, but little.** 200 to 1,000 simulations are within noise of zero (+0.11 to
+  +0.18, every range covers 0). Only 2,000 is measurably above the raw network: +0.34
+  [+0.10, +0.57]; 4,000 (+0.28) and 8,000 (+0.12) give no more. On the benchmark Brian trusts,
+  the old `expert`, every finalist and the raw network win by 3.3-3.9 points a deal and all
+  their ranges overlap: the search's share of that is at most 0.3 points.
+- **Time.** The raw network costs 0.15 ms a move natively (about 1 ms on the phone estimate).
+  PUCT costs 55 µs a simulation natively (11 ms at 200, 109 ms at 2,000), 4.2x that in Node,
+  and about 13x on the phone estimate: puct200 326 ms p95, puct500 561 ms, puct1000 1.2 s,
+  puct2000 2.6 s. The rules-mask determinizer (rejection sampling) puts a floor of about 6 ms
+  under every play-out setting, so even `depth 0` costs 40x the raw network.
+
+## 3. The curve and the gain per doubling
+
+![gain against ms per move](../img/expert-search-budget/curve.png)
+
+(`runs/p6_budget/curve.svg` is the same figure as vector. Filled = finalist, diamond = knee,
+dashed = the efficient frontier: no cheaper setting gains as much.)
+
+The frontier runs k3-n64-d0 (6 ms, -9.4), puct200 (11 ms, +0.11), puct500 (39 ms, +0.18),
+k3-n64-d16-mix0.5 (93 ms, +0.33, a 300-deal row), puct2000 (109 ms, +0.34). Gain per
+doubling of time along it:
+
+| Step | Doublings of time | Gain per doubling (points a deal) |
+|---|---:|---:|
+| k3-n64-d0 → puct200 | 0.99 | +9.7 (leaving the value-head-only setting, not a search gain) |
+| puct200 → puct500 | 1.83 | +0.03 |
+| puct500 → k3-n64-d16-mix0.5 | 1.25 | +0.13 |
+| k3-n64-d16-mix0.5 → puct2000 | 0.23 | +0.01 |
+| puct200 → puct2000 (the PUCT family alone) | 3.31 | +0.07 |
+| puct2000 → puct8000 (Task 51) | 2.0 | -0.11 |
+
+From the first searching setting onward a doubling of time buys about 0.07 points a deal,
+and the curve is flat within its ranges from puct500 to puct8000. The least-squares slope
+over the whole frontier (1.68 a doubling, `report.json`) is set by the first step and says
+nothing about the bend. The bend, such as it is, lies between the raw network and puct200:
+after that the return per doubling is under a tenth of a point.
+
+## 4. The knee
+
+**By the rule** (the cheapest setting whose gain is within 0.2 points of the best measured
+gain or whose range overlaps the best's, phone p95 at most 500 ms for a bot move): the best
+measured gain is puct2000, +0.34 [+0.10, +0.57]. Only one setting fits the 500 ms budget,
+**puct200** (phone p95 326 ms, native median 11 ms); its gain +0.11 [-0.06, +0.28] is 0.22
+below the best (just outside the 0.2) but its range overlaps the best's, so it qualifies and
+is the knee. For `grade` (600 ms) the candidates are puct200 and puct500, and the same rule
+again names puct200 as the cheapest.
+
+**What the numbers mean.** puct200's gain over the raw network is not distinguishable from
+zero (the range covers 0; against the old `expert` it is +3.60 / +3.29 against the raw
+network's +3.62 / +3.25). In §1's quick check it never changed the raw network's move on 40
+positions. So within the phone budget the rule picks a setting that plays the raw network's
+move at 150 times its cost. The one setting with a measured gain, puct2000, needs 2.6 s p95
+on the phone estimate, five times the budget, for +0.34 points a deal (about 3 % of the
+10-point standard deviation of a deal's score).
+
+**The verdict I argue for.** The study's question was where the return on search time bends;
+the answer is that it bends at once. Below 2,000 simulations search buys nothing measurable,
+and from 2,000 on it buys a third of a point at a cost the phone cannot pay. So:
+
+- **Bot move on the phone: the raw network (prior top move), no search.** 1 ms a move, the
+  same strength as puct200 within ±0.2, +3.6 / +3.3 a deal over today's `expert`. If a search
+  is wanted for its own sake, puct200 is the rule's answer and costs nothing in strength, but
+  gains nothing either.
+- **Reference for grades and reviews (offline or server, no 500 ms limit): PUCT-2000**, the
+  only budget with a gain outside noise, and the one Tasks 42-43 and 53-61 have measured and
+  built on since (with the history-weighted belief of Task 56 in place of `belief=rules`: it
+  fixes the late-deal errors Brian found on B3-02 and costs about 0.3 s more a decision; in
+  play it beats the raw network by 0.78 a deal, Task 57).
+- **The phone number is an estimate.** Node is 4.2x native; the phone factor 3 x Node is
+  assumed (§1). A real phone timing (hk-games Task P2) moves every phone column by the same
+  factor; the ranking and the verdict do not depend on it, since no setting above puct200
+  gains measurably until 2,000 simulations.
+
+Cost: jobs 409-415 ran about 125 thread-hours on the cpu and quiet lanes (decision 0006's
+estimate), no paid API spend.
+
+## 5. Exploration weight (Task 52)
 
 Question (Brian, 2026-11-28): on his deal 23 (hk-games `deal_logs` id 23, seat 0's first
 decision, copied to `experiments/data/hkgames_deal23.json`), PUCT picks the flush

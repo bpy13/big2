@@ -5,6 +5,29 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 
 ## Open
 
+**Expert search budget: search under 2,000 simulations gains nothing measurable over the raw network, and 2,000 costs 2.6 s on the phone. Expert = raw network for the bot move, PUCT-2000 for grades; OK?** (Task 39)
+- What it is: 18 search settings on top of the hour-24 network, each against the raw network
+  (its top move, no search) on the same deals, both lineups, paired; time a move native, in
+  Node WebAssembly and a phone estimate (3 x Node, assumed). Every play-out setting (`k`
+  candidates, `n` sampled deals, `depth` plies) is at or below the raw network (-9.4 for the
+  value head at depth 0, -0.7 for full play-outs). PUCT gains: 200 / 500 / 1,000 simulations
+  +0.11 / +0.18 / +0.17 a deal, every range covering 0; 2,000 +0.34 [+0.10, +0.57]; 4,000
+  +0.28, 8,000 +0.12 (Task 51). Against the old `expert`, the raw network and every finalist
+  win by 3.3-3.9 a deal with overlapping ranges.
+- Example: knee by the plan's rule (phone p95 under 500 ms, gain within 0.2 of the best or
+  ranges overlap): puct200, 11 ms native, 326 ms phone p95, gain +0.11 [-0.06, +0.28]: the raw
+  network's move at 150 times its cost. puct2000: 109 ms native, 463 ms Node, 1.4 s phone
+  median, 2.6 s p95. Raw network: 0.15 ms native. Curve: `docs/img/expert-search-budget/curve.png`.
+- Why it matters: sets the app's `expert` (Task 45) and the top rung of the ladder (Task 41),
+  and the reference every grade is measured against. Details:
+  `docs/study-results/expert-search-budget.md` §2-§4.
+- Options: (a) `expert` bot move = the raw network (no search, ~1 ms on the phone); the
+  reference for grades and reviews = PUCT-2000 with the history belief (offline or server, as
+  Tasks 56-61 built it); (b) `expert` bot move = puct200 (the rule's knee; same strength as
+  the raw network, 150 ms median on the phone); reference as in (a); (c) `expert` = PUCT-2000
+  everywhere and accept 1.4 s median / 2.6 s p95 a bot move on the phone estimate.
+  Default: (a).
+
 **Resampled history search matches the full listing at 13-16 cards and is steadier from 17 up, at a fraction of the time. Use it for offline grading from 13 cards up?** (Task 61)
 - What it is: with many cards left, the deals far below the likeliest are replaced by
   variations of the likely ones (one card traded between two opponents) until they carry
