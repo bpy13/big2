@@ -1120,7 +1120,7 @@ noise band), `reference` (settings string), `seed`.
   - Done when: the test passes; `ladder.json` holds every rung's setting, Elo and 95 % range, each adjacent gap's range at most ±25 Elo (or the width reached and why); the rungs order strictly; the old app levels' Elo on the new scale are in the results file.
   - Notes: ~15 CPU-h (network-only rungs cost milliseconds a move; `hard` and today's `expert` dominate). The expert rung comes in Task 41.
 
-- [ ] **Task 41: the expert rung, the final ladder and the app's levels** (sonnet) (checkpoint) (beside earlier phases) needs: Task 39, Task 40
+- [ ] **Task 41: the expert rung, the final ladder and the app's levels** (sonnet) (checkpoint) (beside earlier phases) needs: Task 39, Task 40 (taken: slot 1, 2026-11-30 05:13)
   - Why: Brian, 2026-11-27: "re-adjust our options for other bots and lower difficulties so they span a reasonable distribution in the elo-space".
   - What: add the knee setting from Task 39 (network + search) as the top rung: it plays the two rungs below it with the same method and the fit is redone over all rungs. Then propose the app's five levels (random, easy, medium, hard, expert) as five rungs at near-equal Elo steps, `expert` = the knee setting, `medium` anchored at 1200; list the rungs not used by the app (they stay as mining bands).
   - Files: `experiments/elo_ladder.py` (subcommand `top`), `docs/study-results/elo-ladder.md` (final table; the five proposed app levels with setting, Elo, range, ms a move on the phone estimate), `runs/p6_ladder/ladder.json` (final).
