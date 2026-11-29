@@ -1,7 +1,6 @@
 # Board
 
 ## Workers
-- slot 1: Task 41 (expert rung, final ladder, app levels), started
 
 ## Results
 - Task 39 (slot 1, 2026-11-30): **done**, checkpoint in the inbox. Jobs 409-415: 18 settings vs the raw hour-24 network. Play-outs never beat it (depth 0 -9.4, full -0.7); PUCT 200 / 500 / 1,000 +0.11 / +0.18 / +0.17 (ranges cover 0), 2,000 +0.34 [+0.10, +0.57], 4,000 / 8,000 no more. Phone estimate (3 x Node): puct200 326 ms p95, puct2000 2.6 s. Knee by the rule puct200; argued: raw network for the phone bot move, PUCT-2000 + history belief as the offline reference. `docs/study-results/expert-search-budget.md` §2-§4, curve in `docs/img/expert-search-budget/`. ~125 thread-h on the queue, no paid API spend.
