@@ -201,3 +201,32 @@ The EV error falls by a factor 3-7 in every class. The 13-16 band gains less (76
 Program: `analyze(belief="history")` (`crates/pybind/src/lib.rs`, `HistoryLik`), driver and
 report `experiments/history_belief.py`, data `runs/p6_history/`. Cost: 4.6 min on 8 workers
 (run directly), about 0.6 thread-hours. No paid API spend.
+
+## 6. Head to head (plan Task 57)
+
+**Setting.** The candidate is PUCT-2000 with `belief="history"` (§5; hour-24 network, 2,000
+simulations, c_puct 2.5, exact information-set endgame at 12 or fewer hidden cards, 2,048
+candidate deals, the weights built once per decision). Duplicate deals with seats rotated,
+match rules (last-card duty on), seed 7. Points a deal are the candidate's minus the
+opponent's, paired by deal, 95 % bootstrap range.
+
+**History search vs PUCT-2000 with the belief net** (job 459; Brian stopped the extension, so
+it stays at 625 deals a lineup):
+
+| lineup | deals | history - belief net, points a deal (95 %) | win rate history / net | s a move history / net |
+|---|---:|---:|---:|---:|
+| 1+3 | 625 | +0.32 [-0.11, +0.73] | 25.6 % / 24.8 % | 0.57 / 0.08 |
+| ABAB | 625 | -0.19 [-0.62, +0.24] | 25.1 % / 24.9 % | 0.88 / 0.12 |
+| pooled | 1,250 | +0.07 [-0.26, +0.36] | | |
+
+No measurable difference. The match logs keep per-deal scores only, so the gain cannot be
+split by cards left.
+
+**History search vs the raw hour-24 network** (the prior's top move, no search; ABAB only):
+cpu job 465, results to follow. For comparison, Task 39's PUCT-2000 (`belief=rules`) vs the
+same raw network: +0.34 [+0.10, +0.57] over both lineups, ABAB +0.41 [+0.07, +0.75] (2,000
+deals a lineup, `docs/study-results/expert-search-budget.md`).
+
+Program: `experiments/history_h2h.py` (`--opponent net|raw`, `--lineup`), job script
+`experiments/history_h2h_job.ps1`; data `runs/p6_history_h2h/` and `runs/p6_history_h2h_raw/`.
+No paid API spend.

@@ -9,6 +9,12 @@ Usage::
     python experiments/history_h2h.py auto --workers 8  # 200 deals, size, play on, report
     python experiments/history_h2h.py play --lineup ABAB --deals 1700   # one lineup only
     python experiments/history_h2h.py report --lineup both              # default: both
+    python experiments/history_h2h.py auto --opponent raw --lineup ABAB  # vs the raw network
+
+``--opponent raw`` (Task 57's second match) replaces the belief-net PUCT with the raw hour-24
+network (the prior's top move, no search; Task 39's ``RAW``), output in
+``runs/p6_history_h2h_raw/``, sized to +-0.25 within 25 thread-hours (one lineup: that
+lineup's range). The default (``--opponent net``) is unchanged.
 
 Both bots are the grader's setting (Task 42 / 56): hour-24 network, 2,000 simulations,
 c_puct 2.5, exact information-set endgame at <= 12 hidden cards (<= 10 in all hands),
@@ -41,12 +47,28 @@ BELIEF_NET = "runs/p6_mistakes/belief-r1.pknn"
 BASE = f"puct:net={NET},simulations=2000,c_puct=2.5,belief_candidates=2048,infoset_endgame=12"
 HISTORY = f"{BASE},belief=history"
 BELIEFNET = f"{BASE},belief=net,belief_net={BELIEF_NET}"
+#: The raw network: one candidate, so no play-out can change the move (Task 39's ``RAW``).
+RAW = f"netsearch:net={NET},k=1,n=1,depth=0"
 LINEUPS = ("1+3", "ABAB")
 SEED = 7
 #: Target half-width of the pooled 95 % range on points per deal (plan Task 57).
 TARGET = 0.3
 #: Thread-hour cap for the sized run (plan Task 57).
 CAP_THREAD_H = 40.0
+#: Opponent spec in use; :func:`_configure` switches it (and OUT, TARGET, CAP_THREAD_H).
+OPPONENT = BELIEFNET
+#: ``--opponent``: spec, output folder, target half-width, thread-hour cap, short name.
+OPPONENTS = {
+    "net": (BELIEFNET, OUT, 0.3, 40.0, "net"),
+    "raw": (RAW, ROOT / "runs" / "p6_history_h2h_raw", 0.25, 25.0, "raw"),
+}
+SHORT = "net"
+
+
+def _configure(opponent: str) -> None:
+    """Point the module at one opponent (``net``, the default, or ``raw``)."""
+    global OPPONENT, OUT, TARGET, CAP_THREAD_H, SHORT
+    OPPONENT, OUT, TARGET, CAP_THREAD_H, SHORT = OPPONENTS[opponent]
 
 
 def _workers(arg: int | None) -> int:
@@ -69,7 +91,7 @@ def play(args: argparse.Namespace) -> None:
     for lu in _lineups(getattr(args, "lineup", None)):
         r = play_match(
             HISTORY,
-            BELIEFNET,
+            OPPONENT,
             lu,
             args.deals,
             seed=SEED,
@@ -78,7 +100,7 @@ def play(args: argparse.Namespace) -> None:
             block=args.block,
         )
         print(
-            f"{lu}: {r.deals} deals, history - net {r.paired_diff:+.2f} "
+            f"{lu}: {r.deals} deals, history - {SHORT} {r.paired_diff:+.2f} "
             f"[{r.paired_ci95[0]:+.2f}, {r.paired_ci95[1]:+.2f}], "
             f"s/move {r.seconds_per_move:.3f} / {r.opponent_seconds_per_move:.3f}",
             flush=True,
@@ -103,24 +125,24 @@ def _diffs(recs: list[dict]) -> np.ndarray:
     def mean(r: dict, key: str) -> float:
         return sum(r[key]) / len(r[key])
 
-    return np.array([mean(r, f"score|{HISTORY}") - mean(r, f"score|{BELIEFNET}") for r in recs])
+    return np.array([mean(r, f"score|{HISTORY}") - mean(r, f"score|{OPPONENT}") for r in recs])
 
 
 def summary(lineups: tuple[str, ...] = LINEUPS) -> dict:
     from big2.eval.harness import bootstrap_ci, summarise_match
 
-    out: dict = {"candidate": HISTORY, "opponent": BELIEFNET, "seed": SEED, "lineups": {}}
+    out: dict = {"candidate": HISTORY, "opponent": OPPONENT, "seed": SEED, "lineups": {}}
     pooled = []
     worker_seconds = 0.0
     for lu in lineups:
         recs, secs = _records(lu)
         if not recs:
             continue
-        r = summarise_match(HISTORY, BELIEFNET, lu, recs, secs).to_dict()
+        r = summarise_match(HISTORY, OPPONENT, lu, recs, secs).to_dict()
         d = _diffs(recs)
         r["sd"] = float(d.std(ddof=1))
         r["thread_seconds"] = sum(
-            sum(x[f"time|{HISTORY}"]) + sum(x[f"time|{BELIEFNET}"]) for x in recs
+            sum(x[f"time|{HISTORY}"]) + sum(x[f"time|{OPPONENT}"]) for x in recs
         )
         out["lineups"][lu] = r
         pooled.append(d)
@@ -139,11 +161,16 @@ def summary(lineups: tuple[str, ...] = LINEUPS) -> dict:
     return out
 
 
-def sizing() -> dict:
+def sizing(lineups: tuple[str, ...] = LINEUPS) -> dict:
     """Deals a lineup for a pooled 95 % half-width of ``TARGET`` (normal approximation from
-    the deals so far), and the most the ``CAP_THREAD_H`` budget allows (agent time)."""
-    s = summary()
-    p = s["pooled"]
+    the deals so far), and the most the ``CAP_THREAD_H`` budget allows (agent time). With one
+    lineup, that lineup's own range."""
+    s = summary(lineups)
+    if len(s["lineups"]) == 1:
+        (r,) = s["lineups"].values()
+        p = {"deals": r["deals"], "sd": r["sd"]}
+    else:
+        p = s["pooled"]
     per_lineup = p["deals"] // len(s["lineups"])
     need = math.ceil((1.96 * p["sd"] / TARGET) ** 2 / len(s["lineups"]))
     h_per_deal = s["thread_hours"] / per_lineup  # one deal in both lineups
@@ -159,11 +186,11 @@ def sizing() -> dict:
     }
 
 
-def size(_: argparse.Namespace) -> None:
-    z = sizing()
+def size(args: argparse.Namespace) -> None:
+    z = sizing(_lineups(getattr(args, "lineup", None)))
     (OUT / "sizing.json").write_text(json.dumps(z, indent=2), encoding="utf-8")
     print(
-        f"pooled sd {z['pooled_sd']:.2f} after {z['deals_so_far']} deals a lineup; +-{TARGET} "
+        f"sd {z['pooled_sd']:.2f} after {z['deals_so_far']} deals a lineup; +-{TARGET} "
         f"needs {z['need']} deals a lineup ({z['need'] * z['thread_h_per_deal']:.1f} thread-h at "
         f"{z['thread_h_per_deal'] * 60:.1f} thread-min a deal); cap {CAP_THREAD_H} thread-h "
         f"allows {z['cap']}; plays to {z['deals']}",
@@ -172,7 +199,7 @@ def size(_: argparse.Namespace) -> None:
 
 
 def auto(args: argparse.Namespace) -> None:
-    """``--deals`` first (200), then sized to +-0.3 within the cap, then the report."""
+    """``--deals`` first (200), then sized to ``TARGET`` within the cap, then the report."""
     play(args)
     size(args)
     z = json.loads((OUT / "sizing.json").read_text(encoding="utf-8"))
@@ -186,8 +213,8 @@ def report(args: argparse.Namespace) -> None:
     s = summary(_lineups(getattr(args, "lineup", None)))
     (OUT / "results.json").write_text(json.dumps(s, indent=2), encoding="utf-8")
     rows = [
-        "| lineup | deals | history - net, points a deal (95 %) | win rate history / net | "
-        "s a move history / net |",
+        f"| lineup | deals | history - {SHORT}, points a deal (95 %) | "
+        f"win rate history / {SHORT} | s a move history / {SHORT} |",
         "|---|---:|---:|---:|---:|",
     ]
     for lu, r in s["lineups"].items():
@@ -214,18 +241,22 @@ def main() -> None:
     p.add_argument("--deals", type=int, default=200)
     p.add_argument("--block", type=int, default=25)
     p.add_argument("--workers", type=int, default=None)
-    p.add_argument("--lineup", choices=(*LINEUPS, "both"), default="both")
     p.set_defaults(fn=play)
     a = sub.add_parser("auto")
     a.add_argument("--deals", type=int, default=200)
     a.add_argument("--block", type=int, default=25)
     a.add_argument("--workers", type=int, default=None)
     a.set_defaults(fn=auto)
-    sub.add_parser("size").set_defaults(fn=size)
+    z = sub.add_parser("size")
+    z.set_defaults(fn=size)
     r = sub.add_parser("report")
-    r.add_argument("--lineup", choices=(*LINEUPS, "both"), default="both")
     r.set_defaults(fn=report)
+    for sp in (p, a, z, r):
+        sp.add_argument("--lineup", choices=(*LINEUPS, "both"), default="both")
+        sp.add_argument("--opponent", choices=tuple(OPPONENTS), default="net")
     args = ap.parse_args()
+    _configure(args.opponent)
+    OUT.mkdir(parents=True, exist_ok=True)
     args.fn(args)
 
 
