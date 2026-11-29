@@ -222,10 +222,25 @@ it stays at 625 deals a lineup):
 No measurable difference. The match logs keep per-deal scores only, so the gain cannot be
 split by cards left.
 
-**History search vs the raw hour-24 network** (the prior's top move, no search; ABAB only):
-cpu job 465, results to follow. For comparison, Task 39's PUCT-2000 (`belief=rules`) vs the
-same raw network: +0.34 [+0.10, +0.57] over both lineups, ABAB +0.41 [+0.07, +0.75] (2,000
-deals a lineup, `docs/study-results/expert-search-budget.md`).
+**History search vs the raw hour-24 network** (headline; the prior's top move, no search; ABAB
+only, Brian's change; cpu job 465). 200 deals first gave +0.38 [-0.72, +1.56] (sd 8.2 a deal);
+±0.25 would need about 4,100 deals (85 thread-hours), so the run stopped at the 25 thread-hour
+cap: 1,200 deals, 18.4 thread-hours of agent time.
+
+| match | lineup | deals | candidate - opponent, points a deal (95 %) | win rate candidate / opponent | s a move candidate / opponent |
+|---|---|---:|---:|---:|---:|
+| **history search vs raw network** (job 465) | ABAB | 1,200 | **+0.78 [+0.30, +1.25]** | 25.2 % / 24.8 % | 0.65 / 0.00 |
+| history search vs PUCT-2000 belief net (job 459) | ABAB | 625 | -0.19 [-0.62, +0.24] | 25.1 % / 24.9 % | 0.88 / 0.12 |
+| history search vs PUCT-2000 belief net (job 459, not extended) | 1+3 | 625 | +0.32 [-0.11, +0.73] | 25.6 % / 24.8 % | 0.57 / 0.08 |
+| PUCT-2000 `belief=rules` vs raw network (Task 39) | ABAB | 2,000 | +0.41 [+0.07, +0.75] | | |
+| PUCT-2000 `belief=rules` vs raw network (Task 39) | both | 4,000 | +0.34 [+0.10, +0.57] | | |
+
+History search beats the raw network by about 0.8 points a deal, a clear gain (range above
+zero). Its edge over Task 39's PUCT-2000 vs the same network (+0.41 in ABAB) is within the
+ranges, as the direct match against PUCT-2000 also found. The win rate barely moves (each seat
+wins about a quarter of deals), so most of the gain comes from smaller losses. Not split by cards
+left: the match logs keep per-deal scores only. Task 39's gain is the same measure (paired by
+deal, `paired_diff`).
 
 Program: `experiments/history_h2h.py` (`--opponent net|raw`, `--lineup`), job script
 `experiments/history_h2h_job.ps1`; data `runs/p6_history_h2h/` and `runs/p6_history_h2h_raw/`.

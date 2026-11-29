@@ -5,6 +5,19 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 
 ## Open
 
+**History search beats the raw network by 0.8 points a deal, but not PUCT-2000. Anything to do with it?** (Task 57)
+- What it is: your head-to-head. History search (PUCT-2000, `belief="history"`) vs the raw
+  hour-24 network, ABAB, 1,200 duplicate deals (stopped at the 25 thread-hour cap; ±0.25 would
+  need ~4,100): +0.78 [+0.30, +1.25] points a deal, win rate 25.2 % / 24.8 %. Against PUCT-2000
+  with the belief net (625 deals a lineup, stopped on your call): ABAB -0.19 [-0.62, +0.24],
+  1+3 +0.32 [-0.11, +0.73], no measurable difference.
+- Example: Task 39's plain PUCT-2000 vs the same raw network made +0.41 [+0.07, +0.75] in ABAB;
+  history search's +0.78 is within that range. It costs 0.65 s a move vs 0.0 for the network.
+- Why it matters: the history rule fixes late grading errors (§5) but does not win measurably
+  more in play than today's search. Details: `docs/study-results/endgame-accuracy.md` §6.
+- Options: (a) information only, keep the play bot as is; (b) a longer match vs PUCT-2000 to
+  settle a smaller gap (~±0.25 needs ~85 thread-hours). Default: (a).
+
 **Training the network's EV toward history search made it no more accurate. Drop the new heads?** (Task 58)
 - What it is: the hour-24 network's cards-left heads were retrained on 200,000 decisions
   labelled by the history search, move choice frozen. On held-out labels they track the search
