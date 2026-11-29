@@ -12,3 +12,5 @@ Settled with Brian on 2026-11-29. These points are closed; don't re-ask them.
 Next: Task 56 replaces the belief network with the history weighting (each hidden deal weighs how likely the earlier plays are under the playing policy) and tests it against the exact answers. The research is in `C:\Users\brian\.orchestrator\out\ev-research.md`. The regrade (35-50 thread-hours) and the phone version wait on its result. (Brian, 2026-11-29: "Go ahead")
 
 Head to head (2026-11-29): Task 56 passed. Brian asked "how does it compete, as in the EV between the two", then "yes" (to: a head-to-head match of history search against PUCT-2000); plan Task 57.
+
+EV heads (2026-11-29): train the network's cards-left heads on history-search labels, move training unchanged. Brian: "its preference for the best move still the same way, based on its matches performance, but the EV estimation or the cards left estimation based on how closely it matches the history search method", then "yes, let's go"; plan Task 58.
