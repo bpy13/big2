@@ -1,6 +1,7 @@
 # Board
 
 ## Workers
+- slot 1: Task 60 (cheap history search), building and timing (2026-11-29)
 
 ## Results
 - Task 59 (slot 1, 2026-11-29): queued, **not ticked**. Self-play trains on to hour 72 in 4-hour gpu jobs 466-488 (first `-After 448`), cpu h2h jobs 467-489 (ABAB, 2,000 deals, vs 4 hours earlier and hour 24; `jobq.ps1 log 466`). Then: section "Past hour 24" in `docs/study-results/selfplay-luck.md`, inbox entry, tick. No paid API spend.
