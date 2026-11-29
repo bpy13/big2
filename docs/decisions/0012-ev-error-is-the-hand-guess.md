@@ -18,3 +18,5 @@ EV heads (2026-11-29): train the network's cards-left heads on history-search la
 Cheap history search (2026-11-29): the network cannot learn the history weighting (Fable research, out/ev-embed-research.md); make the weighting cheap instead (incremental, and ahead of the decision). Brian: "make history search cheap first"; plan Task 60. The quick network gain (extra training on real endings) is not started.
 
 Where to use cheap history search (2026-11-30): Task 60 cut it to 0.3 s a move on the phone up to 12 cards (2.7 s at 13-16, ~12 s from 17), same answers on 597 of 597 listed positions. Brian: "c: no switch yet"; hints and reviews keep today's search, history search stays for offline grading.
+
+Resampled history search (2026-11-30): for many cards left, replace low-weight deals with variations of high-weight ones until enough carry weight. Brian: "for many cards left, should keep replacing those low weight with new ones higher weight until it's reasonably good enough", then "yes"; plan Task 61.
