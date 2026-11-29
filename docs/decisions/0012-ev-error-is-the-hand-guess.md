@@ -14,3 +14,5 @@ Next: Task 56 replaces the belief network with the history weighting (each hidde
 Head to head (2026-11-29): Task 56 passed. Brian asked "how does it compete, as in the EV between the two", then "yes" (to: a head-to-head match of history search against PUCT-2000); plan Task 57.
 
 EV heads (2026-11-29): train the network's cards-left heads on history-search labels, move training unchanged. Brian: "its preference for the best move still the same way, based on its matches performance, but the EV estimation or the cards left estimation based on how closely it matches the history search method", then "yes, let's go"; plan Task 58.
+
+Cheap history search (2026-11-29): the network cannot learn the history weighting (Fable research, out/ev-embed-research.md); make the weighting cheap instead (incremental, and ahead of the decision). Brian: "make history search cheap first"; plan Task 60. The quick network gain (extra training on real endings) is not started.
