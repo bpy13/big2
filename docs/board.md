@@ -1,6 +1,7 @@
 # Board
 
 ## Workers
+- slot 1: Task 61 (resampled history search), building
 
 ## Results
 - Task 60 (slot 1, 2026-11-30): built, **waiting: inbox** (app-api part). History weights carried move to move (`big2_big2::history`, `analyze(history=)`), weighed ahead between turns; 597 of 597 listed positions and B3-02 identical. Move, carried + ahead vs today, median: PC 0.05 / 0.14 / 0.46 s (up to 12 / 13-16 / 17-20) vs 0.15 / 0.84 / 4.0; phone stand-in 0.3 / 2.7 / 13 s vs 1.7 / 12.5 / 56 s; long tails, and weighing ahead costs 2-7 min of phone CPU a deal. `docs/study-results/endgame-accuracy.md` §8. 2.5 thread-h run directly. No paid API spend.
