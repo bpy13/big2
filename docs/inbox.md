@@ -17,6 +17,7 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
   more in play than today's search. Details: `docs/study-results/endgame-accuracy.md` §6.
 - Options: (a) information only, keep the play bot as is; (b) a longer match vs PUCT-2000 to
   settle a smaller gap (~±0.25 needs ~85 thread-hours). Default: (a).
+Card sent 2026-11-29, told in chat (information only)
 
 **Training the network's EV toward history search made it no more accurate. Drop the new heads?** (Task 58)
 - What it is: the hour-24 network's cards-left heads were retrained on 200,000 decisions
