@@ -7,6 +7,8 @@ Usage::
     python experiments/history_h2h.py size              # deals needed for +-0.3 pooled
     python experiments/history_h2h.py report            # table (markdown) to stdout + json
     python experiments/history_h2h.py auto --workers 8  # 200 deals, size, play on, report
+    python experiments/history_h2h.py play --lineup ABAB --deals 1700   # one lineup only
+    python experiments/history_h2h.py report --lineup both              # default: both
 
 Both bots are the grader's setting (Task 42 / 56): hour-24 network, 2,000 simulations,
 c_puct 2.5, exact information-set endgame at <= 12 hidden cards (<= 10 in all hands),
@@ -51,6 +53,11 @@ def _workers(arg: int | None) -> int:
     return arg or int(os.environ.get("HKQ_THREADS", "8"))
 
 
+def _lineups(arg: str | None) -> tuple[str, ...]:
+    """``--lineup``: ``1+3``, ``ABAB`` or ``both`` (default)."""
+    return LINEUPS if arg in (None, "both") else (arg,)
+
+
 def _cache(lineup: str) -> Path:
     return OUT / lineup.replace("+", "p")
 
@@ -59,7 +66,7 @@ def play(args: argparse.Namespace) -> None:
     from big2.eval.harness import play_match
 
     os.chdir(ROOT)  # the specs hold paths relative to the repo
-    for lu in LINEUPS:
+    for lu in _lineups(getattr(args, "lineup", None)):
         r = play_match(
             HISTORY,
             BELIEFNET,
@@ -99,13 +106,13 @@ def _diffs(recs: list[dict]) -> np.ndarray:
     return np.array([mean(r, f"score|{HISTORY}") - mean(r, f"score|{BELIEFNET}") for r in recs])
 
 
-def summary() -> dict:
+def summary(lineups: tuple[str, ...] = LINEUPS) -> dict:
     from big2.eval.harness import bootstrap_ci, summarise_match
 
     out: dict = {"candidate": HISTORY, "opponent": BELIEFNET, "seed": SEED, "lineups": {}}
     pooled = []
     worker_seconds = 0.0
-    for lu in LINEUPS:
+    for lu in lineups:
         recs, secs = _records(lu)
         if not recs:
             continue
@@ -118,14 +125,16 @@ def summary() -> dict:
         out["lineups"][lu] = r
         pooled.append(d)
         worker_seconds += r["thread_seconds"]
-    d = np.concatenate(pooled)
-    # Pooled: every deal of both lineups one sample (the lineups have equal deal counts).
-    out["pooled"] = {
-        "deals": int(len(d)),
-        "paired_diff": float(d.mean()),
-        "paired_ci95": bootstrap_ci(d, seed=3),
-        "sd": float(d.std(ddof=1)),
-    }
+    # Pooled: every deal of both lineups one sample, only when the lineups have equal deal
+    # counts (otherwise the longer lineup would weigh more; no pooled row then).
+    if len(pooled) > 1 and len({len(x) for x in pooled}) == 1:
+        d = np.concatenate(pooled)
+        out["pooled"] = {
+            "deals": int(len(d)),
+            "paired_diff": float(d.mean()),
+            "paired_ci95": bootstrap_ci(d, seed=3),
+            "sd": float(d.std(ddof=1)),
+        }
     out["thread_hours"] = worker_seconds / 3600
     return out
 
@@ -173,8 +182,8 @@ def auto(args: argparse.Namespace) -> None:
     report(args)
 
 
-def report(_: argparse.Namespace) -> None:
-    s = summary()
+def report(args: argparse.Namespace) -> None:
+    s = summary(_lineups(getattr(args, "lineup", None)))
     (OUT / "results.json").write_text(json.dumps(s, indent=2), encoding="utf-8")
     rows = [
         "| lineup | deals | history - net, points a deal (95 %) | win rate history / net | "
@@ -187,11 +196,12 @@ def report(_: argparse.Namespace) -> None:
             f"{r['paired_ci95'][1]:+.2f}] | {r['win_rate']:.1%} / {r['opponent_win_rate']:.1%} "
             f"| {r['seconds_per_move']:.2f} / {r['opponent_seconds_per_move']:.2f} |"
         )
-    p = s["pooled"]
-    rows.append(
-        f"| pooled | {p['deals']:,} | {p['paired_diff']:+.2f} [{p['paired_ci95'][0]:+.2f}, "
-        f"{p['paired_ci95'][1]:+.2f}] | | |"
-    )
+    if "pooled" in s:
+        p = s["pooled"]
+        rows.append(
+            f"| pooled | {p['deals']:,} | {p['paired_diff']:+.2f} [{p['paired_ci95'][0]:+.2f}, "
+            f"{p['paired_ci95'][1]:+.2f}] | | |"
+        )
     print("\n".join(rows))
     print(f"\n{s['thread_hours']:.1f} thread-hours (agent time)")
 
@@ -204,6 +214,7 @@ def main() -> None:
     p.add_argument("--deals", type=int, default=200)
     p.add_argument("--block", type=int, default=25)
     p.add_argument("--workers", type=int, default=None)
+    p.add_argument("--lineup", choices=(*LINEUPS, "both"), default="both")
     p.set_defaults(fn=play)
     a = sub.add_parser("auto")
     a.add_argument("--deals", type=int, default=200)
@@ -211,7 +222,9 @@ def main() -> None:
     a.add_argument("--workers", type=int, default=None)
     a.set_defaults(fn=auto)
     sub.add_parser("size").set_defaults(fn=size)
-    sub.add_parser("report").set_defaults(fn=report)
+    r = sub.add_parser("report")
+    r.add_argument("--lineup", choices=(*LINEUPS, "both"), default="both")
+    r.set_defaults(fn=report)
     args = ap.parse_args()
     args.fn(args)
 
