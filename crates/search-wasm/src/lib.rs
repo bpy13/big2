@@ -31,9 +31,17 @@
 //!   endgame at `threshold` hidden cards and 10 in all hands, else PUCT, from today's
 //!   weights). The earlier decisions' weights and the weighing ahead are not timed in the
 //!   decision (`ahead_ms` is the second, summed over the deal so far).
+//! * `resample <simulations> <size> <candidates> <threshold> <target_ess> <drop> <swaps>
+//!   <refresh> <min_gain> <rounds> <max_evals> <position>` (plan Task 61): one decision
+//!   today (every deal listed up to 200,000, else `candidates` blind draws, weights built
+//!   afresh) against the resampled deals ([`big2_big2::history::Resample`], listing only up
+//!   to `size` deals, else `size` deals resampled) built afresh (`fresh`), carried from the
+//!   seat's earlier decisions (`incremental`), and carried plus weighed and resampled ahead
+//!   at every opponent turn (`ahead`); then the move on top of each (the exact endgame at
+//!   `threshold` hidden cards, else PUCT on today's or the carried + ahead deals).
 
 use big2_big2::bots::Greedy;
-use big2_big2::history::{ess, HistoryDeals, HistoryWeights};
+use big2_big2::history::{ess, HistoryDeals, HistoryWeights, Resample};
 use big2_big2::pvnet::PvNet;
 use big2_big2::{RuleSet, State};
 use big2_games::{Game, Policy, PriorValue, Rewind};
@@ -266,6 +274,25 @@ impl Harness {
                     words[6] == "1",
                 )]
             }
+            ["resample", ..] if words.len() >= 16 => {
+                let cfg = Resample {
+                    target_ess: number(&words, 5)?,
+                    drop: number(&words, 6)?,
+                    swaps: number(&words, 7)?,
+                    refresh: number(&words, 8)?,
+                    min_gain: number(&words, 9)?,
+                    max_rounds: number(&words, 10)?,
+                    max_evals: number(&words, 11)?,
+                };
+                vec![self.resample_row(
+                    &parse_position(&words[12..])?,
+                    number(&words, 1)?,
+                    number(&words, 2)?,
+                    number(&words, 3)?,
+                    number(&words, 4)?,
+                    cfg,
+                )]
+            }
             _ => return Err(format!("unknown step {step:?}")),
         };
         Ok(format!("[{}]", rows.join(",")))
@@ -405,6 +432,141 @@ impl Harness {
             how,
             search_ms,
             earlier.join(","),
+        )
+    }
+
+    /// The `resample` step (module docs).
+    fn resample_row(
+        &self,
+        state: &State,
+        simulations: u64,
+        size: usize,
+        candidates: usize,
+        threshold: usize,
+        cfg: Resample,
+    ) -> String {
+        const TODAY_MAX_DEALS: usize = 200_000;
+        let seat = state.current_player().expect("a decision");
+        let (mut pos, actions) = state.rewind().expect("a position from a deal");
+        let new = |net: &Arc<PvNet>| {
+            let mut w = HistoryWeights::new(net.clone(), seat);
+            w.resample = Some(cfg);
+            w
+        };
+        let mut carried = new(&self.shared);
+        let mut ahead = new(&self.shared);
+        let mut r1 = ChaCha8Rng::seed_from_u64(1);
+        let mut r2 = ChaCha8Rng::seed_from_u64(1);
+        let (mut ahead_ms, mut ahead_max_ms) = (0.0f64, 0.0f64);
+        for &a in &actions {
+            if pos.current_player() == Some(seat) {
+                carried.deals(&pos, size, size, &mut r1);
+                ahead.deals(&pos, size, size, &mut r2);
+            } else {
+                let t = Instant::now();
+                ahead.prepare(&pos, size, size, &mut r2);
+                let ms = t.elapsed().as_secs_f64() * 1e3;
+                ahead_ms += ms;
+                ahead_max_ms = ahead_max_ms.max(ms);
+            }
+            pos.apply(a);
+        }
+        let evals = |w: &HistoryWeights| {
+            let s = w.stats();
+            s.replay_evals + s.update_evals
+        };
+        let timed = |w: &mut HistoryWeights, max: usize, n: usize, rng: &mut ChaCha8Rng| {
+            let before = evals(w);
+            let t = Instant::now();
+            let d = w.deals(state, max, n, rng);
+            (d, t.elapsed().as_secs_f64() * 1e3, evals(w) - before)
+        };
+        let mut today = HistoryWeights::new(self.shared.clone(), seat);
+        let (f, today_ms, today_evals) = timed(
+            &mut today,
+            TODAY_MAX_DEALS,
+            candidates,
+            &mut ChaCha8Rng::seed_from_u64(2),
+        );
+        let mut fresh = new(&self.shared);
+        let (g, fresh_ms, fresh_evals) =
+            timed(&mut fresh, size, size, &mut ChaCha8Rng::seed_from_u64(2));
+        let (_, incr_ms, incr_evals) = timed(&mut carried, size, size, &mut r1);
+        let (h, ahead_dec_ms, ahead_evals) = timed(&mut ahead, size, size, &mut r2);
+        let rounds = g.resample.map_or(0, |r| r.rounds);
+        // The move: the exact endgame (same for both), else PUCT on each set of deals.
+        let ic = InfosetConfig {
+            threshold,
+            max_cards: 10,
+            max_nodes: 1_000_000,
+        };
+        let t = Instant::now();
+        let w = Mutex::new(today);
+        let offset = w.lock().unwrap().log_lik(state);
+        let solved = infoset_endgame(
+            state,
+            seat,
+            &ic,
+            Objective::Score,
+            &Weighed { w: &w, offset },
+        )
+        .is_some_and(|r| r.exact);
+        let endgame_ms = t.elapsed().as_secs_f64() * 1e3;
+        let puct = |d: &HistoryDeals| {
+            let t = Instant::now();
+            let cfg = PuctConfig {
+                simulations,
+                c_puct: C_PUCT,
+                seed: 0,
+                ..PuctConfig::default()
+            };
+            let rollout = Greedy {
+                epsilon: ROLLOUT_EPSILON,
+            };
+            if let Some(b) = Belief::from_log_weights(d.deals.clone(), &d.log_weights, 0.0) {
+                puct_with_rollout(state, seat, &cfg, &self.net, &b, &rollout);
+            }
+            t.elapsed().as_secs_f64() * 1e3
+        };
+        let (search_today_ms, search_ms) = if solved {
+            (endgame_ms, endgame_ms)
+        } else {
+            (endgame_ms + puct(&f), endgame_ms + puct(&h))
+        };
+        let cards: u32 = state.hand_sizes().iter().sum();
+        let hidden = cards - state.hand(seat).count_ones();
+        format!(
+            concat!(
+                r#"{{"cards":{},"hidden":{},"listed_today":{},"listed":{},"deals_today":{},"#,
+                r#""deals":{},"ess_today":{:.2},"ess_fresh":{:.2},"ess":{:.2},"rounds":{},"#,
+                r#""today_ms":{:.3},"fresh_ms":{:.3},"incr_ms":{:.3},"ahead_dec_ms":{:.3},"#,
+                r#""ahead_ms":{:.3},"ahead_max_ms":{:.3},"today_evals":{},"fresh_evals":{},"#,
+                r#""incr_evals":{},"ahead_evals":{},"search":"{}","search_today_ms":{:.3},"#,
+                r#""search_ms":{:.3}}}"#
+            ),
+            cards,
+            hidden,
+            f.listed,
+            h.listed,
+            f.deals.len(),
+            h.deals.len(),
+            ess(&f.log_weights),
+            ess(&g.log_weights),
+            ess(&h.log_weights),
+            rounds,
+            today_ms,
+            fresh_ms,
+            incr_ms,
+            ahead_dec_ms,
+            ahead_ms,
+            ahead_max_ms,
+            today_evals,
+            fresh_evals,
+            incr_evals,
+            ahead_evals,
+            if solved { "endgame" } else { "puct" },
+            search_today_ms,
+            search_ms,
         )
     }
 

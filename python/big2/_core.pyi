@@ -166,7 +166,21 @@ def analyze(
 class HistoryWeights:
     """The history rule's weights for one seat, kept across the moves of one deal (Task 60)."""
 
-    def __init__(self, net: str, seat: int, *, min_ess: float | None = None) -> None: ...
+    def __init__(
+        self,
+        net: str,
+        seat: int,
+        *,
+        min_ess: float | None = None,
+        resample: bool = False,
+        resample_target_ess: float = 100.0,
+        resample_drop: float = 5.0,
+        resample_swaps: int = 1,
+        resample_refresh: float = 0.25,
+        resample_min_gain: float = 0.01,
+        resample_rounds: int = 20,
+        resample_max_evals: int = 100_000,
+    ) -> None: ...
     def prepare(
         self, state: Big2State, max_deals: int = 200_000, candidates: int = 256, seed: int = 0
     ) -> int: ...

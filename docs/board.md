@@ -1,9 +1,9 @@
 # Board
 
 ## Workers
-- slot 1: Task 61 (resampled history search), building
 
 ## Results
+- Task 61 (slot 1, 2026-11-30): built, inbox question (use it for offline grading from 13 cards?). Resampled history search (`big2_big2::history::Resample`): 512 deals, low-weight ones replaced by variations of likely ones. 13-16 vs exact: EV abs error 0.56 (full listing 0.60), right move 86.0 % (86.7 %). 17+: EV sd over 5 seeds 0.12 / 0.41 vs blind 0.24 / 1.31. Move carried + ahead, median: PC 0.10 / 0.37 / 0.67 s (13-16 / 17-20 / 21-24) vs today 0.80 / 4.6 / 5.8; phone stand-in 1.2 / 2.6 / 12.4 s vs 8.9 / 26 / 49. `docs/study-results/endgame-accuracy.md` §9. ~11 thread-h run directly. No paid API spend.
 - Task 60 (slot 1, 2026-11-30): built, **waiting: inbox** (app-api part). History weights carried move to move (`big2_big2::history`, `analyze(history=)`), weighed ahead between turns; 597 of 597 listed positions and B3-02 identical. Move, carried + ahead vs today, median: PC 0.05 / 0.14 / 0.46 s (up to 12 / 13-16 / 17-20) vs 0.15 / 0.84 / 4.0; phone stand-in 0.3 / 2.7 / 13 s vs 1.7 / 12.5 / 56 s; long tails, and weighing ahead costs 2-7 min of phone CPU a deal. `docs/study-results/endgame-accuracy.md` §8. 2.5 thread-h run directly. No paid API spend.
 - Task 59 (slot 1, 2026-11-29): queued, **not ticked**. Self-play trains on to hour 72 in 4-hour gpu jobs 466-488 (first `-After 448`), cpu h2h jobs 467-489 (ABAB, 2,000 deals, vs 4 hours earlier and hour 24; `jobq.ps1 log 466`). Then: section "Past hour 24" in `docs/study-results/selfplay-luck.md`, inbox entry, tick. No paid API spend.
 - Task 57 (slot 1, 2026-11-29): **done**, entry in the inbox. History search vs the raw hour-24 network, ABAB, 1,200 deals (job 465, 18.4 thread-h, cap reached): +0.78 [+0.30, +1.25] points a deal; vs PUCT-2000 belief net (job 459, 625 a lineup) no measurable difference. `docs/study-results/endgame-accuracy.md` §6. No paid API spend.

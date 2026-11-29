@@ -21,12 +21,19 @@
 //! The log-likelihoods are summed in the order of the history either way, so the weights
 //! are bit for bit those of a fresh replay (`tests` below; the old per-decision rebuild is a
 //! fresh [`HistoryWeights`]).
+//!
+//! With many cards left the deals are drawn, and uniform draws blind to the history keep
+//! little weight (an effective sample size of a few deals out of 2,048). [`Resample`] (plan
+//! Task 61) then replaces the deals far below the likeliest with variations of the likely
+//! ones (a few cards swapped between two opponents) until the weight spreads over enough
+//! deals: [`HistoryWeights::resample_move`]. The deals stay distinct and each keeps its
+//! exact history weight, so the result is the listed belief restricted to the deals found.
 
 use crate::pvnet::PvNet;
 use crate::state::{for_each_subset, Action, State, NUM_PLAYERS};
 use big2_games::{Game, Rewind};
 use rand::Rng;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 /// Deals more than `e^-PRUNE` below the likeliest are left out of a listed belief.
@@ -34,6 +41,60 @@ const PRUNE: f64 = 50.0;
 
 /// Default [`HistoryWeights::max_hands`].
 pub const DEFAULT_MAX_HANDS: usize = 3_003;
+
+/// Resample-move settings for drawn deals (plan Task 61; [`HistoryWeights::resample_move`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Resample {
+    /// Stop once the deals' effective sample size reaches this.
+    pub target_ess: f64,
+    /// Deals more than `e^-drop` below the likeliest are replaced each round.
+    pub drop: f64,
+    /// Swaps of one card between two opponents that make a variation.
+    pub swaps: usize,
+    /// Once no deal is that far below, the least likely share of the deals is replaced
+    /// instead (0: stop there, every deal kept).
+    pub refresh: f64,
+    /// Stop once a round raises the deals' total weight by less than this share (the deals
+    /// found already carry most of the weight there is: a history that points to few deals
+    /// never reaches the target).
+    pub min_gain: f64,
+    /// Stop after this many rounds.
+    pub max_rounds: usize,
+    /// Stop once the rounds have made this many network calls (the time cap: counted in
+    /// calls so that a run gives the same deals on every machine).
+    pub max_evals: u64,
+}
+
+impl Default for Resample {
+    /// Target ESS 100, drop below `e^-5` (else the least likely quarter), one swap, stop
+    /// below 1 % gain, 20 rounds, 100,000 network calls.
+    fn default() -> Self {
+        Resample {
+            target_ess: 100.0,
+            drop: 5.0,
+            swaps: 1,
+            refresh: 0.25,
+            min_gain: 0.01,
+            max_rounds: 20,
+            max_evals: 100_000,
+        }
+    }
+}
+
+/// What one [`HistoryWeights::resample_move`] did.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ResampleReport {
+    /// Rounds run.
+    pub rounds: usize,
+    /// Deals replaced by variations.
+    pub replaced: usize,
+    /// Network calls made.
+    pub evals: u64,
+    /// Effective sample size before and after.
+    pub ess_before: f64,
+    /// See `ess_before`.
+    pub ess_after: f64,
+}
 
 /// What a [`HistoryWeights`] has done so far (summed over its life).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -64,6 +125,8 @@ pub struct HistoryDeals {
     pub carried: usize,
     /// See `carried`.
     pub carried_ess: f64,
+    /// What [`HistoryWeights::resample`] did at this call (`None` when off or listed).
+    pub resample: Option<ResampleReport>,
 }
 
 /// The history weights of one observer, kept across the moves of one deal.
@@ -78,6 +141,9 @@ pub struct HistoryWeights {
     /// most this many (default 3,003 = 5 cards out of 15: the largest seat when the deals
     /// first number about 200,000, so listing starts from ready weights).
     pub max_hands: usize,
+    /// Drawn regime: resample-move the candidates after the top-up (plan Task 61); `None`
+    /// keeps the weighted uniform draws as they are. Fresh draws are then kept distinct.
+    pub resample: Option<Resample>,
     /// The history the weights stand at (player, action).
     seen: Vec<(u8, Action)>,
     /// The observer's hand at the start of the deal the weights belong to.
@@ -87,6 +153,7 @@ pub struct HistoryWeights {
     /// Drawn candidates (hidden hands now); empty while every deal is listed.
     candidates: Vec<[u64; NUM_PLAYERS]>,
     stats: HistoryStats,
+    last: Option<ResampleReport>,
 }
 
 impl HistoryWeights {
@@ -97,11 +164,13 @@ impl HistoryWeights {
             observer,
             min_ess: None,
             max_hands: DEFAULT_MAX_HANDS,
+            resample: None,
             seen: Vec::new(),
             key: None,
             memo: Default::default(),
             candidates: Vec::new(),
             stats: HistoryStats::default(),
+            last: None,
         }
     }
 
@@ -113,6 +182,12 @@ impl HistoryWeights {
     /// Counters so far.
     pub fn stats(&self) -> HistoryStats {
         self.stats
+    }
+
+    /// What the resampling did at the last call of [`HistoryWeights::deals`] (`None` when
+    /// off or listed).
+    pub fn last_resample(&self) -> Option<ResampleReport> {
+        self.last
     }
 
     /// Hands kept per seat.
@@ -332,6 +407,7 @@ impl HistoryWeights {
         let observer = self.observer;
         if deal_count(root, observer) <= max_deals as f64 {
             self.candidates.clear();
+            self.last = None;
             let mut mx = f64::NEG_INFINITY;
             root.for_each_deal(observer, &mut |d: &State| mx = mx.max(self.log_lik(d)));
             let (mut deals, mut lw) = (Vec::new(), Vec::new());
@@ -348,6 +424,7 @@ impl HistoryWeights {
                 listed: true,
                 carried: 0,
                 carried_ess: 0.0,
+                resample: None,
             };
         }
         let n = candidates.max(1);
@@ -374,12 +451,34 @@ impl HistoryWeights {
             None => true,
             Some(m) => deals.is_empty() || ess(&lw) < m,
         };
-        while top_up && deals.len() < n {
+        let distinct = self.resample.is_some();
+        let mut seen: HashSet<[u64; NUM_PLAYERS]> = if distinct {
+            deals.iter().map(State::hands).collect()
+        } else {
+            HashSet::new()
+        };
+        let mut misses = 0;
+        while top_up && deals.len() < n && misses < 64 {
             let d = root.determinize(observer, rng);
+            if distinct && !seen.insert(d.hands()) {
+                misses += 1; // few deals left to find: the rounds below look for them
+                continue;
+            }
             lw.push(self.log_lik(&d));
             deals.push(d);
             self.stats.drawn += 1;
         }
+        // Impossible fresh draws carry nothing (they would be replaced first anyway).
+        if distinct {
+            let mut i = 0;
+            let possible: Vec<bool> = lw.iter().map(|&l| l > f64::NEG_INFINITY).collect();
+            deals.retain(|_| (possible[i], i += 1).0);
+            lw.retain(|&l| l > f64::NEG_INFINITY);
+        }
+        let resample = self
+            .resample
+            .map(|cfg| self.resample_move(root, &mut deals, &mut lw, n, &cfg, rng));
+        self.last = resample;
         self.candidates = deals.iter().map(State::hands).collect();
         // Only the candidates' hands are carried on (a hand no candidate holds would cost a
         // network call at every later move of its seat), except for seats few enough hands
@@ -390,8 +489,7 @@ impl HistoryWeights {
             if choose(unknown.count_ones(), free) <= self.max_hands as f64 {
                 continue;
             }
-            let held: std::collections::HashSet<u64> =
-                self.candidates.iter().map(|d| d[q]).collect();
+            let held: HashSet<u64> = self.candidates.iter().map(|d| d[q]).collect();
             self.memo[q].retain(|h, _| held.contains(h));
         }
         HistoryDeals {
@@ -400,8 +498,163 @@ impl HistoryWeights {
             listed: false,
             carried,
             carried_ess,
+            resample,
         }
     }
+
+    /// Resample-move (plan Task 61): while the effective sample size of `log_weights` is
+    /// below `cfg.target_ess`, replaces every deal more than `e^-cfg.drop` below the
+    /// likeliest (if none, the least likely `cfg.refresh` share; and until a round adds
+    /// less than `cfg.min_gain` to their total weight), and fills up to `size`
+    /// deals, with variations of deals drawn in
+    /// proportion to their weight from those kept: `cfg.swaps` times, one card each of two
+    /// opponents trade places (hand sizes and the cards a seat is known to hold stay; a
+    /// variation already among the deals is drawn again, and one the history rules out
+    /// drops). Each new deal gets its exact history weight, so the deals stay distinct
+    /// and, if every deal is kept, they and their weights stay as given (a listed belief
+    /// stays listed). Stops at the target, at `cfg.max_rounds`, or once `cfg.max_evals`
+    /// network calls are spent. The weights must stand at `root` (as after
+    /// [`HistoryWeights::deals`]); the deals must be distinct.
+    pub fn resample_move<R: Rng + ?Sized>(
+        &mut self,
+        root: &State,
+        deals: &mut Vec<State>,
+        log_weights: &mut Vec<f64>,
+        size: usize,
+        cfg: &Resample,
+        rng: &mut R,
+    ) -> ResampleReport {
+        let evals = |w: &Self| w.stats.update_evals + w.stats.replay_evals;
+        let start = evals(self);
+        let mut rep = ResampleReport {
+            ess_before: ess(log_weights),
+            ..ResampleReport::default()
+        };
+        let observer = self.observer;
+        let (unknown, _) = root.hidden_pool(observer);
+        let mut seen: HashSet<[u64; NUM_PLAYERS]> = deals.iter().map(State::hands).collect();
+        while rep.rounds < cfg.max_rounds
+            && evals(self) - start < cfg.max_evals
+            && ess(log_weights) < cfg.target_ess
+        {
+            let mx = log_weights
+                .iter()
+                .copied()
+                .fold(f64::NEG_INFINITY, f64::max);
+            if mx == f64::NEG_INFINITY {
+                break;
+            }
+            let mut keep: Vec<usize> = (0..deals.len())
+                .filter(|&i| log_weights[i] > mx - cfg.drop)
+                .collect();
+            if keep.len() >= size && cfg.refresh > 0.0 && size > 1 {
+                // Every deal is near the likeliest: the least likely share makes room.
+                let out = ((cfg.refresh * size as f64).ceil() as usize).clamp(1, size - 1);
+                keep.sort_by(|&a, &b| log_weights[b].total_cmp(&log_weights[a]));
+                keep.truncate(size - out);
+                keep.sort_unstable();
+            }
+            let room = size.saturating_sub(keep.len());
+            if room == 0 {
+                break; // every deal kept
+            }
+            rep.rounds += 1;
+            let mut kept = vec![false; deals.len()];
+            for &i in &keep {
+                kept[i] = true;
+            }
+            for i in (0..deals.len()).filter(|&i| !kept[i]) {
+                seen.remove(&deals[i].hands());
+            }
+            let cum: Vec<f64> = keep
+                .iter()
+                .scan(0.0, |acc, &i| {
+                    *acc += (log_weights[i] - mx).exp();
+                    Some(*acc)
+                })
+                .collect();
+            let total = *cum.last().expect("the likeliest is kept");
+            let mut new_deals: Vec<State> = keep.iter().map(|&i| deals[i].clone()).collect();
+            let mut new_lw: Vec<f64> = keep.iter().map(|&i| log_weights[i]).collect();
+            let mut added = 0;
+            for _ in 0..room {
+                if evals(self) - start >= cfg.max_evals {
+                    break;
+                }
+                let mut child = None;
+                for _ in 0..8 {
+                    let u = rng.gen::<f64>() * total;
+                    let k = cum.partition_point(|&c| c < u).min(keep.len() - 1);
+                    let d = vary(&new_deals[k], observer, unknown, cfg.swaps, rng);
+                    if seen.insert(d.hands()) {
+                        child = Some(d);
+                        break;
+                    }
+                }
+                let Some(d) = child else { continue };
+                let l = self.log_lik(&d);
+                if l == f64::NEG_INFINITY {
+                    continue;
+                }
+                new_deals.push(d);
+                new_lw.push(l);
+                added += 1;
+            }
+            rep.replaced += added;
+            let mass = |lw: &[f64]| lw.iter().map(|&l| (l - mx).exp()).sum::<f64>();
+            let gain = mass(&new_lw) / mass(log_weights) - 1.0;
+            *deals = new_deals;
+            *log_weights = new_lw;
+            if added == 0 || gain < cfg.min_gain {
+                break; // no new deal near the likely ones, or little weight left to find
+            }
+        }
+        rep.evals = evals(self) - start;
+        rep.ess_after = ess(log_weights);
+        rep
+    }
+}
+
+/// `d` with `swaps` trades of one free card (in `unknown`) between two random opponents
+/// of `observer` that hold one.
+fn vary<R: Rng + ?Sized>(
+    d: &State,
+    observer: usize,
+    unknown: u64,
+    swaps: usize,
+    rng: &mut R,
+) -> State {
+    fn pick<R: Rng + ?Sized>(m: u64, rng: &mut R) -> u64 {
+        let mut m = m;
+        for _ in 0..rng.gen_range(0..m.count_ones()) {
+            m &= m - 1;
+        }
+        m.isolate_lowest_one()
+    }
+    let mut h = d.hands();
+    for _ in 0..swaps {
+        let seats: Vec<usize> = (0..NUM_PLAYERS)
+            .filter(|&q| q != observer && h[q] & unknown != 0)
+            .collect();
+        if seats.len() < 2 {
+            break;
+        }
+        let a = seats[rng.gen_range(0..seats.len())];
+        let b = loop {
+            let b = seats[rng.gen_range(0..seats.len())];
+            if b != a {
+                break b;
+            }
+        };
+        let (ca, cb) = (pick(h[a] & unknown, rng), pick(h[b] & unknown, rng));
+        h[a] = h[a] & !ca | cb;
+        h[b] = h[b] & !cb | ca;
+    }
+    let mut out = d.clone();
+    for q in (0..NUM_PLAYERS).filter(|&q| q != observer) {
+        out.set_hand(q, h[q]);
+    }
+    out
 }
 
 /// Effective sample size `(Σw)² / Σw²` of log-weights.
@@ -534,6 +787,117 @@ mod tests {
             assert!(carried.stats().carried > 0, "seed {seed}: nothing carried");
         }
         assert!(listed >= 6, "only {listed} listed decisions");
+    }
+
+    /// The deal `d` is one the observer cannot tell from `root`: its own hand, the other
+    /// hand sizes and the cards a seat is known to hold are the same, and the four hands
+    /// split the cards not yet played.
+    fn legal_at(root: &State, d: &State, observer: usize) -> bool {
+        let (unknown, fixed) = root.hidden_pool(observer);
+        let h = d.hands();
+        let all = h.iter().fold(0u64, |a, &x| a | x);
+        let disjoint = h.iter().map(|x| x.count_ones()).sum::<u32>() == all.count_ones();
+        disjoint
+            && all == root.hands().iter().fold(0u64, |a, &x| a | x)
+            && h[observer] == root.hand(observer)
+            && (0..NUM_PLAYERS).all(|q| {
+                h[q].count_ones() == root.hand(q).count_ones()
+                    && h[q] & fixed[q] == fixed[q]
+                    && (q == observer || h[q] & !(unknown | fixed[q]) == 0)
+            })
+            && d.history().len() == root.history().len()
+    }
+
+    #[test]
+    fn resampled_deals_stay_legal_distinct_and_exactly_weighed() {
+        let net = net();
+        let observer = 1;
+        let mut resampled = 0;
+        for seed in 10..14 {
+            let mut w = HistoryWeights::new(net.clone(), observer);
+            w.resample = Some(Resample {
+                target_ess: 1e9, // never reached: every round runs
+                drop: 2.0,
+                swaps: 2,
+                refresh: 0.25,
+                min_gain: -1.0,
+                max_rounds: 3,
+                max_evals: 5_000,
+            });
+            let mut rng = SmallRng::seed_from_u64(seed);
+            play(seed, |s| {
+                if s.current_player() != Some(observer) {
+                    return;
+                }
+                let d = w.deals(s, 50, 32, &mut rng);
+                if d.listed {
+                    return;
+                }
+                let r = d.resample.expect("resample on");
+                resampled += usize::from(r.replaced > 0);
+                let distinct: HashSet<_> = d.deals.iter().map(State::hands).collect();
+                assert_eq!(distinct.len(), d.deals.len());
+                assert!(d.deals.len() <= 32);
+                for (x, &l) in d.deals.iter().zip(&d.log_weights) {
+                    assert!(legal_at(s, x, observer), "seed {seed}: illegal deal");
+                    assert!(l > f64::NEG_INFINITY);
+                    assert_eq!(l, replayed(&net, x, observer));
+                }
+                // After a round, nothing is left far below the likeliest unless the
+                // rounds ran out of variations or budget.
+                assert!((r.ess_after - ess(&d.log_weights)).abs() < 1e-9);
+            });
+        }
+        assert!(resampled >= 4, "only {resampled} decisions resampled");
+    }
+
+    #[test]
+    fn resampling_a_listing_that_keeps_every_deal_changes_nothing() {
+        let net = net();
+        let observer = 3;
+        let mut checked = 0;
+        for seed in 20..24 {
+            let mut rng = SmallRng::seed_from_u64(seed);
+            play(seed, |s| {
+                if s.current_player() != Some(observer) || checked >= 12 {
+                    return;
+                }
+                let mut w = HistoryWeights::new(net.clone(), observer);
+                let listed = w.deals(s, 3_000, 64, &mut rng);
+                if !listed.listed || listed.deals.len() < 2 {
+                    return;
+                }
+                // Drop only below the listing's own cut: every deal is kept.
+                let cfg = Resample {
+                    target_ess: 1e9,
+                    drop: PRUNE,
+                    refresh: 0.0,
+                    ..Resample::default()
+                };
+                let (mut deals, mut lw) = (listed.deals.clone(), listed.log_weights.clone());
+                let n = deals.len();
+                let r = w.resample_move(s, &mut deals, &mut lw, n, &cfg, &mut rng);
+                assert_eq!(r.rounds, 0);
+                assert_eq!(r.evals, 0);
+                assert_eq!(lw, listed.log_weights);
+                assert_eq!(
+                    deals.iter().map(State::hands).collect::<Vec<_>>(),
+                    hands(&listed)
+                );
+                // And the target already met: nothing either, whatever the cut.
+                let met = Resample {
+                    target_ess: 0.0,
+                    drop: 0.0,
+                    ..Resample::default()
+                };
+                let n = deals.len();
+                let r = w.resample_move(s, &mut deals, &mut lw, n, &met, &mut rng);
+                assert_eq!((r.rounds, r.evals), (0, 0));
+                assert_eq!(lw, listed.log_weights);
+                checked += 1;
+            });
+        }
+        assert!(checked >= 6, "only {checked} listed decisions");
     }
 
     #[test]

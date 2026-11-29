@@ -67,3 +67,37 @@ def test_history_weights_belong_to_one_seat(pknn: Path) -> None:
         analyze(s, algorithm="puct", net=str(pknn), iterations=5, belief="history", history=other)
     with pytest.raises(ValueError, match="only used with"):
         analyze(s, algorithm="puct", net=str(pknn), iterations=5, history=other)
+
+
+def test_resampled_weights_report_and_match_the_listing(pknn: Path) -> None:
+    """Plan Task 61: resampling reports its rounds where the deals are drawn, and changes
+    nothing where every deal is listed."""
+    rng = random.Random(4)
+    seat = 2
+    drawn = listed = 0
+    for deal in range(3):
+        s = Big2State.new_deal(seed=deal)
+        w = HistoryWeights(str(pknn), seat, resample=True, resample_rounds=3)
+        while not s.is_terminal:
+            if s.current_player == seat:
+                kw = dict(
+                    algorithm="puct",
+                    net=str(pknn),
+                    iterations=30,
+                    seed=1,
+                    belief="history",
+                    belief_candidates=32,
+                    history_max_deals=50_000,
+                )
+                a = analyze(s, history=w, **kw)
+                last = w.stats()["last_resample"]
+                if last is None:
+                    assert a["moves"] == analyze(s, **kw)["moves"]  # listed: as without
+                    listed += 1
+                else:
+                    rounds, replaced, evals, before, after = last
+                    assert rounds <= 3 and replaced >= 0 and evals >= 0
+                    assert after == pytest.approx(a["belief_ess"])
+                    drawn += 1
+            s.apply(rng.choice(s.legal_actions()))
+    assert drawn >= 1 and listed >= 1

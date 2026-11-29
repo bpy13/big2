@@ -353,3 +353,124 @@ Program: `crates/big2/src/history.rs`, `analyze(history=)` and `HistoryWeights` 
 `crates/pybind/src/lib.rs`, harness step `history` in `crates/search-wasm`, driver
 `experiments/history_cheap.py` (`time`, `b302`, `report`); data `runs/p6_cheap/`. Cost about
 2.5 thread-hours, run directly (no queue job, no GPU). No paid API spend.
+
+## 9. Resampled history search (plan Task 61)
+
+**What changed.** `big2_big2::history::Resample` (on `HistoryWeights`; Python
+`HistoryWeights(net, seat, resample=True)`). When the deals are drawn (more than
+`history_max_deals`), the drawn set is improved in rounds: every deal more than e^-5 below the
+likeliest is replaced (once none is, the least likely quarter) by a variation of a deal drawn in
+proportion to its weight (one free card of each of two opponents traded: hand sizes and known
+cards stay); the new deals are weighed against the history exactly as before; rounds stop at an
+effective sample size of 100, when a round adds less than 1 % to the set's total weight, or after
+20 rounds or 100,000 network calls. The deals stay distinct and each keeps its exact history
+weight, so the belief is the listing restricted to the deals found (no importance correction is
+needed), and a set that keeps every deal is the listing unchanged. Population 512 deals; listing
+only up to 512 deals (so resampling replaces the listing at 13-16 and the blind draws at 17+). The
+drawn set carries to the next decision (Task 60) and is resampled again there; weighing ahead
+(`prepare`) resamples between turns too. Tests: Rust
+`resampled_deals_stay_legal_distinct_and_exactly_weighed`,
+`resampling_a_listing_that_keeps_every_deal_changes_nothing`; Python
+`test_resampled_weights_report_and_match_the_listing`.
+
+**Settings.** Target ESS 100: a mean over 100 effective deals has a tenth of the deal-to-deal
+spread as its error, below what 2,000 simulations leave anyway. Where every deal can be listed,
+the history itself leaves a median ESS of only about 15 at 13-16 and 29 at 17-20 (the posterior
+is that narrow), so there the target is out of reach and the 1 % gain stop ends the rounds
+(median 3 rounds at 13-16, 5 at 17-20); 21-24 reaches it (median 7 rounds). Chosen on 24
+positions of 17-20 (weights only, ESS median): blind 2,048 draws 11; 512 resampled, drop below
+e^-10: 52, e^-5: 83, e^-3: 61; at e^-10, two cards traded: 35, 1,024 deals: 82 at 1.7 times the
+time; at e^-5, 40 rounds: 87.
+
+**Accuracy at 13-16** (Task 56's grader: PUCT-2000 per option, root fixed, same seed, exact
+endgame at 12 or fewer hidden cards; one weights object a decision shared by its searches; Task
+54's 300 positions and exact answers; "listing" is §5):
+
+| spots | n | grader | right move | mean loss | EV error (mean) | EV error (mean abs) | same move as listing | abs EV gap to listing | s a decision (median / mean) |
+|---|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| all | 300 | listing | 86.7 % | 0.07 ± 0.05 | +0.10 ± 0.14 | 0.60 |  |  | 4.26 / 6.39 |
+| all | 300 | resample | 86.0 % | 0.06 ± 0.05 | +0.09 ± 0.13 | 0.56 | 94.0 % | 0.12 | 0.80 / 1.07 |
+| split does not matter (A) | 68 | listing | 98.5 % | 0.00 ± 0.00 | -0.02 ± 0.15 | 0.25 |  |  | 2.33 / 5.59 |
+| split does not matter (A) | 68 | resample | 98.5 % | 0.00 ± 0.00 | -0.01 ± 0.15 | 0.26 | 98.5 % | 0.01 | 0.43 / 0.80 |
+| split matters (C) | 206 | listing | 81.1 % | 0.10 ± 0.07 | +0.15 ± 0.19 | 0.76 |  |  | 4.25 / 5.82 |
+| split matters (C) | 206 | resample | 80.1 % | 0.09 ± 0.07 | +0.14 ± 0.18 | 0.71 | 92.7 % | 0.16 | 0.87 / 1.07 |
+| drawn (more than 512 deals) | 208 | listing | 85.1 % | 0.05 ± 0.03 | +0.08 ± 0.14 | 0.57 |  |  | 5.86 / 8.54 |
+| drawn (more than 512 deals) | 208 | resample | 84.1 % | 0.05 ± 0.03 | +0.07 ± 0.12 | 0.51 | 91.3 % | 0.17 | 1.16 / 1.38 |
+
+Resampling scores as the full listing: the right-move rate and the loss are level, the EV error
+is the same or a little smaller (mean abs 0.56 against 0.60), and the pick is the listing's on
+94 % of positions (the EV within 0.12 a position on average). Times in this table are the grader's
+(§5 rebuilt the weights for each option); the move times are below.
+
+**Stability at 17+** (one PUCT-2000 search a seed, 5 seeds, 40 positions a band; "blind" = today
+above 200,000 deals: 2,048 uniform draws; c1024 / c4096 = 1,024 / 4,096 draws, c1024 about the
+resampled time; "listing" = today's 17-20 search, every deal listed where there are at most
+200,000; seconds are Python runs, 8 at once on a busy PC):
+
+| cards left | method | positions | EV sd over seeds (median / mean) | best move same on all seeds | modal move share | ESS (median) | s a move (median / p90) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 17-20 | blind-c1024 | 40 | 0.38 / 0.80 | 95 % | 98 % | 6.1 | 1.92 / 3.29 |
+| 17-20 | blind-c4096 | 40 | 0.25 / 0.45 | 98 % | 99 % | 17.1 | 4.06 / 8.39 |
+| 17-20 | blind | 40 | 0.24 / 0.56 | 95 % | 99 % | 8.8 | 2.91 / 5.33 |
+| 17-20 | listing | 40 | 0.15 / 0.27 | 98 % | 99 % | 28.2 | 3.26 / 16.51 |
+| 17-20 | resample | 40 | 0.12 / 0.24 | 98 % | 99 % | 72.9 | 2.18 / 3.82 |
+| 21-24 | blind-c1024 | 40 | 1.20 / 1.67 | 90 % | 98 % | 4.4 | 3.33 / 5.37 |
+| 21-24 | blind-c4096 | 40 | 0.83 / 1.08 | 98 % | 99 % | 8.1 | 10.70 / 19.05 |
+| 21-24 | blind | 40 | 1.31 / 1.53 | 90 % | 98 % | 5.7 | 6.55 / 10.93 |
+| 21-24 | resample | 40 | 0.41 / 0.88 | 95 % | 98 % | 104.0 | 4.04 / 7.56 |
+
+On the 31 positions of 17-20 that can be listed (the exact history posterior), each method's EV
+(mean of its 5 seeds) and its most frequent best move against the listing's:
+
+| method | positions | EV gap to listing (mean / mean abs) | same best move as listing |
+|---|---:|---:|---:|
+| blind-c1024 | 31 | +0.13 / 0.36 | 97 % |
+| blind-c4096 | 31 | +0.15 / 0.26 | 97 % |
+| blind | 31 | +0.22 / 0.37 | 97 % |
+| resample | 31 | +0.06 / 0.16 | 97 % |
+
+At equal time the resampled search's EV moves half as much from seed to seed as blind draws at
+17-20 (sd 0.12 against 0.24-0.38) and a third as much at 21-24 (0.41 against 1.20-1.31); even 4,096
+blind draws at twice the time stay behind. Its EV is closer to the listing's (mean abs gap 0.16
+against 0.26-0.37). The best move barely moves with any method (95-98 % of positions pick the same
+move on all seeds).
+
+**Time a move** (as §8: one thread a position; PC native 40 positions a band, Node WebAssembly
+12 a band; phone = 3 x Node). Today = Task 60's search with weights built
+afresh (listing up to 200,000 deals, else 2,048 blind draws); resampled = fresh at the decision,
+carried from the seat's last decision, and carried + weighed and resampled ahead at every opponent
+turn. Milliseconds, median / p95:
+
+| cards left | where | n | listed today / resampled | ESS today / resampled (median) | weights today | weights resampled | carried | carried + ahead | search | move today | move resampled, carried + ahead | ahead work a deal (largest call) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 13-16 | PC native | 40 | 40 / 13 | 15.6 / 15.4 | 685 / 6,643 | 608 / 2,459 | 17 / 2,053 | 1 / 215 | 72 / 381 | 799 / 7,035 | **99 / 395** | 14,090 (8,329) |
+| 13-16 | phone (3 x Node) | 12 | 12 / 2 | 14.1 / 13.8 | 8,548 / 153,199 | 5,797 / 76,762 | 1,236 / 26,307 | 102 / 15,570 | 727 / 4,434 | 8,912 / 268,049 | **1,242 / 17,333** | 201,058 (86,233) |
+| 17-20 | PC native | 40 | 31 / 2 | 29.4 / 73.4 | 4,157 / 8,174 | 2,103 / 4,127 | 473 / 2,632 | 51 / 1,503 | 263 / 535 | 4,561 / 8,398 | **372 / 1,838** | 11,721 (9,280) |
+| 17-20 | phone (3 x Node) | 12 | 10 / 0 | 34.5 / 78.3 | 24,617 / 144,997 | 14,973 / 31,109 | 1,748 / 13,179 | 360 / 8,505 | 2,082 / 4,242 | 25,704 / 259,810 | **2,558 / 8,509** | 86,018 (44,866) |
+| 21-24 | PC native | 40 | 6 / 0 | 6.3 / 102.6 | 5,627 / 10,646 | 3,456 / 7,372 | 1,209 / 4,892 | 454 / 2,817 | 314 / 555 | 5,832 / 11,017 | **665 / 3,250** | 8,136 (8,558) |
+| 21-24 | phone (3 x Node) | 12 | 2 / 0 | 10.1 / 109.2 | 48,296 / 264,029 | 31,601 / 48,828 | 19,166 / 44,454 | 9,658 / 31,015 | 1,761 / 3,357 | 49,072 / 406,241 | **12,390 / 32,619** | 92,109 (53,097) |
+
+Reading:
+- **At 13-16 resampling costs what the listing does or less** (PC fresh 0.61 s against 0.69 s
+  median, p95 2.5 s against 6.6 s): it weighs at most 512 deals plus the variations, where the
+  listing weighs up to 200,000. Carried + ahead, the move drops to 0.10 s on the PC and 1.2 s
+  on the phone (Task 60's carried + ahead listing: 0.14 s and 2.7 s; today 0.80 s and 8.9 s).
+- **At 17+ the resampled set is cheaper than today's weights** (listing where there are at most
+  200,000 deals, else 2,048 blind draws; fresh 2.1 / 3.5 s against 4.2 / 5.6 s at 17-20 / 21-24)
+  and holds 2.5-16 times the ESS. At 17-20 that is above the listing's own ESS: the set misses
+  some of the likeliest deals, yet its EV is the closest to the listing's of all the drawn
+  methods (above). Carried + ahead: 0.37 / 0.67 s on the PC, 2.6 / 12.4 s on the phone (today
+  4.6 / 5.8 s and 26 / 49 s).
+- **Weighing ahead** stays the big cost (8-14 s of PC CPU a deal so far, median; 1.4-3.4
+  minutes on the phone), as in §8, and the p95 tails stay long (phone 8.5-33 s a move at 17+).
+- Timings ran 6-8 at once on a 16-thread PC shared with other work, as §8.
+
+**Not done.** The plan's optional sampler from "the hour-24 network's guess of the hidden hands":
+that network has no hidden-hands output (only the separate belief network, which §5 found worse
+than the history weights), so fresh deals stay uniform draws.
+
+Program: `Resample` and `HistoryWeights::resample_move` in `crates/big2/src/history.rs`,
+`HistoryWeights(resample=...)` in `crates/pybind/src/lib.rs`, harness step `resample` in
+`crates/search-wasm`, driver `experiments/history_resample.py` (`probe`, `accuracy`, `stability`,
+`time`, `report` via `history_resample_report.py`); data `runs/p6_resample/`. Cost about
+11 thread-hours (most of it the Node timing and the 17+ seeds), run directly (no queue job, no GPU). No paid API spend.

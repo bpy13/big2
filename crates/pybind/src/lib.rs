@@ -14,7 +14,7 @@
 use big2_big2::belief_net::BeliefNet;
 use big2_big2::bots::{Greedy, StructuredGreedy, DEFAULT_PLAN_DEPTH};
 use big2_big2::card::{format_mask, parse_mask};
-use big2_big2::history::HistoryWeights;
+use big2_big2::history::{HistoryWeights, Resample};
 use big2_big2::plan;
 use big2_big2::pvnet::PvNet;
 use big2_big2::value::ValueNet;
@@ -150,15 +150,43 @@ impl PyHistoryWeights {
     /// Weights for `seat` under the policy network at `net` (a `.pknn` file). Drawn
     /// candidates (more than `history_max_deals` deals) are carried while possible and
     /// topped up with fresh draws at every decision, or with `min_ess` only once their
-    /// effective sample size falls below it.
+    /// effective sample size falls below it. `resample=True` (plan Task 61) then replaces
+    /// the drawn deals far below the likeliest (`e^-resample_drop`) with variations of the
+    /// likely ones (`resample_swaps` cards traded between two opponents; once none is that
+    /// far below, the least likely `resample_refresh` share) until their ESS
+    /// reaches `resample_target_ess` or a round adds less than `resample_min_gain` to their
+    /// total weight, for at most `resample_rounds` rounds and
+    /// `resample_max_evals` network calls a decision.
     #[new]
-    #[pyo3(signature = (net, seat, *, min_ess=None))]
-    fn new(net: &str, seat: usize, min_ess: Option<f64>) -> PyResult<Self> {
+    #[pyo3(signature = (net, seat, *, min_ess=None, resample=false, resample_target_ess=100.0, resample_drop=5.0, resample_swaps=1, resample_refresh=0.25, resample_min_gain=0.01, resample_rounds=20, resample_max_evals=100_000))]
+    #[allow(clippy::too_many_arguments)]
+    fn new(
+        net: &str,
+        seat: usize,
+        min_ess: Option<f64>,
+        resample: bool,
+        resample_target_ess: f64,
+        resample_drop: f64,
+        resample_swaps: usize,
+        resample_refresh: f64,
+        resample_min_gain: f64,
+        resample_rounds: usize,
+        resample_max_evals: u64,
+    ) -> PyResult<Self> {
         if seat >= 4 {
             return Err(value_error("seat must be 0-3"));
         }
         let mut w = HistoryWeights::new(load_pvnet(net)?, seat);
         w.min_ess = min_ess;
+        w.resample = resample.then_some(Resample {
+            target_ess: resample_target_ess,
+            drop: resample_drop,
+            swaps: resample_swaps,
+            refresh: resample_refresh,
+            min_gain: resample_min_gain,
+            max_rounds: resample_rounds,
+            max_evals: resample_max_evals,
+        });
         Ok(PyHistoryWeights {
             inner: Mutex::new(w),
         })
@@ -199,6 +227,11 @@ impl PyHistoryWeights {
         d.set_item("carried", s.carried)?;
         d.set_item("drawn", s.drawn)?;
         d.set_item("kept", w.kept().to_vec())?;
+        // The last decision's resampling (plan Task 61), `None` when off or listed.
+        let last = w
+            .last_resample()
+            .map(|r| (r.rounds, r.replaced, r.evals, r.ess_before, r.ess_after));
+        d.set_item("last_resample", last)?;
         Ok(d)
     }
 }
