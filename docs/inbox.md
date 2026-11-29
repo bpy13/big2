@@ -17,6 +17,7 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
   `docs/study-results/endgame-accuracy.md` §7.
 - Options: (a) keep the old network everywhere, file the new one as a negative result; (b) use
   the new heads anyway; (c) a follow-up giving the network a longer history. Default: (a).
+Card sent 2026-11-29, card 1
 
 **Weighing the hidden cards by the history fixes most grading errors late in the deal. Regrade offline with it (research step 2)?** (Task 56)
 Card sent 2026-11-29
