@@ -158,7 +158,19 @@ def analyze(
     infoset_max_cards: int = 10,  # ... and at most this many cards in all hands
     infoset_max_nodes: int = 1_000_000,
     root_move: int | None = None,  # puct only: fix the first move (a legal card mask)
+    history_max_deals: int = 200_000,  # belief="history": list every deal up to this many
+    # belief="history": the seat's weights carried from move to move (Task 60)
+    history: HistoryWeights | None = None,
 ) -> AnalysisResult: ...
+
+class HistoryWeights:
+    """The history rule's weights for one seat, kept across the moves of one deal (Task 60)."""
+
+    def __init__(self, net: str, seat: int, *, min_ess: float | None = None) -> None: ...
+    def prepare(
+        self, state: Big2State, max_deals: int = 200_000, candidates: int = 256, seed: int = 0
+    ) -> int: ...
+    def stats(self) -> dict[str, Any]: ...
 class NetCandidate(TypedDict):
     cards: int
     prior: float  # the network's prior at the root

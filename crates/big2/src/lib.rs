@@ -30,6 +30,7 @@ pub mod bots;
 pub mod card;
 pub mod combo;
 pub mod features;
+pub mod history;
 pub mod movegen;
 pub mod plan;
 pub mod pvnet;

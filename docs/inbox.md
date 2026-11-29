@@ -5,6 +5,26 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 
 ## Open
 
+**History search now costs 0.3 s a move on the phone up to 12 cards, 2.7 s at 13-16, 12 s from 17 cards. Switch hints and reviews to it, and where?** (Task 60)
+- What it is: the history weights now carry from move to move and can be weighed while the
+  opponents play. Same answers as before wherever every deal is listed (597 of 597 of Task 54's
+  positions identical; B3-02 still Q♥ - J♣ +0.97). Move time with carried + ahead weights, phone
+  stand-in (3 x Node), median: 0.3 s up to 12 cards, 2.7 s at 13-16, 12-13 s from 17 cards
+  (today 1.7 / 12.5 / 33-56 s). PC: 0.05 / 0.14 / 0.46 s. Tails stay long (phone p95 1.3 s
+  up to 12, ~3 min at 13-16), and weighing ahead costs 2-7 minutes of phone CPU a deal.
+- Example: a 13-16-card hint on the PC drops from 0.84 s to 0.14 s at the median.
+- Why it matters: hints and reviews now use ISMCTS with no policy network in the app engine
+  (`crates/app-api`). Moving them to history search needs the hour-24 network inside the app
+  (+1.2 MB, not in the repo's `models/` yet), PUCT in app-api, and then this weigh-ahead
+  call behind a flag. I built the weights and the weigh-ahead call in the engine core and
+  Python, not in app-api. Details: `docs/study-results/endgame-accuracy.md` §8.
+- Options: (a) on the phone, use history search only up to 12 cards (0.3 s) for hints and
+  reviews, keep today's search above 12; a task wires the network, PUCT and the flag into
+  app-api; (b) run history-search hints and reviews on the server (PC: under 0.5 s a move
+  at the median in every band), so the phone app stays as is; (c) no switch for now, keep
+  history search for offline grading. Default: (c), because the phone tails and the CPU spent
+  weighing ahead are too high for live hints today.
+
 **History search beats the raw network by 0.8 points a deal, but not PUCT-2000. Anything to do with it?** (Task 57)
 - What it is: your head-to-head. History search (PUCT-2000, `belief="history"`) vs the raw
   hour-24 network, ABAB, 1,200 duplicate deals (stopped at the 25 thread-hour cap; ±0.25 would

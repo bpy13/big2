@@ -23,17 +23,28 @@
 //!   network plays against itself (plan Task 39; `network_positions`).
 //! * `netpuct <simulations> <lambda> <count> <seed>`: PUCT with the network (`c_puct` 2.5,
 //!   rules mask on) on the same positions as `netsearch`.
+//! * `history <simulations> <max_deals> <candidates> <threshold> <min_ess|none> <search 0|1>
+//!   <position>` (plan Task 60): one decision with the history rule's weights
+//!   ([`big2_big2::history`]) three ways: built afresh (`today`), carried from the seat's
+//!   earlier decisions (`incremental`), and carried plus weighed ahead at every opponent
+//!   turn (`ahead`); then, with `search 1`, the move itself (the exact information-set
+//!   endgame at `threshold` hidden cards and 10 in all hands, else PUCT, from today's
+//!   weights). The earlier decisions' weights and the weighing ahead are not timed in the
+//!   decision (`ahead_ms` is the second, summed over the deal so far).
 
 use big2_big2::bots::Greedy;
+use big2_big2::history::{ess, HistoryDeals, HistoryWeights};
 use big2_big2::pvnet::PvNet;
 use big2_big2::{RuleSet, State};
-use big2_games::{Game, Policy, PriorValue};
+use big2_games::{Game, Policy, PriorValue, Rewind};
 use big2_search::{
-    infoset_endgame, ismcts, net_search, puct_with_rollout, Depth, InfosetConfig, IsmctsConfig,
-    NetSearch, Objective, PuctConfig, RulesMask, Sampler, UniformSampler,
+    infoset_endgame, ismcts, net_search, puct_with_rollout, Belief, Depth, InfosetConfig,
+    IsmctsConfig, NetSearch, Objective, PuctConfig, RulesMask, Sampler, UniformSampler,
 };
+use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
+use std::sync::{Arc, Mutex};
 use web_time::Instant;
 
 /// PUCT's exploration constant in every match of `build-phase3.md`.
@@ -138,6 +149,8 @@ fn number<T: std::str::FromStr>(words: &[&str], i: usize) -> Result<T, String> {
 /// The network the search runs with; the steps run on the calling thread.
 pub struct Harness {
     net: PvNet,
+    /// The same network, shared with the history weights.
+    shared: Arc<PvNet>,
 }
 
 impl Harness {
@@ -145,6 +158,7 @@ impl Harness {
     pub fn new(pknn: &[u8]) -> Result<Harness, String> {
         Ok(Harness {
             net: PvNet::from_bytes(pknn)?,
+            shared: Arc::new(PvNet::from_bytes(pknn)?),
         })
     }
 
@@ -237,9 +251,161 @@ impl Harness {
                 };
                 vec![endgame_row(&parse_position(&words[4..])?, &cfg)]
             }
+            ["history", ..] if words.len() >= 11 => {
+                let min_ess = match words[5] {
+                    "none" => None,
+                    _ => Some(number(&words, 5)?),
+                };
+                vec![self.history_row(
+                    &parse_position(&words[7..])?,
+                    number(&words, 1)?,
+                    number(&words, 2)?,
+                    number(&words, 3)?,
+                    number(&words, 4)?,
+                    min_ess,
+                    words[6] == "1",
+                )]
+            }
             _ => return Err(format!("unknown step {step:?}")),
         };
         Ok(format!("[{}]", rows.join(",")))
+    }
+
+    /// The `history` step (module docs).
+    #[allow(clippy::too_many_arguments)]
+    fn history_row(
+        &self,
+        state: &State,
+        simulations: u64,
+        max_deals: usize,
+        candidates: usize,
+        threshold: usize,
+        min_ess: Option<f64>,
+        search: bool,
+    ) -> String {
+        let seat = state.current_player().expect("a decision");
+        let (mut pos, actions) = state.rewind().expect("a position from a deal");
+        let mut carried = HistoryWeights::new(self.shared.clone(), seat);
+        let mut ahead = HistoryWeights::new(self.shared.clone(), seat);
+        carried.min_ess = min_ess;
+        ahead.min_ess = min_ess;
+        let mut r1 = ChaCha8Rng::seed_from_u64(1);
+        let mut r2 = ChaCha8Rng::seed_from_u64(1);
+        let (mut ahead_ms, mut ahead_max_ms) = (0.0f64, 0.0f64);
+        // The seat's earlier decisions: [cards left, listed, carried ms, ahead ms, carried
+        // candidates, their ESS, ESS after the top-up].
+        let mut earlier = Vec::new();
+        for &a in &actions {
+            if pos.current_player() == Some(seat) {
+                let t = Instant::now();
+                let c = carried.deals(&pos, max_deals, candidates, &mut r1);
+                let c_ms = t.elapsed().as_secs_f64() * 1e3;
+                let t = Instant::now();
+                ahead.deals(&pos, max_deals, candidates, &mut r2);
+                let a_ms = t.elapsed().as_secs_f64() * 1e3;
+                let cards: u32 = pos.hand_sizes().iter().sum();
+                earlier.push(format!(
+                    "[{cards},{},{c_ms:.3},{a_ms:.3},{},{:.2},{:.2}]",
+                    c.listed,
+                    c.carried,
+                    c.carried_ess,
+                    ess(&c.log_weights)
+                ));
+            } else {
+                let t = Instant::now();
+                ahead.prepare(&pos, max_deals, candidates, &mut r2);
+                let ms = t.elapsed().as_secs_f64() * 1e3;
+                ahead_ms += ms;
+                ahead_max_ms = ahead_max_ms.max(ms);
+            }
+            pos.apply(a);
+        }
+        let evals = |w: &HistoryWeights| {
+            let s = w.stats();
+            s.replay_evals + s.update_evals
+        };
+        let timed = |w: &mut HistoryWeights, rng: &mut ChaCha8Rng| {
+            let before = evals(w);
+            let t = Instant::now();
+            let d = w.deals(state, max_deals, candidates, rng);
+            (d, t.elapsed().as_secs_f64() * 1e3, evals(w) - before)
+        };
+        let mut fresh = HistoryWeights::new(self.shared.clone(), seat);
+        let (f, today_ms, today_evals) = timed(&mut fresh, &mut ChaCha8Rng::seed_from_u64(2));
+        let (c, incr_ms, incr_evals) = timed(&mut carried, &mut r1);
+        let (h, ahead_dec_ms, ahead_evals) = timed(&mut ahead, &mut r2);
+        let same_as = |x: &HistoryDeals| {
+            x.listed
+                && f.listed
+                && x.log_weights == f.log_weights
+                && x.deals
+                    .iter()
+                    .map(State::hands)
+                    .eq(f.deals.iter().map(State::hands))
+        };
+        let same = same_as(&c) && same_as(&h);
+        let mut search_ms = 0.0;
+        let mut how = "none";
+        if search {
+            let t = Instant::now();
+            let ic = InfosetConfig {
+                threshold,
+                max_cards: 10,
+                max_nodes: 1_000_000,
+            };
+            let w = Mutex::new(fresh);
+            let offset = w.lock().unwrap().log_lik(state);
+            let sampler = Weighed { w: &w, offset };
+            let solved = infoset_endgame(state, seat, &ic, Objective::Score, &sampler)
+                .is_some_and(|r| r.exact);
+            how = "endgame";
+            if !solved {
+                how = "puct";
+                let cfg = PuctConfig {
+                    simulations,
+                    c_puct: C_PUCT,
+                    seed: 0,
+                    ..PuctConfig::default()
+                };
+                let rollout = Greedy {
+                    epsilon: ROLLOUT_EPSILON,
+                };
+                if let Some(b) = Belief::from_log_weights(f.deals.clone(), &f.log_weights, 0.0) {
+                    puct_with_rollout(state, seat, &cfg, &self.net, &b, &rollout);
+                }
+            }
+            search_ms = t.elapsed().as_secs_f64() * 1e3;
+        }
+        let cards: u32 = state.hand_sizes().iter().sum();
+        let hidden = cards - state.hand(seat).count_ones();
+        format!(
+            concat!(
+                r#"{{"cards":{},"hidden":{},"listed":{},"deals":{},"ess":{:.2},"#,
+                r#""incr_ess":{:.2},"incr_deals":{},"today_ms":{:.3},"incr_ms":{:.3},"#,
+                r#""ahead_dec_ms":{:.3},"ahead_ms":{:.3},"ahead_max_ms":{:.3},"#,
+                r#""today_evals":{},"incr_evals":{},"ahead_evals":{},"same":{},"#,
+                r#""search":"{}","search_ms":{:.3},"earlier":[{}]}}"#
+            ),
+            cards,
+            hidden,
+            f.listed,
+            f.deals.len(),
+            ess(&f.log_weights),
+            ess(&c.log_weights),
+            c.deals.len(),
+            today_ms,
+            incr_ms,
+            ahead_dec_ms,
+            ahead_ms,
+            ahead_max_ms,
+            today_evals,
+            incr_evals,
+            ahead_evals,
+            same,
+            how,
+            search_ms,
+            earlier.join(","),
+        )
     }
 
     /// One network forward pass over all legal moves of `state` (prior and distributions).
@@ -309,6 +475,22 @@ impl Harness {
             r.first_answer.is_some(),
             r.first_answer_simulations,
         )
+    }
+}
+
+/// History weights as the exact endgame's deal weights (relative to the true deal).
+struct Weighed<'a> {
+    w: &'a Mutex<HistoryWeights>,
+    offset: f64,
+}
+
+impl Sampler<State> for Weighed<'_> {
+    fn sample(&self, root: &State, observer: usize, rng: &mut SmallRng) -> State {
+        root.determinize(observer, rng)
+    }
+
+    fn weight(&self, deal: &State) -> f64 {
+        (self.w.lock().unwrap().log_lik(deal) - self.offset).exp()
     }
 }
 

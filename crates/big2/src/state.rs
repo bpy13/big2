@@ -254,6 +254,13 @@ impl State {
         self.hands
     }
 
+    /// Replaces `player`'s hand, as a determinization does: the caller keeps the four
+    /// hands disjoint and of the right sizes (used to weigh one seat's possible hands,
+    /// `crate::history`).
+    pub fn set_hand(&mut self, player: usize, hand: u64) {
+        self.hands[player] = hand;
+    }
+
     /// Cards left per player (public).
     pub fn hand_sizes(&self) -> [u32; NUM_PLAYERS] {
         self.hands.map(|h| h.count_ones())
@@ -613,7 +620,7 @@ impl Rewind for State {
 impl State {
     /// The cards hidden from `observer` that are free to be re-dealt, and the cards
     /// each seat is known to hold among them (3♦ before the opening play).
-    fn hidden_pool(&self, observer: Player) -> (u64, [u64; NUM_PLAYERS]) {
+    pub(crate) fn hidden_pool(&self, observer: Player) -> (u64, [u64; NUM_PLAYERS]) {
         let mut fixed = [0u64; NUM_PLAYERS];
         let mut unknown = FULL_DECK & !self.played & !self.hands[observer];
         if self.opening && self.current as usize != observer {
@@ -625,7 +632,7 @@ impl State {
 }
 
 /// Calls `f` with every subset of `pool` that has `k` cards.
-fn for_each_subset(pool: u64, k: u32, f: &mut dyn FnMut(u64)) {
+pub(crate) fn for_each_subset(pool: u64, k: u32, f: &mut dyn FnMut(u64)) {
     fn go(bits: &[u8], k: u32, acc: u64, f: &mut dyn FnMut(u64)) {
         if k == 0 {
             f(acc);

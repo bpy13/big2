@@ -1,9 +1,9 @@
 # Board
 
 ## Workers
-- slot 1: Task 60 (cheap history search), building and timing (2026-11-29)
 
 ## Results
+- Task 60 (slot 1, 2026-11-30): built, **waiting: inbox** (app-api part). History weights carried move to move (`big2_big2::history`, `analyze(history=)`), weighed ahead between turns; 597 of 597 listed positions and B3-02 identical. Move, carried + ahead vs today, median: PC 0.05 / 0.14 / 0.46 s (up to 12 / 13-16 / 17-20) vs 0.15 / 0.84 / 4.0; phone stand-in 0.3 / 2.7 / 13 s vs 1.7 / 12.5 / 56 s; long tails, and weighing ahead costs 2-7 min of phone CPU a deal. `docs/study-results/endgame-accuracy.md` §8. 2.5 thread-h run directly. No paid API spend.
 - Task 59 (slot 1, 2026-11-29): queued, **not ticked**. Self-play trains on to hour 72 in 4-hour gpu jobs 466-488 (first `-After 448`), cpu h2h jobs 467-489 (ABAB, 2,000 deals, vs 4 hours earlier and hour 24; `jobq.ps1 log 466`). Then: section "Past hour 24" in `docs/study-results/selfplay-luck.md`, inbox entry, tick. No paid API spend.
 - Task 57 (slot 1, 2026-11-29): **done**, entry in the inbox. History search vs the raw hour-24 network, ABAB, 1,200 deals (job 465, 18.4 thread-h, cap reached): +0.78 [+0.30, +1.25] points a deal; vs PUCT-2000 belief net (job 459, 625 a lineup) no measurable difference. `docs/study-results/endgame-accuracy.md` §6. No paid API spend.
 - Task 58 (slot 1, 2026-11-29): **done**, entry in the inbox. EV heads retrained on 200,000 history-search labels (job 460, 29.8 thread-h): closer to the labels (held-out abs error 3.51 → 2.63) but not to exact truth on Task 54's 600 positions (up to 12: 0.96 / 0.96; 13-16: 1.61 → 1.69); grader unchanged, top move identical 600/600. `runs/p6_net/selfplay-h24-evh.*` kept beside the old. `docs/study-results/endgame-accuracy.md` §7. No paid API spend.

@@ -14,6 +14,7 @@
 use big2_big2::belief_net::BeliefNet;
 use big2_big2::bots::{Greedy, StructuredGreedy, DEFAULT_PLAN_DEPTH};
 use big2_big2::card::{format_mask, parse_mask};
+use big2_big2::history::HistoryWeights;
 use big2_big2::plan;
 use big2_big2::pvnet::PvNet;
 use big2_big2::value::ValueNet;
@@ -116,69 +117,10 @@ impl Sampler<State> for NetWeight {
     }
 }
 
-/// The history rule for the hidden cards (plan Task 56): a deal of the cards the observer
-/// cannot see weighs the product, over every earlier decision of the other seats with more
-/// than one legal move, of the policy network's prior (temperature 1) of the move actually
-/// played with that deal's cards; a move the deal makes illegal (the last-card duty) gives
-/// 0. Exact Bayes when every seat played that network, with no tempering. A seat's factor
-/// depends only on its own hand, so it is computed once per (seat, hand).
-struct HistoryLik {
-    net: Arc<PvNet>,
-    observer: usize,
-    memo: Mutex<[HashMap<u64, f64>; 4]>,
-}
-
-impl HistoryLik {
-    fn new(net: Arc<PvNet>, observer: usize) -> Self {
-        HistoryLik {
-            net,
-            observer,
-            memo: Mutex::new(Default::default()),
-        }
-    }
-
-    /// Log-likelihood of seat `q`'s earlier decisions with `d`'s hands (only `q`'s hand
-    /// matters); `-inf` if a played move is illegal with these cards.
-    fn seat(&self, d: &State, q: usize) -> f64 {
-        let h = d.hand(q);
-        if let Some(&v) = self.memo.lock().unwrap()[q].get(&h) {
-            return v;
-        }
-        let Some((mut s, actions)) = d.rewind() else {
-            return 0.0;
-        };
-        let mut total = 0.0f64;
-        for a in actions {
-            if s.current_player() == Some(q) {
-                let legal = s.legal_actions_vec();
-                let Some(i) = legal.iter().position(|&x| x == a) else {
-                    total = f64::NEG_INFINITY;
-                    break;
-                };
-                if legal.len() > 1 {
-                    let prior = self.net.evaluate(&s, &legal).prior;
-                    total += f64::from(prior[i].max(1e-30)).ln();
-                }
-            }
-            s.apply(a);
-        }
-        self.memo.lock().unwrap()[q].insert(h, total);
-        total
-    }
-
-    /// Log-likelihood of the whole history with `d`'s hands (the other three seats).
-    fn deal(&self, d: &State) -> f64 {
-        (0..4)
-            .filter(|&q| q != self.observer)
-            .map(|q| self.seat(d, q))
-            .sum()
-    }
-}
-
-/// [`HistoryLik`] as weights for the exact information-set endgame: `exp(log-likelihood)`
-/// relative to the true deal.
+/// [`HistoryWeights`] as weights for the exact information-set endgame:
+/// `exp(log-likelihood)` relative to the true deal. The weights must stand at the root.
 struct HistoryWeight<'a> {
-    lik: &'a HistoryLik,
+    w: &'a Mutex<HistoryWeights>,
     offset: f64,
 }
 
@@ -188,64 +130,77 @@ impl Sampler<State> for HistoryWeight<'_> {
     }
 
     fn weight(&self, deal: &State) -> f64 {
-        (self.lik.deal(deal) - self.offset).exp()
+        (self.w.lock().unwrap().log_lik(deal) - self.offset).exp()
     }
 }
 
-/// Number of ways to split the cards `observer` cannot see among the other hands (an
-/// upper bound on [`Game::for_each_deal`]'s count).
-fn deal_count(s: &State, observer: usize) -> f64 {
-    let sizes: Vec<u32> = (0..4)
-        .filter(|&q| q != observer)
-        .map(|q| s.hand(q).count_ones())
-        .collect();
-    let mut n = 1.0f64;
-    let mut k = 0u32;
-    for &m in &sizes {
-        for i in 1..=m {
-            k += 1;
-            n = n * f64::from(k) / f64::from(i);
+/// The history rule's weights for one seat, kept from move to move of one deal (plan
+/// Task 60). Pass it to `analyze(..., belief="history", history=w)` at each of the seat's
+/// decisions: each new action of another seat then costs one network call per hand kept
+/// for that seat, instead of a replay of the whole history per hand; the result is the
+/// same as without it wherever every deal is listed. `prepare(state)` weighs ahead
+/// (between the seat's turns). A position of another deal starts afresh.
+#[pyclass(name = "HistoryWeights", module = "big2._core")]
+struct PyHistoryWeights {
+    inner: Mutex<HistoryWeights>,
+}
+
+#[pymethods]
+impl PyHistoryWeights {
+    /// Weights for `seat` under the policy network at `net` (a `.pknn` file). Drawn
+    /// candidates (more than `history_max_deals` deals) are carried while possible and
+    /// topped up with fresh draws at every decision, or with `min_ess` only once their
+    /// effective sample size falls below it.
+    #[new]
+    #[pyo3(signature = (net, seat, *, min_ess=None))]
+    fn new(net: &str, seat: usize, min_ess: Option<f64>) -> PyResult<Self> {
+        if seat >= 4 {
+            return Err(value_error("seat must be 0-3"));
         }
+        let mut w = HistoryWeights::new(load_pvnet(net)?, seat);
+        w.min_ess = min_ess;
+        Ok(PyHistoryWeights {
+            inner: Mutex::new(w),
+        })
     }
-    n
-}
 
-/// The search's deals under the history rule: every deal when there are at most
-/// `max_deals` of them (deals more than e^-50 below the likeliest are dropped), else
-/// `candidates` uniform draws; weighted by [`HistoryLik`] without tempering. Returns the
-/// belief, whether every deal was listed, and how many deals it holds.
-fn history_belief(
-    root: &State,
-    observer: usize,
-    lik: &HistoryLik,
-    max_deals: usize,
-    candidates: usize,
-    rng: &mut SmallRng,
-) -> Option<(Belief<State>, bool, usize)> {
-    let listed = deal_count(root, observer) <= max_deals as f64;
-    let (deals, ll): (Vec<State>, Vec<f64>) = if listed {
-        let mut mx = f64::NEG_INFINITY;
-        root.for_each_deal(observer, &mut |d: &State| mx = mx.max(lik.deal(d)));
-        let mut kept = (Vec::new(), Vec::new());
-        root.for_each_deal(observer, &mut |d: &State| {
-            let l = lik.deal(d);
-            if l > mx - 50.0 {
-                kept.0.push(d.clone());
-                kept.1.push(l);
-            }
-        });
-        kept
-    } else {
-        (0..candidates.max(1))
-            .map(|_| {
-                let d = root.determinize(observer, rng);
-                let l = lik.deal(&d);
-                (d, l)
-            })
-            .unzip()
-    };
-    let n = deals.len();
-    Belief::from_log_weights(deals, &ll, 0.0).map(|b| (b, listed, n))
+    /// Weighs ahead (call it while the other seats play): brings the weights up to
+    /// `state`, weighs every hand a seat can hold once it has at most 3,003, and every
+    /// deal when there are at most `max_deals`, else draws and weighs `candidates` deals
+    /// (`seed`). Returns the network calls made. The GIL is released.
+    #[pyo3(signature = (state, max_deals=200_000, candidates=256, seed=0))]
+    fn prepare(
+        &self,
+        py: Python<'_>,
+        state: &PyState,
+        max_deals: usize,
+        candidates: usize,
+        seed: u64,
+    ) -> u64 {
+        let s = state.inner.clone();
+        py.detach(|| {
+            let mut rng = SmallRng::seed_from_u64(seed);
+            self.inner
+                .lock()
+                .unwrap()
+                .prepare(&s, max_deals, candidates, &mut rng)
+        })
+    }
+
+    /// Counters: network calls by full replays and by updates, hands replayed, drawn
+    /// candidates carried and drawn fresh, and hands kept per seat.
+    fn stats<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let w = self.inner.lock().unwrap();
+        let s = w.stats();
+        let d = PyDict::new(py);
+        d.set_item("replay_evals", s.replay_evals)?;
+        d.set_item("update_evals", s.update_evals)?;
+        d.set_item("replays", s.replays)?;
+        d.set_item("carried", s.carried)?;
+        d.set_item("drawn", s.drawn)?;
+        d.set_item("kept", w.kept().to_vec())?;
+        Ok(d)
+    }
 }
 
 /// Loads a belief `.pknn` (`big2 rl belief-train --export`) once per path.
@@ -712,12 +667,14 @@ impl PyState {
 /// Task 56) weighs every deal of the hidden cards by the product, over the other seats'
 /// earlier decisions, of `net`'s prior of the move played with that deal's cards (no
 /// tempering): every deal is listed when there are at most `history_max_deals`, else
-/// `belief_candidates` uniform deals are drawn and weighted. `root_move` (PUCT only, a legal card mask) fixes the first move: the
+/// `belief_candidates` uniform deals are drawn and weighted. `history` (a [`PyHistoryWeights`]
+/// of the player to move, Task 60) carries the weights from the seat's earlier decisions
+/// instead of replaying the history (same result where every deal is listed). `root_move` (PUCT only, a legal card mask) fixes the first move: the
 /// whole budget values that one move and `moves` holds it alone (grading a move the
 /// free search would rarely visit; an exact endgame, when it applies, still answers
 /// for every move). The GIL is released while searching.
 #[pyfunction]
-#[pyo3(signature = (state, *, algorithm="ismcts", iterations=10_000, time_limit=None, exploration=None, threads=1, seed=0, objective="score", endgame_threshold=0, endgame_max_nodes=20_000, rollout_epsilon=0.1, rollout="greedy", rollout_plan_depth=DEFAULT_PLAN_DEPTH, belief=None, belief_net=None, belief_candidates=256, belief_epsilon=0.2, belief_min_ess=0.25, value=None, value_rollout_weight=0.0, net=None, c_puct=None, anytime_first_ms=None, leaf_network_weight=None, rollout_moves=None, infoset_endgame=None, infoset_max_cards=10, infoset_max_nodes=1_000_000, root_move=None, history_max_deals=200_000))]
+#[pyo3(signature = (state, *, algorithm="ismcts", iterations=10_000, time_limit=None, exploration=None, threads=1, seed=0, objective="score", endgame_threshold=0, endgame_max_nodes=20_000, rollout_epsilon=0.1, rollout="greedy", rollout_plan_depth=DEFAULT_PLAN_DEPTH, belief=None, belief_net=None, belief_candidates=256, belief_epsilon=0.2, belief_min_ess=0.25, value=None, value_rollout_weight=0.0, net=None, c_puct=None, anytime_first_ms=None, leaf_network_weight=None, rollout_moves=None, infoset_endgame=None, infoset_max_cards=10, infoset_max_nodes=1_000_000, root_move=None, history_max_deals=200_000, history=None))]
 #[allow(clippy::too_many_arguments)]
 fn analyze<'py>(
     py: Python<'py>,
@@ -751,6 +708,7 @@ fn analyze<'py>(
     infoset_max_nodes: u64,
     root_move: Option<u64>,
     history_max_deals: usize,
+    history: Option<PyRef<'py, PyHistoryWeights>>,
 ) -> PyResult<Bound<'py, PyDict>> {
     let player = state
         .inner
@@ -804,13 +762,29 @@ fn analyze<'py>(
         None
     };
     // "history": every deal weighed by how likely the PUCT network makes the history (Task 56).
-    let history = if belief == Some("history") {
+    // A carried `history=` object (Task 60) is used in place of fresh weights.
+    let fresh_history;
+    let history: Option<&Mutex<HistoryWeights>> = if belief == Some("history") {
         if algorithm != "puct" {
             return Err(value_error("belief=\"history\" works with puct only"));
         }
         let path = net.ok_or_else(|| value_error("belief=\"history\" needs net=<path>"))?;
-        Some(HistoryLik::new(load_pvnet(path)?, player))
+        match &history {
+            Some(h) => {
+                if h.inner.lock().unwrap().observer() != player {
+                    return Err(value_error("history= belongs to another seat"));
+                }
+                Some(&h.inner)
+            }
+            None => {
+                fresh_history = Mutex::new(HistoryWeights::new(load_pvnet(path)?, player));
+                Some(&fresh_history)
+            }
+        }
     } else {
+        if history.is_some() {
+            return Err(value_error("history= is only used with belief=\"history\""));
+        }
         None
     };
     if belief != Some("net") && belief_net.is_some() {
@@ -862,11 +836,13 @@ fn analyze<'py>(
             };
             let r = py.detach(|| match (&rules_mask, &net_prior) {
                 _ if history.is_some() => {
-                    let lik = history.as_ref().unwrap();
-                    let w = HistoryWeight {
-                        lik,
-                        offset: lik.deal(&s),
+                    let w = history.unwrap();
+                    let offset = {
+                        let mut g = w.lock().unwrap();
+                        g.sync(&s);
+                        g.log_lik(&s)
                     };
+                    let w = HistoryWeight { w, offset };
                     big2_search::infoset_endgame(&s, player, &ic, objective, &w)
                 }
                 (Some(m), _) => big2_search::infoset_endgame(&s, player, &ic, objective, m),
@@ -990,17 +966,16 @@ fn analyze<'py>(
                 };
                 let (r, ess) = py.detach(|| {
                     let mut rng = SmallRng::seed_from_u64(seed ^ 0xB3_11EF);
-                    let hist = history.as_ref().and_then(|lik| {
-                        history_belief(
+                    let hist = history.and_then(|w| {
+                        let h = w.lock().unwrap().deals(
                             &s,
-                            player,
-                            lik,
                             history_max_deals,
                             belief_candidates,
                             &mut rng,
-                        )
+                        );
+                        Belief::from_log_weights(h.deals, &h.log_weights, 0.0)
                     });
-                    if let Some((b, _, _)) = &hist {
+                    if let Some(b) = &hist {
                         let r = match root_move {
                             Some(a) => puct_from_move(&s, player, &cfg, &*net, b, &rollout, a),
                             None => puct_with_rollout(&s, player, &cfg, &*net, b, &rollout),
@@ -1280,6 +1255,7 @@ fn value_estimate(state: &PyState, path: &str) -> PyResult<(Vec<f64>, Vec<f64>)>
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyState>()?;
+    m.add_class::<PyHistoryWeights>()?;
     m.add_function(wrap_pyfunction!(parse_cards, m)?)?;
     m.add_function(wrap_pyfunction!(format_cards, m)?)?;
     m.add_function(wrap_pyfunction!(classify_cards, m)?)?;

@@ -282,3 +282,74 @@ network's 12-action history, so no head training can see them.
 
 Program: `experiments/ev_heads.py` (`ev_heads_job.ps1 -Stage all`), cpu job 460, labels 29.8
 thread-hours; data and `report.md` in `runs/p6_evheads/`. No paid API spend.
+
+## 8. Cheap history search (plan Task 60)
+
+**What changed.** `big2_big2::history::HistoryWeights` keeps one seat's history weights across
+the moves of a deal. A seat's factor depends only on its own hand, so the weights are kept per
+seat and hand: each new action of seat q multiplies in one prior for each kept hand of q (one
+network call each; hands that cannot have made the play drop out, and the other seats' hands
+that held a played card drop out). Only a hand never weighed before is replayed in full.
+`prepare` weighs ahead between the seat's turns. It brings the weights up to date and weighs
+every hand of each seat that has at most 3,003 possible hands (5 cards out of 15, the largest
+seat when the deals first number about 200,000), so the switch to listing every deal finds them
+ready. Above 200,000 deals it draws and weighs the candidates. With more than 200,000 deals,
+the drawn candidates carry to the next decision while still possible and are topped up to 2,048
+with fresh draws at every decision. Threshold: none (always top up). The candidates carried
+across the opponents' moves keep an ESS of 2.7 (median, p95 31.7) of 2,048, against 9.9 after
+the top-up (977 earlier decisions), so any ESS threshold would top up almost every time.
+Python: `big2._core.HistoryWeights(net, seat)`, `analyze(..., belief="history", history=w)`,
+`w.prepare(state, ...)`. The app engine (`crates/app-api`) is not wired: it runs no policy
+network today (see the inbox).
+
+**Accuracy.** Where every deal is listed, the weights are bit for bit those of a fresh replay
+(the log-likelihoods are summed in the same order): Rust test
+`carried_weights_are_a_fresh_replay_where_every_deal_is_listed`, Python test
+`test_history_weights.py`. On Task 54's 600 positions (the seat's earlier decisions replayed
+with carried weights and with weighing ahead): 597 listed, **597 identical** (the other 3 have
+more than 200,000 deals and are drawn, as in §5). The search then draws from the same weights
+with the same seed, so §5's table holds unchanged. B3-02 with carried weights: the same three
+values as fresh weights on all 10 seeds, Q♥ - J♣ = **+0.97** (sd 0.01).
+
+**Time a move.** Grader settings (PUCT-2000, c_puct 2.5, 2,048 candidates, exact endgame at
+12 or fewer hidden cards and 10 in all hands, listing up to 200,000 deals), one thread a
+position. 40 positions a band natively, 12 in Node WebAssembly (evenly spread through Task
+54's files). Phone = 3 x Node, assumed as in Task 39. Weights today = built afresh at the
+decision. Carried = brought up from the seat's last decision. Carried + ahead = also weighed at
+every opponent turn. Search = exact endgame or PUCT on top. Move = weights + search.
+Milliseconds, median / p95:
+
+| cards left | where | n | listed | weights today | carried | carried + ahead | search | move today | move carried + ahead | ahead work a deal so far (largest call, p95) |
+|---|---|---:|---:|---|---|---|---|---|---|---|
+| up to 12 | PC native | 40 | 40 | 94 / 491 | 1.2 / 46 | 0.2 / 22 | 46 / 547 | 154 / 798 | **51** / 547 | 21,744 (14,234) |
+| up to 12 | phone | 12 | 12 | 1,400 / 9,131 | 3.3 / 451 | 0.5 / 99 | 277 / 1,273 | 1,714 / 9,141 | **319** / 1,287 | 223,998 (688,944) |
+| 13-16 | PC native | 40 | 40 | 778 / 7,239 | 21 / 5,034 | 6.6 / 327 | 110 / 773 | 838 / 9,058 | **136** / 1,100 | 27,031 (11,622) |
+| 13-16 | phone | 12 | 12 | 10,950 / 108,285 | 303 / 156,435 | 87 / 106,463 | 2,346 / 68,496 | 12,477 / 176,781 | **2,657** / 174,959 | 441,898 (165,653) |
+| 17-20 | PC native | 40 | 31 | 3,826 / 9,113 | 325 / 6,335 | 67 / 5,948 | 280 / 1,372 | 3,974 / 9,545 | **463** / 6,083 | 29,054 (25,941) |
+| 17-20 | phone | 12 | 10 | 41,981 / 88,775 | 10,811 / 78,932 | 8,685 / 169,273 | 5,058 / 165,181 | 55,809 / 253,956 | **13,355** / 334,453 | 296,473 (120,455) |
+| 21-24 | PC native | 40 | 6 | 4,978 / 9,560 | 2,265 / 8,216 | 168 / 6,100 | 210 / 551 | 5,156 / 9,644 | **437** / 6,577 | 18,016 (10,727) |
+| 21-24 | phone | 12 | 2 | 32,196 / 55,181 | 22,514 / 47,934 | 9,564 / 61,897 | 1,728 / 82,529 | 33,284 / 116,671 | **12,369** / 144,426 | 135,724 (55,837) |
+
+Reading:
+- **At the median, carried + ahead cuts the move 3-12 times** (PC: 0.15 → 0.05 s up to 12
+  cards, 0.84 → 0.14 s at 13-16, 4.0 → 0.46 s at 17-20). Where every deal is listed, the
+  decision's weights fall to milliseconds and the search is most of what is left.
+- **The tails stay.** When the switch to listing lands on the decision itself, or the last
+  opponent play rules out most drawn candidates (17+ cards: they are redrawn and weighed in
+  full), the decision pays the full cost: p95 1.1 s on the PC at 13-16, 6 s at 17+.
+- **Weighing ahead is a lot of work.** It moves the cost into the opponents' turns but does
+  not remove it: 18-29 s of PC CPU a deal so far (median), single calls up to ~26 s at p95.
+  On the phone stand-in that is 2-7 minutes of CPU a deal, with single calls of 1-11 minutes.
+  The phone cannot weigh that much ahead between turns.
+- Phone stand-in, move carried + ahead: **0.3 s up to 12 cards, 2.7 s at 13-16, 12-13 s from
+  17 cards** (median; today 1.7 / 12.5 / 33-56 s).
+
+The timings ran 8 threads at once on a 16-thread PC shared with other work, and "today" at
+13-16 (0.78 s median weights) is higher than §5's 0.33 s, which was measured on all 300
+positions with the grader's per-option rebuilds and a quieter machine. The ratios between the
+columns come from the same runs and positions.
+
+Program: `crates/big2/src/history.rs`, `analyze(history=)` and `HistoryWeights` in
+`crates/pybind/src/lib.rs`, harness step `history` in `crates/search-wasm`, driver
+`experiments/history_cheap.py` (`time`, `b302`, `report`); data `runs/p6_cheap/`. Cost about
+2.5 thread-hours, run directly (no queue job, no GPU). No paid API spend.
