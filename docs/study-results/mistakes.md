@@ -391,3 +391,30 @@ wall). The estimate was ~155 thread-h: the pilot's ~10 s a node ran beside job 5
   because every option is compared here, not only the bot's move.
 - **Flat nodes barely move** (1,916 against 1,986).
 - Task 44's deal part reads `trees-h36.jsonl`.
+
+## 7. Task 44: puzzles from the mistakes (jobs 509-511, hour-36 labels)
+
+Deal puzzles (`drills/big2-deals-v1.json.gz`, 11.9 MB; the plain file was 78.1 MB; same compact JSON, no field dropped, gzip level 9; load with gzip then JSON, or split per band if the page prefers): 2,380 deal-seats (3+ sharp decisions, at most 2 seats a
+deal), trees from `trees-h36.jsonl` (1,519) and `trees-h36-new.jsonl` (861 new trees, job 509 crashed
+on the q-net path after 240, job 511 resumed; 0 invalid).
+
+| band | deal puzzles |
+|---|---|
+| net-t4.34 | 419 |
+| medium | 359 |
+| hard | 349 |
+| net-t1 | 346 |
+| net | 320 |
+| expert | 303 |
+| easy | 284 |
+
+Every band is over 150. Headline themes: `b2_mixed` 927, `b2_stop_runner` 834, `b2_break_five` 337,
+`saving_twos` 134, `b2_singles_order` 106, `when_to_pass` 42. **Shortfall:** `finish_in_two`,
+`endgame_counting`, `b2_take_control`, `b2_penalty` have none as a headline (the tagger gives them
+on no sharp decision here), so their 30 are not met. Puzzle Elo: logistic slope 0.00976 a point.
+
+Spot puzzles (`drills/big2-puzzles-v2.json`, 4,199): 4,984 candidates solved deeper (2 seeds, 8,000
+simulations), 3,990 agree on the best, 3,092 kept as new; old pool of 2,187: keep 1,053, re-answer
+54, drop 1,080 (1,107 kept). Bands: net-t4.34 800, medium 536, hard 458, easy 398, expert 319,
+net-t1 305, net 276. Themes all at least 30 except `endgame_counting` 23 (7 short). No duplicate
+position keys. `pytest python/tests/test_drills.py` and the 22 puzzle tests pass.

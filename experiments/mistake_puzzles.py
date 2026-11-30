@@ -1,7 +1,7 @@
 # ruff: noqa: E501
 """Plan Task 44: the puzzles from the bots' mistakes.
 
-    python experiments/mistake_puzzles.py deals [--out drills/big2-deals-v1.json]
+    python experiments/mistake_puzzles.py deals [--out drills/big2-deals-v1.json.gz]
 
 ``deals``: deal puzzles (hk-games D160/D161, design ``big2-deal-puzzles.md`` §7) from the
 hour-36 branch trees (Task 63b's ``trees-h36.jsonl`` plus Task 44's ``trees-h36-new.jsonl``,
@@ -17,6 +17,7 @@ other branches keyed by the SHA-256 of the action list before the decision.
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import os
 import sys
@@ -218,7 +219,11 @@ def deals(a: argparse.Namespace) -> None:
         raise SystemExit("duplicate ids")
     out = ROOT / a.out
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(ps, separators=(",", ":")) + "\n", encoding="utf-8")
+    text = json.dumps(ps, separators=(",", ":")) + "\n"
+    if out.suffix == ".gz":  # compact JSON, gzip level 9, mtime 0: reproducible bytes
+        out.write_bytes(gzip.compress(text.encode("utf-8"), 9, mtime=0))
+    else:
+        out.write_text(text, encoding="utf-8")
     c = P.count_shortfalls(ps, BANDS, drills.THEMES)
     c["slope_per_elo"] = res["slope"]
     c["trees_read"] = len(trees)
@@ -573,7 +578,7 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=int(os.environ.get("HKQ_THREADS", "8")))
     a = ap.parse_args()
     a.out = a.out or (
-        "drills/big2-puzzles-v2.json" if a.stage == "build-spot" else "drills/big2-deals-v1.json"
+        "drills/big2-puzzles-v2.json" if a.stage == "build-spot" else "drills/big2-deals-v1.json.gz"
     )
     {"deals": deals, "spot": spot, "pool": pool, "build-spot": build_spot}[a.stage](a)
 

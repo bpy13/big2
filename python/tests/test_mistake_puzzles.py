@@ -68,3 +68,19 @@ def test_validate_deal_flags_a_bad_puzzle() -> None:
     errs = mp.validate_deal(p)
     assert any("fewer than 3" in e for e in errs)
     assert any("start with the best" in e for e in errs)
+
+
+def test_deals_file_is_gzip_and_meets_the_counts() -> None:
+    """drills/big2-deals-v1.json.gz loads and holds 2,380 unique deal puzzles, 150+ a band."""
+    import gzip
+    import json
+    from collections import Counter
+
+    path = ROOT / "drills/big2-deals-v1.json.gz"
+    ps = json.loads(gzip.decompress(path.read_bytes()))
+    assert len(ps) >= 2000
+    assert len({p["id"] for p in ps}) == len(ps)
+    assert all(not mp.validate_deal(p) for p in ps)
+    bands = Counter(p["band"] for p in ps)
+    assert len(bands) == 7 and min(bands.values()) >= 150
+    assert path.stat().st_size < 50_000_000
