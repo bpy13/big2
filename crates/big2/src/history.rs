@@ -129,7 +129,9 @@ pub struct HistoryDeals {
     pub resample: Option<ResampleReport>,
 }
 
-/// The history weights of one observer, kept across the moves of one deal.
+/// The history weights of one observer, kept across the moves of one deal. A clone
+/// carries on independently (e.g. down each branch of a tree of the deal).
+#[derive(Clone)]
 pub struct HistoryWeights {
     net: Arc<PvNet>,
     observer: usize,
@@ -922,5 +924,29 @@ mod tests {
         let b = HistoryWeights::new(net, 0).deals(o, 1_000_000, 16, &mut rng);
         assert!(l1.listed && a.listed);
         assert_eq!(a.log_weights, b.log_weights);
+    }
+
+    #[test]
+    fn a_clone_carries_on_as_the_original_would() {
+        let net = net();
+        let mut states = Vec::new();
+        play(5, |s| states.push(s.clone()));
+        let (mid, late) = (&states[states.len() / 3], &states[states.len() - 6]);
+        let mut w = HistoryWeights::new(net, 0);
+        w.prepare(mid, 3_000, 64, &mut SmallRng::seed_from_u64(1));
+        let mut c = w.clone();
+        let a = w.deals(late, 3_000, 64, &mut SmallRng::seed_from_u64(2));
+        let b = c.deals(late, 3_000, 64, &mut SmallRng::seed_from_u64(2));
+        assert_eq!(a.log_weights, b.log_weights);
+        assert_eq!(w.stats(), c.stats());
+        // and independently: the clone moved on, the original did not
+        let mut d = c.clone();
+        d.deals(
+            &states[states.len() - 2],
+            3_000,
+            64,
+            &mut SmallRng::seed_from_u64(3),
+        );
+        assert_ne!(d.stats(), c.stats());
     }
 }

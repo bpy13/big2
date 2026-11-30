@@ -215,6 +215,15 @@ impl PyHistoryWeights {
         })
     }
 
+    /// An independent copy: weights, carried candidates and counters as they stand now
+    /// (plan Task 63b: one copy per branch of a deal's tree, so a branch starts from its
+    /// parent's weights instead of a replay from the deal's start).
+    fn copy(&self) -> Self {
+        PyHistoryWeights {
+            inner: Mutex::new(self.inner.lock().unwrap().clone()),
+        }
+    }
+
     /// Counters: network calls by full replays and by updates, hands replayed, drawn
     /// candidates carried and drawn fresh, and hands kept per seat.
     fn stats<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
