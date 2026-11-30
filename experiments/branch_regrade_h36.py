@@ -242,18 +242,48 @@ def _worker(args: tuple[dict[str, Any], dict[int, dict[str, Any]] | None, bool])
     return json.dumps(regrade_tree(*args))
 
 
+def still_to_do(trees: list[dict[str, Any]], done: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The trees whose deal-seat is not in ``done`` yet (the output so far): a rerun resumes."""
+    seen = {(t["band"], t["deal_id"], t["seat"]) for t in done}
+    return [t for t in trees if (t["band"], t["deal_id"], t["seat"]) not in seen]
+
+
+def next_chunk(
+    todo: list[dict[str, Any]],
+    labels: dict[str, dict[int, dict[str, Any]]],
+    give_up: bool,
+    size: int,
+    full_replay: bool,
+) -> list[tuple[dict[str, Any], dict[int, dict[str, Any]] | None, bool]]:
+    """The next ``size`` worker jobs ``(tree, Task 63's labels of its deal or None, full_replay)``:
+    trees whose deal Task 63 has labelled, or any tree once ``give_up``."""
+    return [
+        (t, labels[t["band"]].get(t["deal_id"]), full_replay)
+        for t in todo
+        if give_up or t["deal_id"] in labels[t["band"]]
+    ][:size]
+
+
+def remaining(
+    todo: list[dict[str, Any]], ready: list[tuple[dict[str, Any], Any, bool]]
+) -> list[dict[str, Any]]:
+    """``todo`` without the trees of the chunk ``ready`` just graded (jobs are 3-tuples)."""
+    took = {id(job[0]) for job in ready}
+    return [t for t in todo if id(t) not in took]
+
+
 def regrade(a: argparse.Namespace) -> None:
     import branch_explore as BE
 
     out = ROOT / a.out
     src, dst = out / "trees.jsonl", out / a.name
-    done = {(t["band"], t["deal_id"], t["seat"]) for t in read(dst)}
     bands = a.bands.split(",")
     trees = [t for t in read(src) if t["band"] in bands]
     trees.sort(key=lambda t: bands.index(t["band"]))
     if a.pilot:
         trees = BE.pilot_pick(trees, a.pilot, bands)
-    todo = [t for t in trees if (t["band"], t["deal_id"], t["seat"]) not in done]
+    done = list(read(dst))
+    todo = still_to_do(trees, done)
     BE.log(f"regrade: {len(todo)} trees to do ({len(done)} done), {a.workers} workers")
     t0 = time.perf_counter()
     n = 0
@@ -263,11 +293,7 @@ def regrade(a: argparse.Namespace) -> None:
             # Task 63's labels are re-read before every chunk: its job may still be writing them
             labels = {b: main_labels(b) for b in bands}
             give_up = a.no_wait or waited >= a.max_wait * 3600
-            ready = [
-                (t, labels[t["band"]].get(t["deal_id"]), a.full_replay)
-                for t in todo
-                if give_up or t["deal_id"] in labels[t["band"]]
-            ][: a.chunk]
+            ready = next_chunk(todo, labels, give_up, a.chunk, a.full_replay)
             if not ready:
                 BE.log(f"  no Task 63 labels for the {len(todo)} trees left: waiting 5 min")
                 time.sleep(300)
@@ -279,8 +305,7 @@ def regrade(a: argparse.Namespace) -> None:
                 n += 1
                 if n % 10 == 0:
                     BE.log(f"  {n}/{total} trees, {time.perf_counter() - t0:.0f} s")
-            took = {id(t) for t, _ in ready}
-            todo = [t for t in todo if id(t) not in took]
+            todo = remaining(todo, ready)
     BE.log(f"regrade done: {n} trees in {time.perf_counter() - t0:.0f} s")
 
 

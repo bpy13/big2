@@ -159,3 +159,36 @@ def test_carried_copies_grade_as_the_full_replay(monkeypatch: pytest.MonkeyPatch
             (o["cards"], o["ev"], o["se"]) for o in m["options"]
         ]
         assert n.get("resample") == m.get("resample")
+
+
+def test_chunks_cover_every_tree_once_and_resume() -> None:
+    """The chunk loop of ``regrade`` (job 506 crashed in ``remaining`` on its 3-tuple jobs)."""
+    trees = [
+        {"band": b, "deal_id": d, "seat": s}
+        for b in ("easy", "net")
+        for d in range(5)
+        for s in (0, 2)
+    ]
+    labels = {"easy": {0: {}, 1: {}, 3: {}}, "net": {4: {}}}
+    todo = rg.still_to_do(trees, trees[:3])
+    assert todo == trees[3:]
+    graded = []
+    while True:
+        ready = rg.next_chunk(todo, labels, False, 4, False)
+        if not ready:
+            break
+        assert all(len(job) == 3 and job[2] is False for job in ready)
+        assert all(job[1] is labels[job[0]["band"]][job[0]["deal_id"]] for job in ready)
+        graded += [job[0] for job in ready]
+        todo = rg.remaining(todo, ready)
+    assert [(t["band"], t["deal_id"]) for t in graded] == [
+        ("easy", 1),
+        ("easy", 3),
+        ("easy", 3),
+        ("net", 4),
+        ("net", 4),
+    ]
+    ready = rg.next_chunk(todo, labels, True, 100, True)  # give up waiting: unlabelled ones too
+    assert len(ready) == len(todo) and all(job[1] is None for job in ready)
+    assert rg.remaining(todo, ready) == []
+    assert rg.still_to_do(trees, trees) == []
