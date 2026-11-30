@@ -70,13 +70,13 @@ def log(msg: str) -> None:
 # -- deal-seat selection (Task 49's rule) --------------------------------------------------
 
 
-def select_seats(labels: Path, bands: list[str]) -> list[dict[str, Any]]:
+def select_seats(labels: Path, bands: list[str], suffix: str = "") -> list[dict[str, Any]]:
     """Qualifying deal-seats, per band in file order: ``{band, deal_id, seat, sharp,
     bot_loss}``; at most :data:`SEATS_PER_DEAL` a deal, most sharp first (then bot loss)."""
     out = []
     for b in bands:
         seats: dict[tuple[int, int], dict[str, Any]] = {}
-        for raw in (labels / f"decisions-{b}.jsonl").read_text(encoding="utf-8").splitlines():
+        for raw in (labels / f"decisions-{b}{suffix}.jsonl").read_text(encoding="utf-8").splitlines():
             r = json.loads(raw)
             s = seats.setdefault(
                 (r["deal_id"], r["seat"]),
@@ -389,7 +389,9 @@ def validate_tree(t: dict[str, Any]) -> list[str]:
 # -- stages ------------------------------------------------------------------------------
 
 
-def jobs_for(labels: Path, seats: list[dict[str, Any]], cap: int, target: float) -> list[dict]:
+def jobs_for(
+    labels: Path, seats: list[dict[str, Any]], cap: int, target: float, suffix: str = ""
+) -> list[dict]:
     rungs = {
         r["name"]: r for r in json.loads((ROOT / MM.LADDER).read_text(encoding="utf-8"))["rungs"]
     }
@@ -399,7 +401,7 @@ def jobs_for(labels: Path, seats: list[dict[str, Any]], cap: int, target: float)
     deals: dict[tuple[str, int], list[dict[str, Any]]] = defaultdict(list)
     for b in want:
         ids = {d for d, _ in want[b]}
-        for raw in (labels / f"decisions-{b}.jsonl").read_text(encoding="utf-8").splitlines():
+        for raw in (labels / f"decisions-{b}{suffix}.jsonl").read_text(encoding="utf-8").splitlines():
             r = json.loads(raw)
             if r["deal_id"] in ids:
                 deals[(b, r["deal_id"])].append(r)
