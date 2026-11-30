@@ -22,3 +22,5 @@ Where to use cheap history search (2026-11-30): Task 60 cut it to 0.3 s a move o
 Resampled history search (2026-11-30): for many cards left, replace low-weight deals with variations of high-weight ones until enough carry weight. Brian: "for many cards left, should keep replacing those low weight with new ones higher weight until it's reasonably good enough", then "yes"; plan Task 61.
 
 Task 61 answer (2026-11-30): Brian: "will use resampling eventually but wait for big2 training". Resampling is not the grader's setting yet; it comes back after Task 59's training.
+
+Task 62 answer (2026-11-30): the 36 review puzzles regraded with hour 36 + PUCT-2000 + history search go on the dev site. Brian: "Both, then deploy".
