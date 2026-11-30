@@ -321,3 +321,38 @@ grade; the run took 2.2 h on 8 threads (17 thread-hours, under the 75 estimated:
 new grades a deal-seat, not 40, since main-line grades are reused and forced decisions are free).
 The file lives in the big2-2 worktree's `runs/p6_branches/full/` and is copied to the
 big2-workers worktree (gitignored, 152 MB). Task 44 fits `elo` on its nodes.
+
+## 5. Task 63: the mistakes regraded with hour 36 and history search (job 505)
+
+Same 7 bands x 300 deals and same played moves as §2, every decision relabelled with Task 62's
+grader: hour-36 network (`runs/p6_net/selfplay-h36.pknn`), PUCT-2,000 per option with the root
+fixed (c_puct 2.5), `belief="history"` with weights carried through the deal (Task 60) and
+resampled from 13 hidden cards up (Task 61), exact endgame at 12 or fewer hidden cards.
+Files: `runs/p6_mistakes/decisions-<band>-h36.jsonl` (Task 42's format, old labels as `old_*`),
+`report-h36.md`, `table-h36.json` (gitignored). Every line passes `mine_mistakes.validate42`
+(the `invalid` column). Figures in brackets are §2's (hour 24, belief net).
+
+| band (rung Elo) | deals | decisions | invalid | forced | flat (Task 42) | mean loss (Task 42) | above 2.75 (Task 42) | grade word changed | best move changed | same word, new seed | thread-h |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| net-t4.34 (1096) | 300 | 16,952 | 0 | 47.1 % | 3.2 % (3.2 %) | 2.51 (1.92) | 26.2 % (21.5 %) | 3,464 of 8,972 (38.6 %) | 3,111 (34.7 %) | 80.0 % (424) | 4.5 |
+| easy (1161) | 300 | 13,159 | 0 | 46.4 % | 2.4 % (2.7 %) | 1.85 (1.49) | 18.5 % (15.5 %) | 2,317 of 7,050 (32.9 %) | 2,404 (34.1 %) | 83.4 % (350) | 4.8 |
+| medium (1200) | 300 | 13,844 | 0 | 43.0 % | 2.4 % (2.9 %) | 1.84 (1.47) | 20.1 % (16.5 %) | 2,933 of 7,892 (37.2 %) | 2,682 (34.0 %) | 78.8 % (368) | 5.2 |
+| hard (1222) | 300 | 13,096 | 0 | 41.5 % | 2.8 % (3.0 %) | 1.72 (1.33) | 18.1 % (14.8 %) | 2,781 of 7,666 (36.3 %) | 2,561 (33.4 %) | 78.7 % (399) | 5.4 |
+| net-t1 (1230) | 300 | 13,472 | 0 | 47.3 % | 2.8 % (2.9 %) | 1.29 (1.00) | 14.0 % (10.6 %) | 2,314 of 7,096 (32.6 %) | 2,241 (31.6 %) | 85.6 % (369) | 4.3 |
+| expert (1236) | 300 | 12,543 | 0 | 43.6 % | 2.4 % (2.2 %) | 1.33 (1.02) | 14.9 % (12.5 %) | 2,333 of 7,080 (33.0 %) | 2,315 (32.7 %) | 76.5 % (378) | 4.4 |
+| net (1248) | 300 | 13,138 | 0 | 46.1 % | 2.7 % (3.0 %) | 1.17 (0.89) | 12.7 % (9.9 %) | 2,196 of 7,084 (31.0 %) | 2,220 (31.3 %) | 82.1 % (308) | 4.5 |
+
+All bands: 96,204 decisions, 52,840 graded, 0 invalid lines; grade word changed on 18,338
+(34.7 %), best move changed on 17,534 (33.2 %). Cost: 33.2 thread-hours on 8 threads (4.2 h
+wall), 1.53 s a graded decision (estimate was 35-70 thread-h). Mean loss and the share above
+2.75 are over graded, non-flat decisions, as in §2.
+
+- **One graded decision in three gets a new best move.** Mostly between near-equal options:
+  the grade word changes about as often (34.7 %) as the best move (33.2 %).
+- **Losses are 24-31 % higher in every band** (net 0.89 → 1.17, net-t4.34 1.92 → 2.51),
+  so the bots' moves look worse to the stronger grader; the band order is the same as §2,
+  including the same two near-ties (`easy` / `medium`, `net-t1` / `expert`).
+- **Forced and flat shares barely move** (flat 2.4-3.2 %, forced unchanged by definition).
+- **Repeatability on a new seed is 76-86 %**, about §2's 82-88 %: the history grader with
+  resampling is not noisier per decision than the belief-net grader.
+- Task 44 reads these files; its deal part also waits on Task 63b's rebuilt trees (job 507).
