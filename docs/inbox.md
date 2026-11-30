@@ -5,6 +5,17 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 
 ## Open
 
+**Our Big 2 rules differ from Hong Kong apps on 5 points: which way should each go?** (Task 65a)
+- What it is: every rule in `docs/rules/big2.md` checked against HK apps (Gamesofa 神來也鋤大D, Funtown 戲谷), the CUHK tournament rules, zh-yue Wikipedia and pagat; table with sources in `docs/rules/big2-audit.md`. 18 points match (suit and rank order, straights allowed, flush by rank, five-card order, four of a kind with kicker, no bombs, pass and re-enter, 8/10/13 multipliers, pairwise settlement). These differ:
+  1. 頂大: apps make it optional and charge 包 instead (Funtown "頂大並不是強制的"); ours forces the highest single. (a) optional + 包 on any non-頂大; (b) keep it forced, 包 only for passing.
+  2. Straights: apps rank A-2-3-4-5 highest, then 2-3-4-5-6 (Gamesofa "A2345> 23456>10JQKA"); ours the reverse. (a) A2345 highest; (b) keep ours.
+  3. Later deals: the previous winner leads with any play (zh-yue "由上局贏家行頭"); ours opens every deal on 3♦. (a) keep 3♦ every deal; (b) winner leads freely from deal 2.
+  4. 一條龍 (13 different ranks) wins at once in some apps; ours none (about 1 deal in 4,000). (a) leave out; (b) add.
+  5. 包 itself (Task 65's spec card).
+- Example: before a one-card player, Funtown lets you play a low single; if that player then goes out, you pay every loser's share. Ours forbids the low single but lets you pass for free.
+- Why it matters: point 1 changes which moves are legal, so it must be fixed before the 包 retraining starts or that training is partly wasted; 2 and 4 are small engine changes with no retraining; 3 matters only if the app plays deals in a series.
+- Options: per point as above. Default: 1 (a), 2 (a), 3 (a), 4 (a).
+
 **Expert search budget: search under 2,000 simulations gains nothing measurable over the raw network, and 2,000 costs 2.6 s on the phone. Expert = raw network for the bot move, PUCT-2000 for grades; OK?** (Task 39)
 - What it is: 18 search settings on top of the hour-24 network, each against the raw network
   (its top move, no search) on the same deals, both lineups, paired; time a move native, in
