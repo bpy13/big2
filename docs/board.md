@@ -1,6 +1,7 @@
 # Board
 
 ## Workers
+- slot 1: Task 63b (regrade Task 50's trees with the hour-36 history-search grader), building
 
 ## Results
 - Task 63 (slot 1, 2026-11-30): queued, **not ticked**. `experiments/remine_h36.py` relabels Task 42's 7 bands x 300 deals with hour 36 + PUCT-2000 + carried, resampled history search (Task 62's grader); pilot 4 deals: best move changes on 37-51 % of graded decisions, ~35-70 thread-h. Brian: "evaluation can run anytime, puzzle go first" (decision 0014): cpu job 505 runs ahead of the Task 59 checks (`jobq.ps1 log 505`). Tree rebuild: inbox question. Then: table into `docs/study-results/mistakes.md` §5, tick. No paid API spend.
