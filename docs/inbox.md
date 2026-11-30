@@ -28,25 +28,6 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
   everywhere and accept 1.4 s median / 2.6 s p95 a bot move on the phone estimate.
   Default: (a).
 
-**Resampled history search matches the full listing at 13-16 cards and is steadier from 17 up, at a fraction of the time. Use it for offline grading from 13 cards up?** (Task 61)
-- What it is: with many cards left, the deals far below the likeliest are replaced by
-  variations of the likely ones (one card traded between two opponents) until they carry
-  enough weight (ESS 100, or when a round adds under 1 %). 512 deals in place of the full
-  listing at 13-16 and of the 2,048 blind draws at 17+. At 13-16, against Task 54's exact
-  answers: EV off by 0.56 a position (listing 0.60), right move 86.0 % (86.7 %), same pick as
-  the listing 94 %. At 17+ (no exact answers), over 5 seeds the EV moves by 0.12 (17-20) and
-  0.41 (21-24) against 0.24 and 1.31 with today's blind draws, and sits closer to the full
-  listing where one exists (0.16 off against 0.37).
-- Example: a move, carried + ahead, median: PC 0.10 s at 13-16 (today 0.80 s), 0.37 s at
-  17-20 (4.6 s), 0.67 s at 21-24 (5.8 s); phone stand-in 1.2 / 2.6 / 12.4 s (today 8.9 / 26 / 49 s).
-- Why it matters: history search is the offline grader (your Task 60 answer: no switch for
-  hints yet). This makes it cheaper with no loss at 13-16 and more stable at 17+. I changed no
-  grade, puzzle or app default. Details: `docs/study-results/endgame-accuracy.md` §9.
-- Options: (a) a task makes resampling the offline grader's setting from 13 cards up;
-  (b) information only, keep the listing and blind draws; (c) also revisit history-search
-  hints on the phone with these times. Default: (a).
-
-
 **History search beats the raw network by 0.8 points a deal, but not PUCT-2000. Anything to do with it?** (Task 57)
 - What it is: your head-to-head. History search (PUCT-2000, `belief="history"`) vs the raw
   hour-24 network, ABAB, 1,200 duplicate deals (stopped at the 25 thread-hour cap; ±0.25 would
@@ -179,6 +160,25 @@ Card sent 2026-11-29 (with the B3-02 card; Task 56 since tests the history weigh
   (~400 CPU-h); (c) no training on exact endgames for now. Default: (a).
 
 ## Answered
+
+**Resampled history search matches the full listing at 13-16 cards and is steadier from 17 up, at a fraction of the time. Use it for offline grading from 13 cards up?** (Task 61)
+- What it is: with many cards left, the deals far below the likeliest are replaced by
+  variations of the likely ones (one card traded between two opponents) until they carry
+  enough weight (ESS 100, or when a round adds under 1 %). 512 deals in place of the full
+  listing at 13-16 and of the 2,048 blind draws at 17+. At 13-16, against Task 54's exact
+  answers: EV off by 0.56 a position (listing 0.60), right move 86.0 % (86.7 %), same pick as
+  the listing 94 %. At 17+ (no exact answers), over 5 seeds the EV moves by 0.12 (17-20) and
+  0.41 (21-24) against 0.24 and 1.31 with today's blind draws, and sits closer to the full
+  listing where one exists (0.16 off against 0.37).
+- Example: a move, carried + ahead, median: PC 0.10 s at 13-16 (today 0.80 s), 0.37 s at
+  17-20 (4.6 s), 0.67 s at 21-24 (5.8 s); phone stand-in 1.2 / 2.6 / 12.4 s (today 8.9 / 26 / 49 s).
+- Why it matters: history search is the offline grader (your Task 60 answer: no switch for
+  hints yet). This makes it cheaper with no loss at 13-16 and more stable at 17+. I changed no
+  grade, puzzle or app default. Details: `docs/study-results/endgame-accuracy.md` §9.
+- Options: (a) a task makes resampling the offline grader's setting from 13 cards up;
+  (b) information only, keep the listing and blind draws; (c) also revisit history-search
+  hints on the phone with these times. Default: (a).
+- Answer (2026-11-30): Brian: "will use resampling eventually but wait for big2 training". No task yet; revisit after Task 59 training.
 
 **History search now costs 0.3 s a move on the phone up to 12 cards, 2.7 s at 13-16, 12 s from 17 cards. Switch hints and reviews to it, and where?** (Task 60)
 - What it is: the history weights now carry from move to move and can be weighed while the
