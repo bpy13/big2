@@ -355,4 +355,39 @@ wall), 1.53 s a graded decision (estimate was 35-70 thread-h). Mean loss and the
 - **Forced and flat shares barely move** (flat 2.4-3.2 %, forced unchanged by definition).
 - **Repeatability on a new seed is 76-86 %**, about §2's 82-88 %: the history grader with
   resampling is not noisier per decision than the belief-net grader.
-- Task 44 reads these files; its deal part also waits on Task 63b's rebuilt trees (job 507).
+- Task 44 reads these files; its deal part reads Task 63b's rebuilt trees (§6).
+
+## 6. Task 63b: the branch trees regraded with hour 36 and history search (jobs 506, 507)
+
+Task 50's 2,046 deal-seat trees (§4; same deal-seats, branch paths and stand-in moves) with every
+node regraded by §5's grader. Main-line nodes take Task 63's labels
+(`decisions-<band>-h36.jsonl`); every branch node is graded here with history weights built
+along its own path (a `HistoryWeights.copy()` of its parent's; on a 4-tree pilot, 139 nodes,
+identical to a full replay from the deal's start). Files: `runs/p6_branches/full/trees-h36.jsonl`
+(Task 50's shape, old grades as `old_*`), `report-h36.md`, `report-h36.json` (gitignored).
+Every tree passes `branch_explore.validate_tree` (the `invalid` column; checked again
+separately after the job). Figures in brackets: of the graded nodes, those on the main line; flat
+nodes as Task 50 had them.
+
+| band | trees | invalid | nodes | graded (main line) | flat (Task 50) | best move changed | grade word changed | thread-h |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| net-t4.34 | 375 | 0 | 25,355 | 14,994 (3,443) | 370 (361) | 5,177 (34.5 %) | 30,927 of 66,851 (46.3 %) | 10.8 |
+| easy | 248 | 0 | 14,802 | 8,808 (1,846) | 204 (187) | 2,484 (28.2 %) | 14,608 of 36,580 (39.9 %) | 5.5 |
+| medium | 291 | 0 | 17,611 | 10,172 (2,445) | 294 (308) | 3,156 (31.0 %) | 18,025 of 41,502 (43.4 %) | 6.2 |
+| hard | 291 | 0 | 17,943 | 10,067 (2,494) | 286 (317) | 3,143 (31.2 %) | 17,360 of 40,423 (42.9 %) | 6.3 |
+| net-t1 | 289 | 0 | 17,299 | 9,964 (2,252) | 252 (257) | 2,911 (29.2 %) | 16,706 of 40,627 (41.1 %) | 5.2 |
+| expert | 258 | 0 | 15,730 | 8,680 (1,948) | 207 (236) | 2,493 (28.7 %) | 14,663 of 35,346 (41.5 %) | 3.5 |
+| net | 294 | 0 | 17,823 | 10,546 (2,353) | 303 (320) | 3,088 (29.3 %) | 17,483 of 42,578 (41.1 %) | 3.4 |
+| all | 2,046 | 0 | 126,563 | 73,231 (16,781) | 1,916 (1,986) | 22,452 (30.7 %) | 129,772 of 303,907 (42.7 %) | 40.9 |
+
+Graded: non-forced nodes. Grade words are compared per option, on the options both grades list.
+Cost: 56,450 new branch-node grades at 2.61 s each, 40.9 thread-hours on 8 threads (job 506
+crashed after 96 trees on a chunk-loop bug, fixed; job 507 resumed the other 1,950 in 5.0 h
+wall). The estimate was ~155 thread-h: the pilot's ~10 s a node ran beside job 505.
+
+- **Three in ten graded nodes get a new best move** (28-35 % a band), as on the main line
+  (§5: 33 %); the weakest band (`net-t4.34`) changes most.
+- **Grade words change on 43 % of the options compared**, more than §5's 35 % per decision
+  because every option is compared here, not only the bot's move.
+- **Flat nodes barely move** (1,916 against 1,986).
+- Task 44's deal part reads `trees-h36.jsonl`.
