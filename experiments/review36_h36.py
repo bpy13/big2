@@ -1,3 +1,4 @@
+# ruff: noqa: E501  (markdown table rows in report)
 """Plan Task 62: the 36 review puzzles regraded with the hour-36 network, PUCT-2000 and history
 search (Task 60's carried weights, Task 61's resampling).
 
@@ -107,7 +108,10 @@ def grade(s: Any, w: Any, played: int, seed: int, extra: list[int]) -> dict[str,
         out = {}
         for a in options:
             m = analyze(st, iterations=M.PUCT_REF["iterations"], root_move=int(a), **kw)
-            out[int(a)] = (float(m["moves"][0]["mean_score"]), float(m["moves"][0]["score_ci95"]) / 1.96)
+            out[int(a)] = (
+                float(m["moves"][0]["mean_score"]),
+                float(m["moves"][0]["score_ci95"]) / 1.96,
+            )
         return out, False
 
     orig_net, orig_pv = M.NET, M.puct_values
@@ -149,11 +153,14 @@ def _puzzle(old: dict[str, Any]) -> str:
         to_best = round(new[x]["loss"] - base, 4)
         row = {
             "move": x,
-            "old_loss": o["new_loss"], "old_word": o["new_word"],
-            "new_loss": to_best, "new_loss_se": new[x]["loss_se"],
+            "old_loss": o["new_loss"],
+            "old_word": o["new_word"],
+            "new_loss": to_best,
+            "new_loss_se": new[x]["loss_se"],
             "new_word": M.grade_word(ranked.index(x), to_best),
             "new_ev": new[x]["ev"],
-            "review_loss": o["old_loss"], "review_word": o["old_word"],
+            "review_loss": o["old_loss"],
+            "review_word": o["old_word"],
         }
         if len(runs) > 1:
             evs = []
@@ -171,17 +178,27 @@ def _puzzle(old: dict[str, Any]) -> str:
             for o in options:
                 o.setdefault("seed_losses", []).append(round(b - o["seed_evs"][i], 4))
     rec = {
-        "id": old["id"], "source": old["source"], "band": old["band"], "seat": old["seat"],
-        "turn": turn, "history": old["history"], "bot_move": old["bot_move"],
-        "old_best": old["new_best"], "new_best": ranked[0],
+        "id": old["id"],
+        "source": old["source"],
+        "band": old["band"],
+        "seat": old["seat"],
+        "turn": turn,
+        "history": old["history"],
+        "bot_move": old["bot_move"],
+        "old_best": old["new_best"],
+        "new_best": ranked[0],
         "best_changed": ranked[0] != old["new_best"],
         "best_outside_answers": lab["best"] if lab["best"] not in answers else None,
         "bot_old_loss": old["bot_new_loss"],
         "bot_new_loss": round(new[old["bot_move"]]["loss"] - base, 4),
-        "exact": lab["exact"], "flat": lab["flat"],
-        "options": options, "reference": lab["reference"],
-        "review_best": old["old_best"], "bot_review_loss": old["bot_old_loss"],
-        "cards_left": lab["cards_left"], "resample": lab["resample"],
+        "exact": lab["exact"],
+        "flat": lab["flat"],
+        "options": options,
+        "reference": lab["reference"],
+        "review_best": old["old_best"],
+        "bot_review_loss": old["bot_old_loss"],
+        "cards_left": lab["cards_left"],
+        "resample": lab["resample"],
         "seeds": [base_seed + k for k in range(len(runs))],
         "seconds": round(time.perf_counter() - t0, 2),
     }
@@ -195,7 +212,11 @@ def run(a: argparse.Namespace) -> None:
     done: dict[str, Any] = {}
     part = OUT.with_suffix(".jsonl")
     if part.exists():
-        done = {json.loads(x)["id"]: json.loads(x) for x in part.read_text(encoding="utf-8").splitlines() if x}
+        done = {
+            json.loads(x)["id"]: json.loads(x)
+            for x in part.read_text(encoding="utf-8").splitlines()
+            if x
+        }
     todo = [o for o in olds if o["id"] not in done]
     print(f"{len(done)} done, {len(todo)} to grade, {a.workers} workers", flush=True)
     with part.open("a", encoding="utf-8") as f, Pool(a.workers) as pool:
@@ -204,8 +225,11 @@ def run(a: argparse.Namespace) -> None:
             done[r["id"]] = r
             f.write(line + "\n")
             f.flush()
-            print(f"{r['id']}: best {r['old_best']} -> {r['new_best']}; bot {r['bot_move']} "
-                  f"{r['bot_old_loss']:.1f} -> {r['bot_new_loss']:.1f} ({r['seconds']} s)", flush=True)
+            print(
+                f"{r['id']}: best {r['old_best']} -> {r['new_best']}; bot {r['bot_move']} "
+                f"{r['bot_old_loss']:.1f} -> {r['bot_new_loss']:.1f} ({r['seconds']} s)",
+                flush=True,
+            )
     if not a.only:
         order = [o["id"] for o in json.loads(OLD.read_text(encoding="utf-8"))]
         OUT.write_text(json.dumps([done[i] for i in order], indent=1), encoding="utf-8")
@@ -231,8 +255,12 @@ def report(_: argparse.Namespace) -> str:
             stop.append(r["id"])
         if now and not was:
             become.append(r["id"])
-        tag = {(True, True): "yes", (False, False): "no", (True, False): "**stops**",
-               (False, True): "**becomes**"}[(was, now)]
+        tag = {
+            (True, True): "yes",
+            (False, False): "no",
+            (True, False): "**stops**",
+            (False, True): "**becomes**",
+        }[(was, now)]
         best_new = r["new_best"] if not r["best_changed"] else f"**{r['new_best']}**"
         lines.append(
             f"| {r['id']} | {r['cards_left']} | {r['old_best']} | {best_new} | {r['bot_move']} | "
@@ -252,7 +280,9 @@ def report(_: argparse.Namespace) -> str:
     ]
     for r in rs:
         if "seed_losses" in r["options"][0]:
-            summary.append(f"- {r['id']} over {len(r['seeds'])} seeds (loss to the best of each seed):")
+            summary.append(
+                f"- {r['id']} over {len(r['seeds'])} seeds (loss to the best of each seed):"
+            )
             for o in r["options"]:
                 ls = o["seed_losses"]
                 summary.append(
