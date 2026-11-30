@@ -4,6 +4,7 @@
 - slot 1: Task 65 (包 rule + rule audit), building (started 2026-12-01 05:57)
 
 ## Results
+- Task 65a (slot 2, 2026-12-01): **done**. Rules audit vs HK apps, `docs/rules/big2-audit.md`: 5 differences (頂大 optional + 包 in apps; free pass; 包; A2345 > 23456 in apps; winner leads later deals; 一條龍), inbox question. No paid API spend.
 - Task 64 (slot 1, 2026-12-01): **done**. Puzzle 47 over all 105 splits, open-card max^n per split averaged: history weights 8♦ +1.99, pass -1.94, Q♦ -0.79 (uniform: Q♦ +0.41, 8♦ -5.19); P(J♦ with the 2-card seat) 0.02 % history vs 28.6 % uniform. `docs/study-results/puzzle-47-exact.md`. 9 s, no paid API spend.
 - Task 44 (slot 1, 2026-12-01, run 3): **done**. 2,380 deal puzzles (`drills/big2-deals-v1.json.gz`, 11.9 MB) and 4,199 spot puzzles (`drills/big2-puzzles-v2.json`); counts in `docs/study-results/mistakes.md` §7; 4 themes have no deal puzzles (stated shortfall). No paid API spend.
 - Task 63b (slot 1, 2026-12-01, run 3): **done**. Job 507 exit 0 (resumed 1,950 trees after job 506's 96, 5.0 h wall): all 2,046 trees regraded with hour 36 + PUCT-2000 + history search along each branch's own path, 0 invalid (checked again after the job); best move changed on 30.7 % of 73,231 graded nodes (28-35 % a band), grade word on 42.7 % of options. 40.9 thread-h (estimate 155). `docs/study-results/mistakes.md` §6; Task 44's deal part can read `runs/p6_branches/full/trees-h36.jsonl`. No paid API spend.
