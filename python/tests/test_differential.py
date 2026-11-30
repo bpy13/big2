@@ -38,7 +38,23 @@ def test_engines_agree_with_four_card_plays(seed: int) -> None:
     _play_and_compare(seed + 1_000_000, {"four_card_plays": True})
 
 
-def _play_and_compare(seed: int, extra: dict[str, object]) -> None:
+@pytest.mark.parametrize("seed", range(GAMES))
+def test_engines_agree_with_liability(seed: int) -> None:
+    """The 包 rule (Task 65): who owes it and the scores, engine against the oracle."""
+    liability = ["duty", "duty_and_lead"][seed % 2]
+    _play_and_compare(seed + 2_000_000, {"liability": liability})
+
+
+def test_liability_triggers_in_the_differential_games() -> None:
+    """The games above do reach 包, so the comparison is not empty."""
+    hits = sum(
+        _play_and_compare(seed + 2_000_000, {"liability": ["duty", "duty_and_lead"][seed % 2]})
+        for seed in range(GAMES)
+    )
+    assert hits > 0
+
+
+def _play_and_compare(seed: int, extra: dict[str, object]) -> bool:
     rng = random.Random(seed)
     rules = {k: rng.choice(v) for k, v in VARIANTS.items()} | extra
     state = Big2State.new_deal(seed=seed, **rules)
@@ -60,4 +76,6 @@ def _play_and_compare(seed: int, extra: dict[str, object]) -> None:
         assert state.current_player == (None if ref.winner is not None else ref.current)
 
     assert state.winner == ref.winner
+    assert state.liable == ref.liable
     assert state.scores == ref.scores()
+    return ref.liable is not None

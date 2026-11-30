@@ -310,6 +310,7 @@ pub(crate) fn rules_from(
     scoring: Option<&str>,
     last_card_duty: Option<bool>,
     four_card_plays: Option<bool>,
+    liability: Option<&str>,
 ) -> PyResult<RuleSet> {
     let mut r = RuleSet::default();
     if let Some(s) = straights {
@@ -329,6 +330,9 @@ pub(crate) fn rules_from(
     }
     if let Some(b) = four_card_plays {
         r.four_card_plays = b;
+    }
+    if let Some(s) = liability {
+        r.liability = s.parse().map_err(value_error)?;
     }
     Ok(r)
 }
@@ -354,7 +358,7 @@ fn classify_cards(
     straights: Option<&str>,
     flush_order: Option<&str>,
 ) -> PyResult<Option<(String, u32)>> {
-    let rules = rules_from(straights, flush_order, None, None, None, None)?;
+    let rules = rules_from(straights, flush_order, None, None, None, None, None)?;
     Ok(classify(cards, &rules).map(|c| (c.kind.name().to_string(), c.key)))
 }
 
@@ -362,7 +366,7 @@ fn classify_cards(
 #[pyfunction]
 #[pyo3(signature = (hand, *, straights=None, flush_order=None))]
 fn min_plays(hand: u64, straights: Option<&str>, flush_order: Option<&str>) -> PyResult<u32> {
-    let rules = rules_from(straights, flush_order, None, None, None, None)?;
+    let rules = rules_from(straights, flush_order, None, None, None, None, None)?;
     Ok(plan::min_plays(hand, &rules))
 }
 
@@ -378,7 +382,7 @@ fn decompositions(
     straights: Option<&str>,
     flush_order: Option<&str>,
 ) -> PyResult<Vec<Vec<u64>>> {
-    let rules = rules_from(straights, flush_order, None, None, None, None)?;
+    let rules = rules_from(straights, flush_order, None, None, None, None, None)?;
     Ok(plan::decompositions(hand, &rules, max)
         .iter()
         .map(|d| d.combos.iter().map(|c| c.cards).collect())
@@ -421,7 +425,7 @@ pub(crate) struct PyState {
 impl PyState {
     /// Shuffles and deals a new game.
     #[staticmethod]
-    #[pyo3(signature = (seed=None, *, straights=None, flush_order=None, pass_rule=None, scoring=None, last_card_duty=None, four_card_plays=None))]
+    #[pyo3(signature = (seed=None, *, straights=None, flush_order=None, pass_rule=None, scoring=None, last_card_duty=None, four_card_plays=None, liability=None))]
     fn new_deal(
         seed: Option<u64>,
         straights: Option<&str>,
@@ -430,6 +434,7 @@ impl PyState {
         scoring: Option<&str>,
         last_card_duty: Option<bool>,
         four_card_plays: Option<bool>,
+        liability: Option<&str>,
     ) -> PyResult<Self> {
         let rules = rules_from(
             straights,
@@ -438,6 +443,7 @@ impl PyState {
             scoring,
             last_card_duty,
             four_card_plays,
+            liability,
         )?;
         Ok(PyState {
             inner: State::new_deal(rules, &mut rng_from(seed)),
@@ -446,7 +452,7 @@ impl PyState {
 
     /// Starts a game from four 13-card hands (masks) covering the deck.
     #[staticmethod]
-    #[pyo3(signature = (hands, *, straights=None, flush_order=None, pass_rule=None, scoring=None, last_card_duty=None, four_card_plays=None))]
+    #[pyo3(signature = (hands, *, straights=None, flush_order=None, pass_rule=None, scoring=None, last_card_duty=None, four_card_plays=None, liability=None))]
     fn from_hands(
         hands: [u64; 4],
         straights: Option<&str>,
@@ -455,6 +461,7 @@ impl PyState {
         scoring: Option<&str>,
         last_card_duty: Option<bool>,
         four_card_plays: Option<bool>,
+        liability: Option<&str>,
     ) -> PyResult<Self> {
         let rules = rules_from(
             straights,
@@ -463,6 +470,7 @@ impl PyState {
             scoring,
             last_card_duty,
             four_card_plays,
+            liability,
         )?;
         Ok(PyState {
             inner: State::from_hands(rules, hands).map_err(value_error)?,
@@ -471,7 +479,7 @@ impl PyState {
 
     /// Sets up a mid-game position. `current_play` is `(player, cards)` or `None`.
     #[staticmethod]
-    #[pyo3(signature = (hands, current, current_play=None, *, straights=None, flush_order=None, pass_rule=None, scoring=None, last_card_duty=None, four_card_plays=None))]
+    #[pyo3(signature = (hands, current, current_play=None, *, straights=None, flush_order=None, pass_rule=None, scoring=None, last_card_duty=None, four_card_plays=None, liability=None))]
     #[allow(clippy::too_many_arguments)]
     fn from_position(
         hands: [u64; 4],
@@ -483,6 +491,7 @@ impl PyState {
         scoring: Option<&str>,
         last_card_duty: Option<bool>,
         four_card_plays: Option<bool>,
+        liability: Option<&str>,
     ) -> PyResult<Self> {
         let rules = rules_from(
             straights,
@@ -491,6 +500,7 @@ impl PyState {
             scoring,
             last_card_duty,
             four_card_plays,
+            liability,
         )?;
         Ok(PyState {
             inner: State::from_position(rules, hands, current, current_play)
@@ -509,6 +519,9 @@ impl PyState {
         d.set_item("last_card_duty", r.last_card_duty)?;
         if r.four_card_plays {
             d.set_item("four_card_plays", true)?; // hidden unless on (not in the app's meta)
+        }
+        if r.liability != big2_big2::Liability::Off {
+            d.set_item("liability", r.liability.name())?; // hidden while off (rules §7.3)
         }
         Ok(d)
     }
@@ -584,6 +597,18 @@ impl PyState {
     #[getter]
     fn is_terminal(&self) -> bool {
         self.inner.is_terminal()
+    }
+
+    /// The seat that owes 包 (rules §7.3) once the deal is over, else `None`.
+    #[getter]
+    fn liable(&self) -> Option<usize> {
+        self.inner.liable()
+    }
+
+    /// The seat that would owe 包 if the player to act went out now (rules §7.3).
+    #[getter]
+    fn pending_liability(&self) -> Option<usize> {
+        self.inner.pending_liability()
     }
 
     /// Final scores per player, or `None` while the deal is running.

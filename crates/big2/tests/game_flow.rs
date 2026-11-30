@@ -248,8 +248,9 @@ fn arb_rules() -> impl Strategy<Value = RuleSet> {
         0..3usize,
         any::<bool>(),
         any::<bool>(),
+        0..3usize,
     )
-        .prop_map(|(st, fl, pr, sc, lcd, fcp)| RuleSet {
+        .prop_map(|(st, fl, pr, sc, lcd, fcp, li)| RuleSet {
             straights: if st {
                 big2_big2::Straights::WithLowTwos
             } else {
@@ -268,6 +269,7 @@ fn arb_rules() -> impl Strategy<Value = RuleSet> {
             scoring: Scoring::ALL[sc],
             last_card_duty: lcd,
             four_card_plays: fcp,
+            liability: big2_big2::Liability::ALL[li],
         })
 }
 

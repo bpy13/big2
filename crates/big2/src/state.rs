@@ -3,7 +3,7 @@
 use crate::card::{format_mask, FULL_DECK, NUM_CARDS, THREE_OF_DIAMONDS};
 use crate::combo::{classify, Combo, Kind};
 use crate::movegen::{highest_card, legal_combos};
-use crate::rules::{PassRule, RuleSet, Scoring};
+use crate::rules::{Liability, PassRule, RuleSet, Scoring};
 use big2_cards::mask;
 use big2_games::{Game, Outcome, Player, Rewind, Transposable};
 use rand::seq::SliceRandom;
@@ -116,6 +116,12 @@ pub struct State {
     history: Vec<Turn>,
     /// Started from a full deal ([`State::from_hands`]), so [`Rewind`] can replay it.
     from_deal: bool,
+    /// The last turn and the play it faced (`None` = it led): public facts the 包
+    /// rule needs (rules §7.3). The hidden part (was it a fault?) is computed from the
+    /// hands on demand, so a determinization stays consistent.
+    prev: Option<(u8, Action, Option<Combo>)>,
+    /// The seat that owes 包 for this deal, once the deal is over.
+    liable: Option<u8>,
 }
 
 impl State {
@@ -168,6 +174,8 @@ impl State {
             winner: None,
             history: Vec::with_capacity(64),
             from_deal: true,
+            prev: None,
+            liable: None,
         })
     }
 
@@ -236,6 +244,8 @@ impl State {
             winner,
             history: Vec::new(),
             from_deal: false,
+            prev: None,
+            liable: None,
         })
     }
 
@@ -289,6 +299,54 @@ impl State {
     /// The player who went out, once the deal is over.
     pub fn winner(&self) -> Option<usize> {
         self.winner.map(|w| w as usize)
+    }
+
+    /// The seat that owes 包 (rules §7.3) for this deal: set when the deal ends with a
+    /// player going out right after the seat before them failed to block.
+    pub fn liable(&self) -> Option<usize> {
+        self.liable.map(|p| p as usize)
+    }
+
+    /// The seat that would owe 包 if the player to act goes out now: the previous
+    /// turn was a fault by the seat just before the player to act, who holds one card.
+    /// `None` when the rule is off. Positions from [`State::from_position`] start
+    /// with no previous turn.
+    pub fn pending_liability(&self) -> Option<usize> {
+        if self.rules.liability == Liability::Off || self.winner.is_some() {
+            return None;
+        }
+        let (d, action, faced) = self.prev?;
+        let next = self.next_seat(d);
+        if next != self.current || self.hands[next as usize].count_ones() != 1 {
+            return None;
+        }
+        let hand_before = self.hands[d as usize] | action.cards();
+        self.is_fault(hand_before, &action, faced.as_ref())
+            .then_some(d as usize)
+    }
+
+    /// Whether `action` from `hand_before`, facing `faced` (`None` = leading), fails
+    /// to block a next player who holds one card (rules §7.3).
+    fn is_fault(&self, hand_before: u64, action: &Action, faced: Option<&Combo>) -> bool {
+        let Some(top) = highest_card(hand_before) else {
+            return false;
+        };
+        match action {
+            Action::Pass => {
+                matches!(faced, Some(c) if c.kind == Kind::Single && 1u64 << top > c.cards)
+            }
+            Action::Play(c) if c.kind == Kind::Single => {
+                if c.cards != 1 << top {
+                    return true;
+                }
+                faced.is_none() && self.rules.liability == Liability::DutyAndLead && {
+                    let mut combos = Vec::with_capacity(64);
+                    legal_combos(hand_before, None, 0, &self.rules, &mut combos);
+                    combos.iter().any(|c| c.kind != Kind::Single)
+                }
+            }
+            Action::Play(_) => false,
+        }
     }
 
     /// Players who are sitting out the rest of this trick (`LockedOut` only).
@@ -375,6 +433,8 @@ impl State {
 
     fn apply_unchecked(&mut self, action: Action) {
         let p = self.current;
+        let pending = self.pending_liability();
+        self.prev = Some((p, action, self.trick.map(|(_, c)| c)));
         self.history.push(Turn { player: p, action });
         match action {
             Action::Pass => {
@@ -407,6 +467,7 @@ impl State {
                 self.opening = false;
                 if self.hands[p as usize] == 0 {
                     self.winner = Some(p);
+                    self.liable = pending.map(|d| d as u8);
                 } else {
                     self.current = match self.rules.pass_rule {
                         PassRule::MayReenter => self.next_seat(p),
@@ -488,7 +549,7 @@ impl Game for State {
 
     fn outcome(&self) -> Option<Outcome> {
         let winner = self.winner? as usize;
-        let scores = match self.rules.scoring {
+        let mut scores: Vec<f64> = match self.rules.scoring {
             Scoring::WinLoss => (0..NUM_PLAYERS)
                 .map(|p| if p == winner { 3.0 } else { -1.0 })
                 .collect(),
@@ -501,6 +562,19 @@ impl Game for State {
                     .collect()
             }
         };
+        if let Some(b) = self.liable {
+            // 包 (rules §7.3): the liable seat pays the winner what every other loser
+            // owed the winner; settlements between losers stand.
+            let b = b as usize;
+            let owed = |p: usize| match self.rules.scoring {
+                Scoring::WinLoss => 1.0,
+                s => s.penalty(self.hands[p].count_ones()) as f64,
+            };
+            for p in (0..NUM_PLAYERS).filter(|&p| p != winner && p != b) {
+                scores[p] += owed(p);
+                scores[b] -= owed(p);
+            }
+        }
         Some(Outcome {
             scores,
             winner: Some(winner),
@@ -658,6 +732,8 @@ pub struct PositionKey {
     passes: u8,
     locked: u8,
     opening: bool,
+    /// The seat that owes 包 if the player to act goes out now (rules §7.3).
+    liable: Option<u8>,
 }
 
 impl Transposable for State {
@@ -671,6 +747,7 @@ impl Transposable for State {
             passes: self.passes,
             locked: self.locked,
             opening: self.opening,
+            liable: self.pending_liability().map(|d| d as u8),
         }
     }
 }

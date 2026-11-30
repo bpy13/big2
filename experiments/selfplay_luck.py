@@ -29,6 +29,12 @@ Usage (each stage is one queue job, see ``experiments/selfplay_luck_job.ps1``)::
   that gain (both lineups' mean per deal) has its whole 95 % range above 0, ``stop.json``
   stops the run. ``--final``: the last trained checkpoint and r3 again at 2,000 deals.
   (Hours 0 and 4 were first measured against r3 and ISMCTS-1000, 4,000 deals: ``table.md``.)
+
+**Other rules** (Task 65, the 包 rule): ``BIG2_LUCK_RUN`` names the run folder under ``runs/``
+(default ``selfplay_luck``), ``BIG2_LUCK_RULES`` the rule variants as JSON (default ``{}``,
+the defaults), used for training and every match. ``BIG2_LUCK_BASE_HOUR`` (default 0): hours
+up to it are read from ``runs/selfplay_luck`` (the run this one was forked from, by copying its
+``latest.pt``), later hours from this run's folder.
 """
 
 from __future__ import annotations
@@ -44,7 +50,12 @@ import numpy as np
 
 #: BIG2_LUCK_ROOT points at the checkout that holds ``runs/`` when this file is run from another.
 ROOT = Path(os.environ.get("BIG2_LUCK_ROOT") or Path(__file__).resolve().parent.parent)
-OUT = ROOT / "runs" / "selfplay_luck"
+RUN = os.environ.get("BIG2_LUCK_RUN") or "selfplay_luck"
+OUT = ROOT / "runs" / RUN
+#: Rule variants for training and matches (Task 65: ``{"liability": "duty"}``).
+RULES: dict[str, Any] = json.loads(os.environ.get("BIG2_LUCK_RULES") or "{}")
+#: Hours up to this one come from ``runs/selfplay_luck`` (a forked run's starting point).
+BASE_HOUR = int(os.environ.get("BIG2_LUCK_BASE_HOUR") or 0)
 SMOKE = ROOT / "runs" / "selfplay_luck_smoke"
 START = "runs/net_r3/best.pt"
 #: `expert` as the app plays it (crates/app-api solver.rs: ISMCTS-10,000, exploration 0.25,
@@ -86,12 +97,16 @@ def spec(checkpoint: str) -> str:
 
 
 def hour_ckpt(hour: int) -> str:
-    return START if hour == 0 else f"runs/selfplay_luck/hour_{hour:02d}.pt"
+    if hour == 0:
+        return START
+    run = "selfplay_luck" if hour <= BASE_HOUR else RUN
+    return f"runs/{run}/hour_{hour:02d}.pt"
 
 
 def match(cand: str, opp: str, lineup: str, deals: int, cache: Path) -> dict[str, Any]:
     """One lineup of a duplicate match, cached block by block; adds the per-deal scores."""
     from big2.eval.harness import play_match
+    from big2.games.big2 import Rules
 
     r = play_match(
         cand,
@@ -100,6 +115,7 @@ def match(cand: str, opp: str, lineup: str, deals: int, cache: Path) -> dict[str
         deals,
         seed=EVAL_SEED,
         workers=threads(),
+        rules=Rules(**RULES) if RULES else None,
         cache_dir=cache,
         block=500,
     ).to_dict()
@@ -214,8 +230,12 @@ def train_stage(args: argparse.Namespace) -> None:
         max_minutes=args.max_minutes,
         until_minutes=hours * 60.0,
         device=args.device,
+        rules=RULES,
     )
-    log(f"train until hour {hours}: pull {cfg.pull}, oracle_weight {cfg.oracle_weight}")
+    log(
+        f"train {RUN} until hour {hours}: pull {cfg.pull}, oracle_weight {cfg.oracle_weight}, "
+        f"rules {RULES or 'default'}"
+    )
     train(cfg, log=lambda r: None)
     log(f"train: stopped at {json.loads((OUT / 'progress.json').read_text())}")
 

@@ -99,7 +99,7 @@ impl VecEnv {
 #[pymethods]
 impl VecEnv {
     #[new]
-    #[pyo3(signature = (n, seed=0, mode="selfplay", auto_reset=true, bot_epsilon=0.0, *, straights=None, flush_order=None, pass_rule=None, scoring=None, last_card_duty=None))]
+    #[pyo3(signature = (n, seed=0, mode="selfplay", auto_reset=true, bot_epsilon=0.0, *, straights=None, flush_order=None, pass_rule=None, scoring=None, last_card_duty=None, liability=None))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         n: usize,
@@ -112,6 +112,7 @@ impl VecEnv {
         pass_rule: Option<&str>,
         scoring: Option<&str>,
         last_card_duty: Option<bool>,
+        liability: Option<&str>,
     ) -> PyResult<Self> {
         let mode = match mode {
             "selfplay" => Mode::SelfPlay,
@@ -134,6 +135,7 @@ impl VecEnv {
             scoring,
             last_card_duty,
             None,
+            liability,
         )?;
         let mut rng = SmallRng::seed_from_u64(seed);
         let placeholder = State::new_deal(rules, &mut rng);

@@ -40,5 +40,5 @@ pub mod state;
 pub mod value;
 
 pub use combo::{classify, Combo, Kind};
-pub use rules::{FlushOrder, PassRule, RuleSet, Scoring, Straights};
+pub use rules::{FlushOrder, Liability, PassRule, RuleSet, Scoring, Straights};
 pub use state::{Action, IllegalAction, State, Turn, HAND_SIZE, NUM_PLAYERS};

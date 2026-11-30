@@ -45,6 +45,21 @@ pub enum Scoring {
     WinLoss,
 }
 
+/// The 包 (liability) rule (rules §7.3): who pays when the player before a
+/// one-card player fails to block and that player goes out at once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+pub enum Liability {
+    /// No liability: every loser settles their own penalty.
+    #[default]
+    Off,
+    /// Liable for passing on a single their highest card beats, or for playing a
+    /// single that is not their highest.
+    Duty,
+    /// As `Duty`, and also for leading a single while holding a legal lead of
+    /// two or more cards (pagat's "lead a combination more than one card if possible").
+    DutyAndLead,
+}
+
 impl Scoring {
     /// Penalty for finishing with `cards_left` cards. Zero for `WinLoss`.
     pub fn penalty(self, cards_left: u32) -> u32 {
@@ -78,6 +93,8 @@ pub struct RuleSet {
     /// `names!`, so the app's `meta()` never lists it; it exists for the B2 benchmark.
     /// When on, four of a kind plus a kicker is no longer a five-card play.
     pub four_card_plays: bool,
+    /// The 包 rule (rules §7.3). Off by default until the spec is approved.
+    pub liability: Liability,
 }
 
 impl Default for RuleSet {
@@ -89,6 +106,7 @@ impl Default for RuleSet {
             scoring: Scoring::default(),
             last_card_duty: true,
             four_card_plays: false,
+            liability: Liability::Off,
         }
     }
 }
@@ -130,6 +148,7 @@ macro_rules! names {
 names!(Straights { WithLowTwos => "with_low_twos", NoTwos => "no_twos" });
 names!(FlushOrder { RankFirst => "rank_first", SuitFirst => "suit_first" });
 names!(PassRule { MayReenter => "may_reenter", LockedOut => "locked_out" });
+names!(Liability { Off => "off", Duty => "duty", DutyAndLead => "duty_and_lead" });
 names!(Scoring { Tiered => "tiered", Original => "original", WinLoss => "win_loss" });
 
 #[cfg(test)]
@@ -145,6 +164,7 @@ mod tests {
         assert_eq!(r.scoring, Scoring::Tiered);
         assert!(r.last_card_duty);
         assert!(!r.four_card_plays);
+        assert_eq!(r.liability, Liability::Off);
     }
 
     #[test]

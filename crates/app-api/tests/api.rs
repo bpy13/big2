@@ -55,6 +55,10 @@ fn meta_lists_variants_and_levels() {
     assert_eq!(m["bot_levels"][0], "random");
     assert_eq!(m["variants"]["straights"][0], "with_low_twos");
     assert_eq!(m["variants"]["last_card_duty"], json!(["on", "off"]));
+    assert_eq!(
+        m["variants"]["liability"],
+        json!(["off", "duty", "duty_and_lead"])
+    );
     assert_eq!(m["has_hint"], true);
 }
 
@@ -384,7 +388,7 @@ fn variants_round_trip_through_config_and_snapshot() {
     let mut api = Api::new();
     let cfg = json!({
         "seats": 4, "seed": 13,
-        "variants": { "straights": "no_twos", "pass_rule": "locked_out", "scoring": "win_loss", "last_card_duty": "off" }
+        "variants": { "straights": "no_twos", "pass_rule": "locked_out", "scoring": "win_loss", "last_card_duty": "off", "liability": "duty" }
     });
     let id = ok(&api.new_game(&cfg.to_string()))["game_id"]
         .as_str()
@@ -394,6 +398,7 @@ fn variants_round_trip_through_config_and_snapshot() {
     assert_eq!(view["rules"]["straights"], "no_twos");
     assert_eq!(view["rules"]["pass_rule"], "locked_out");
     assert_eq!(view["rules"]["last_card_duty"], "off");
+    assert_eq!(view["rules"]["liability"], "duty");
     assert_eq!(view["rules"]["flush_order"], "rank_first");
     let bad = json!({ "seats": 4, "seed": 1, "variants": { "straights": "wheel" } });
     assert_eq!(

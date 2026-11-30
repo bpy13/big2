@@ -175,6 +175,49 @@ first.
 > * `tiered` *(default)*, `original` — as above.
 > * `win_loss` — winner scores +3, everyone else −1.
 
+### 7.3 包 (liability)
+
+> Variant `liability` (default: **off** until Brian approves this spec; the Task 65 training
+> runs with `duty`). Added 2026-12-01 (decision 0015).
+
+When the **next** player holds exactly one card, the current player (the *duty-holder*)
+**fails to block** if they:
+
+* pass while a single is the current play and their highest card beats it, or
+* play a single that is not their highest card (possible only with `last_card_duty` off), or
+* (`duty_and_lead` only) lead a single while they hold a legal lead of two or more cards.
+
+If the one-card player goes out **on their very next turn** after that fault, the duty-holder
+owes 包: they pay the winner what every other loser owed the winner. Settlements between the
+losers stand. So with penalties `p_i` and liable seat `b`: the winner still scores
+`total`; each other loser `j` scores `total − 4·p_j + p_j`; `b` scores `−3·p_b`.
+Under `win_loss` the liable seat scores −3 and the other losers 0.
+
+"Very next turn" and "before the duty-holder plays again" are the same thing: after the
+fault, the one-card player acts next on that trick; if they cannot go out then, the
+duty-holder acts again before them. This includes a pass that ends the trick on the
+one-card player's own single (they then lead their last card).
+
+Example (`tiered`): seat 0 leads 8♦; seat 1 holds K♠ 4♣ and passes; seat 2 plays A♥, their
+last card. Penalties: seat 0 2, seat 1 2, seat 3 3. Plain scores −1, −1, +7, −5; with 包 seat 1
+pays seat 0's 2 and seat 3's 3: **+1, −6, +7, −2**.
+
+> * `off` *(default for now)* — no liability.
+> * `duty` — the first two faults (Task 65's training rule).
+> * `duty_and_lead` — all three (pagat's wording: "lead a combination more than one card if
+>   possible; otherwise you should lead your highest card").
+
+Sources: pagat, Big Two, Scoring: "If you ignore these precautions, and as a result the
+person after you wins by playing their single card, you have to pay the losses of all three
+players" (https://www.pagat.com/climbing/bigtwo.html); a Wikipedia user-notes page: the
+earlier player "absorbs the points the other two losers would have lost, so they lose none"
+(https://en.wikipedia.org/wiki/User:JohnI/Notes). No Hong Kong-specific rule page was found
+that states the trigger in more detail (Task 65a audits every rule point).
+
+Open choices for Brian: `duty` vs `duty_and_lead`; whether losers still settle between
+themselves under 包 (here: yes, as the pairwise settlement of §7.2 has it); whether the
+duty-holder pays the winner only, or also takes over what the other losers owe each other.
+
 ## 8. Glossary
 
 | Term | Meaning |

@@ -633,6 +633,7 @@ fn seat_view(game_id: &str, g: &GameEntry, seat: usize) -> Value {
         "over": over,
         "winner": s.winner(),
         "scores": outcome.map(|o| o.scores),
+        "liable": s.liable(),
         "penalties": over.then(|| s.penalties()),
         "final_hands": over.then(|| s.hands().iter().map(|&h| cards_to_json(h)).collect::<Vec<_>>()),
         "initial_hands": match (&g.start, over) {

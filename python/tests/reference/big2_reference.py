@@ -140,13 +140,19 @@ class RefGame:
     scoring: str = "tiered"
     last_card_duty: bool = True
     four_card_plays: bool = False
+    liability: str = "off"
     current: int = 0
     current_play: Combo | None = None
     holder: int | None = None
+    current_play_mask: int = 0
     passed: set[int] = field(default_factory=set)
     consecutive_passes: int = 0
     opening: bool = True
     winner: int | None = None
+    #: 包 (rules §7.3): seat that failed to block on the last turn, if the next seat
+    #: holds one card and acts next; and the seat that owes once the deal is over.
+    fault_by: int | None = None
+    liable: int | None = None
 
     def __post_init__(self) -> None:
         self.current = next(p for p, h in enumerate(self.hands) if (0, 0) in h)
@@ -177,9 +183,37 @@ class RefGame:
             out.add(0)
         return out
 
+    def _is_fault(self, mask: int) -> bool:
+        """Does seat ``current`` playing ``mask`` fail to block a one-card next seat?"""
+        p = self.current
+        if self.liability == "off" or len(self.hands[(p + 1) % 4]) != 1:
+            return False
+        highest = max(self.hands[p])
+        if mask == 0:
+            # A pass facing a single that the highest card beats.
+            return self.current_play is not None and self.current_play.size == 1 and (
+                highest > max(cards_from_mask(self.current_play_mask))
+            )
+        cards = cards_from_mask(mask)
+        if len(cards) != 1:
+            return False
+        if cards[0] != highest:
+            return True
+        if self.current_play is None and self.liability == "duty_and_lead":
+            hand = sorted(self.hands[p])
+            sizes = [2, 3, 4, 5] if self.four_card_plays else [2, 3, 5]
+            return any(
+                classify(cs, self.straights, self.flush_order, self.four_card_plays) is not None
+                for k in sizes
+                for cs in combinations(hand, k)
+            )
+        return False
+
     def apply(self, mask: int) -> None:
         assert mask in self.legal_actions(), "illegal action for the reference engine"
         p = self.current
+        owed_by = self.fault_by if self.fault_by is not None and (self.fault_by + 1) % 4 == p else None
+        self.fault_by = p if self._is_fault(mask) else None
         if mask == 0:
             assert self.holder is not None
             if self.pass_rule == "may_reenter":
@@ -203,10 +237,12 @@ class RefGame:
         assert combo is not None
         self.hands[p] -= set(cards)
         self.current_play, self.holder = combo, p
+        self.current_play_mask = mask
         self.consecutive_passes = 0
         self.opening = False
         if not self.hands[p]:
             self.winner = p
+            self.liable = owed_by
             return
         nxt = (p + 1) % 4
         while self.pass_rule == "locked_out" and nxt in self.passed:
@@ -223,7 +259,20 @@ class RefGame:
     def scores(self) -> list[float]:
         assert self.winner is not None
         if self.scoring == "win_loss":
-            return [3.0 if p == self.winner else -1.0 for p in range(4)]
-        pen = [penalty(len(h), self.scoring) for h in self.hands]
-        # Pairwise settlement, written out literally.
-        return [float(sum(pen[j] - pen[i] for j in range(4) if j != i)) for i in range(4)]
+            owe = [0 if p == self.winner else 1 for p in range(4)]
+        else:
+            owe = [penalty(len(h), self.scoring) for h in self.hands]
+        # Pairwise settlement, written out literally: pay[i][j] is what i pays j.
+        pay = [[0.0] * 4 for _ in range(4)]
+        for i in range(4):
+            for j in range(4):
+                if self.scoring == "win_loss":
+                    pay[i][j] = owe[i] if j == self.winner else 0.0
+                else:
+                    pay[i][j] = max(owe[i] - owe[j], 0)
+        if self.liable is not None:  # 包: the liable seat pays the winner for every loser
+            for i in range(4):
+                if i not in (self.winner, self.liable):
+                    pay[self.liable][self.winner] += pay[i][self.winner]
+                    pay[i][self.winner] = 0.0
+        return [float(sum(pay[j][i] - pay[i][j] for j in range(4))) for i in range(4)]

@@ -3,7 +3,9 @@
 //! (`combo.pair`, `action.pass`, `error.illegal_action`); never display text.
 
 use big2_big2::card::{cards_in, parse_mask};
-use big2_big2::{Action, FlushOrder, IllegalAction, PassRule, RuleSet, Scoring, State, Straights};
+use big2_big2::{
+    Action, FlushOrder, IllegalAction, Liability, PassRule, RuleSet, Scoring, State, Straights,
+};
 use big2_games::Game;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -137,6 +139,7 @@ pub fn rules_to_json(r: &RuleSet) -> Value {
         "pass_rule": r.pass_rule.name(),
         "scoring": r.scoring.name(),
         "last_card_duty": if r.last_card_duty { "on" } else { "off" },
+        "liability": r.liability.name(),
     })
 }
 
@@ -148,6 +151,7 @@ pub fn variants_meta() -> Value {
         "pass_rule": PassRule::ALL.iter().map(|v| v.name()).collect::<Vec<_>>(),
         "scoring": Scoring::ALL.iter().map(|v| v.name()).collect::<Vec<_>>(),
         "last_card_duty": ["on", "off"],
+        "liability": Liability::ALL.iter().map(|v| v.name()).collect::<Vec<_>>(),
     })
 }
 
@@ -178,6 +182,7 @@ pub fn rules_from_json(v: Option<&Value>) -> ApiResult<RuleSet> {
             "flush_order" => r.flush_order = parse(key, value)?,
             "pass_rule" => r.pass_rule = parse(key, value)?,
             "scoring" => r.scoring = parse(key, value)?,
+            "liability" => r.liability = parse(key, value)?,
             "last_card_duty" => {
                 r.last_card_duty = match value {
                     Value::Bool(b) => *b,

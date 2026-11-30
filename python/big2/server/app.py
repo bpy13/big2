@@ -50,6 +50,7 @@ RULE_OPTIONS: dict[str, list[Any]] = {
     "pass_rule": ["may_reenter", "locked_out"],
     "scoring": ["tiered", "original", "win_loss"],
     "last_card_duty": [True, False],
+    "liability": ["off", "duty", "duty_and_lead"],
 }
 
 app = FastAPI(title="big2", version="0.1.0", description="Big Two vs solver bots, with study mode.")
@@ -62,6 +63,7 @@ class RulesIn(BaseModel):
     pass_rule: str = "may_reenter"
     scoring: str = "tiered"
     last_card_duty: bool = True
+    liability: str = "off"
 
 
 class NewGame(BaseModel):
