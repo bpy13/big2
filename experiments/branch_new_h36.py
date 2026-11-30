@@ -70,12 +70,24 @@ def _stub_label(state: Any, top: int, seed: int, *_: Any, **__: Any) -> dict[str
     }
 
 
+def _pin_qnet() -> None:
+    """The rungs easy/medium/hard/expert play the duty q-net (``qnet:temperature=...``) and the
+    off-line bots of ``explore_seat`` build them with the default path. Under BIG2_SITE the module
+    sits in ``runs/p6_branches/core63b`` where ``ROOT/models`` does not exist (job 509 failed on
+    it at tree 240); point the default at this checkout's file. (Task 63b only regraded, it never
+    played a bot move, so it never loaded the q-net.)"""
+    import big2.agents.qnet as Q
+
+    Q.DEFAULT_QNET = ROOT / "models" / "big2-qnet-duty.pknn"
+
+
 def build_tree(job: dict[str, Any]) -> str:
     """One deal-seat: explore with the stub, grade every node with Task 63's grader."""
     import branch_explore as BE
     import branch_regrade_h36 as RG
     import mine_mistakes as MM
 
+    _pin_qnet()
     t0 = time.perf_counter()
     real = MM.label_puct
     MM.label_puct = _stub_label  # type: ignore[assignment]
