@@ -1,6 +1,7 @@
 # Board
 
 ## Workers
+- slot 1: Task 64 (puzzle 47 exact solve), running
 
 ## Results
 - Task 44 (slot 1, 2026-12-01, run 3): **done**. 2,380 deal puzzles (`drills/big2-deals-v1.json.gz`, 11.9 MB) and 4,199 spot puzzles (`drills/big2-puzzles-v2.json`); counts in `docs/study-results/mistakes.md` §7; 4 themes have no deal puzzles (stated shortfall). No paid API spend.
