@@ -5,6 +5,12 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 
 ## Open
 
+**Rebuild Task 50's branch trees with the hour-36 history-search grader too, or let Task 44's deal puzzles use the old trees?** (Task 63)
+- What it is: Task 50 grew, for 2,046 deal-seats, a tree of the seat's other likely moves (126,563 nodes), each graded by the old reference (hour 24, belief network). Task 63 now regrades the main line of every deal (job 505); the off-line branches would need their own history weights per path, so it needs code changes in `experiments/branch_explore.py` plus about 40-100 thread-hours on the queue.
+- Example: the pilot of the relabel changed the best move on 37-51 % of graded decisions; branch nodes graded the old way would disagree with their own main line about as often.
+- Why it matters: Task 44 builds the deal puzzles from these trees; old trees mean old grades off the main line.
+- Options: (a) Task 44 uses the old trees now, and a later task rebuilds them; (b) rebuild them in Task 63 before Task 44's deal part. Default: (a).
+
 
 **Expert search budget: search under 2,000 simulations gains nothing measurable over the raw network, and 2,000 costs 2.6 s on the phone. Expert = raw network for the bot move, PUCT-2000 for grades; OK?** (Task 39)
 - What it is: 18 search settings on top of the hour-24 network, each against the raw network
@@ -161,6 +167,13 @@ Card sent 2026-11-29 (with the B3-02 card; Task 56 since tests the history weigh
   (~400 CPU-h); (c) no training on exact endgames for now. Default: (a).
 
 ## Answered
+
+**Task 63's relabel (hour 36 + history search, ~35-70 thread-h) or the Task 59 evaluation checks first on the CPU?** (Task 63)
+- What it is: the relabel of Task 42's 7 bands x 300 deals and the Task 59 checks after each 4-hour training block both need 8 of the queue's 16 threads beside the GPU job.
+- Example: relabel as one job now holds the checks back about 5-9 h; waiting for the checks puts the relabel after hour 72 (~36 h).
+- Why it matters: Task 44's new puzzle set starts from the relabel.
+- Options: (a) relabel first; (b) the checks first. Default: (a).
+- Answer (2026-11-30): Brian: "evaluation can run anytime, puzzle go first". Job 505, decision 0014.
 
 **The 36 puzzles regraded with hour 36 + PUCT-2000 + history search: B3-02 now says Q♥ is best (J♣ loses 0.96), 4 best answers and 39 of 194 grade words change. Use these grades on the dev site?** (Task 62)
 - What it is: the 36 review puzzles graded again exactly as on 28 Nov (PUCT-2000 per answer,
