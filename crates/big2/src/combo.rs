@@ -96,7 +96,8 @@ impl fmt::Display for Combo {
 pub const NUM_STRAIGHTS: usize = 10;
 
 /// Rank sets (13-bit, bit = Big Two rank) of each straight, weakest first
-/// (rules §3.1): `3-7, 4-8, …, T-A, A-2-3-4-5, 2-3-4-5-6`.
+/// (rules §3.1): `3-7, 4-8, …, T-A, 2-3-4-5-6, A-2-3-4-5` (A-2-3-4-5 highest, as the
+/// Hong Kong apps play it: Brian, 2026-12-01, "A2345 is top straight").
 pub const STRAIGHT_RANKS: [u16; NUM_STRAIGHTS] = {
     let mut out = [0u16; NUM_STRAIGHTS];
     let mut k = 0;
@@ -105,8 +106,8 @@ pub const STRAIGHT_RANKS: [u16; NUM_STRAIGHTS] = {
         k += 1;
     }
     // Big Two ranks: 3=0 4=1 5=2 6=3 … A=11 2=12
-    out[8] = (1 << 11) | (1 << 12) | 0b111; // A 2 3 4 5
-    out[9] = (1 << 12) | 0b1111; // 2 3 4 5 6
+    out[8] = (1 << 12) | 0b1111; // 2 3 4 5 6
+    out[9] = (1 << 11) | (1 << 12) | 0b111; // A 2 3 4 5
     out
 };
 
@@ -324,9 +325,10 @@ mod tests {
         assert_eq!(kind("Jd Qc Kh As 2d"), None, "no wrap through the 2");
         assert_eq!(kind("Qd Kc Ah 2s 3d"), None);
         assert_eq!(kind("Kd Ac 2h 3s 4d"), None);
-        // order: T-A < A-5 < 2-6
-        assert!(beats("Ad 2c 3h 4s 5d", "Td Jc Qh Ks As"));
-        assert!(beats("2d 3c 4h 5s 6d", "Ad 2s 3h 4s 5s"));
+        // order: T-A < 2-6 < A-5 (rules §3.1)
+        assert!(beats("2d 3c 4h 5s 6d", "Td Jc Qh Ks As"));
+        assert!(beats("Ad 2c 3h 4s 5d", "2d 3c 4h 5s 6s"));
+        assert!(!beats("2s 3c 4h 5s 6s", "Ad 2d 3h 4s 5d"));
     }
 
     #[test]

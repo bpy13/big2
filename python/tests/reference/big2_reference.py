@@ -39,8 +39,8 @@ def mask_from_cards(cards: list[Card] | tuple[Card, ...]) -> int:
 
 # Rank sequences of the ten straights, weakest first (rules §3.1).
 _STRAIGHTS: list[tuple[int, ...]] = [tuple(range(k, k + 5)) for k in range(8)] + [
-    (11, 12, 0, 1, 2),  # A 2 3 4 5
     (12, 0, 1, 2, 3),  # 2 3 4 5 6
+    (11, 12, 0, 1, 2),  # A 2 3 4 5 (highest)
 ]
 _TOP_RANK = [k + 4 for k in range(8)] + [12, 12]
 
@@ -138,9 +138,9 @@ class RefGame:
     flush_order: str = "rank_first"
     pass_rule: str = "may_reenter"
     scoring: str = "tiered"
-    last_card_duty: bool = True
+    last_card_duty: bool = False
     four_card_plays: bool = False
-    liability: str = "off"
+    liability: str = "duty"
     current: int = 0
     current_play: Combo | None = None
     holder: int | None = None
@@ -270,9 +270,10 @@ class RefGame:
                     pay[i][j] = owe[i] if j == self.winner else 0.0
                 else:
                     pay[i][j] = max(owe[i] - owe[j], 0)
-        if self.liable is not None:  # 包: the liable seat pays the winner for every loser
-            for i in range(4):
-                if i not in (self.winner, self.liable):
-                    pay[self.liable][self.winner] += pay[i][self.winner]
-                    pay[i][self.winner] = 0.0
+        if self.liable is not None:
+            # 包: the liable seat pays the winner every loser's share (its own too);
+            # nobody else pays or is paid (rules §7.3).
+            take = sum(pay[i][self.winner] for i in range(4))
+            pay = [[0.0] * 4 for _ in range(4)]
+            pay[self.liable][self.winner] = take
         return [float(sum(pay[j][i] - pay[i][j] for j in range(4))) for i in range(4)]

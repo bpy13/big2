@@ -152,6 +152,10 @@ class GameSession:
             "legal": [card_list(a) for a in s.legal_actions()]
             if s.current_player == self.seat
             else [],
+            # The last-card warning (rules §7.3), one flag per legal move.
+            "liability_risk": [s.liability_risk(a) for a in s.legal_actions()]
+            if s.current_player == self.seat
+            else [],
             "locked_out": s.locked_out,
             "over": over,
             "winner": s.winner,

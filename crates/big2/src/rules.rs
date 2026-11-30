@@ -6,7 +6,8 @@ use std::str::FromStr;
 /// Which five-card rank sequences count as straights (rules §3.1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum Straights {
-    /// `3-4-5-6-7 … T-J-Q-K-A`, plus `A-2-3-4-5` and `2-3-4-5-6` as the two highest.
+    /// `3-4-5-6-7 … T-J-Q-K-A`, plus `2-3-4-5-6` and `A-2-3-4-5` as the two highest
+    /// (`A-2-3-4-5` on top).
     #[default]
     WithLowTwos,
     /// Only `3-4-5-6-7 … T-J-Q-K-A`; a 2 can never be in a straight.
@@ -49,12 +50,12 @@ pub enum Scoring {
 /// one-card player fails to block and that player goes out at once.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum Liability {
-    /// No liability: every loser settles their own penalty.
-    #[default]
-    Off,
     /// Liable for passing on a single their highest card beats, or for playing a
-    /// single that is not their highest.
+    /// single that is not their highest. The default since 2026-12-01 (Brian).
+    #[default]
     Duty,
+    /// No liability: every loser settles their own penalty.
+    Off,
     /// As `Duty`, and also for leading a single while holding a legal lead of
     /// two or more cards (pagat's "lead a combination more than one card if possible").
     DutyAndLead,
@@ -86,14 +87,15 @@ pub struct RuleSet {
     pub pass_rule: PassRule,
     pub scoring: Scoring,
     /// When the next player holds one card, any single played must be the
-    /// player's highest card (rules §5). On by default.
+    /// player's highest card (rules §5). Off by default since 2026-12-01: any card
+    /// may be played and 包 ([`Liability`]) prices a failure to block.
     pub last_card_duty: bool,
     /// Charlesworth's four-card plays (survey §2.1): two pairs, or four of a kind
     /// without a kicker, may be played as four cards. Off by default and not in
     /// `names!`, so the app's `meta()` never lists it; it exists for the B2 benchmark.
     /// When on, four of a kind plus a kicker is no longer a five-card play.
     pub four_card_plays: bool,
-    /// The 包 rule (rules §7.3). Off by default until the spec is approved.
+    /// The 包 rule (rules §7.3). `Duty` by default since 2026-12-01.
     pub liability: Liability,
 }
 
@@ -104,9 +106,22 @@ impl Default for RuleSet {
             flush_order: FlushOrder::default(),
             pass_rule: PassRule::default(),
             scoring: Scoring::default(),
-            last_card_duty: true,
+            last_card_duty: false,
             four_card_plays: false,
+            liability: Liability::Duty,
+        }
+    }
+}
+
+impl RuleSet {
+    /// The project defaults before 2026-12-01: the last-card duty forced and no 包.
+    /// Every network up to Task 59's hour 40 was trained under these, and recorded
+    /// results in tests use them.
+    pub fn forced_duty() -> RuleSet {
+        RuleSet {
+            last_card_duty: true,
             liability: Liability::Off,
+            ..RuleSet::default()
         }
     }
 }
@@ -148,7 +163,7 @@ macro_rules! names {
 names!(Straights { WithLowTwos => "with_low_twos", NoTwos => "no_twos" });
 names!(FlushOrder { RankFirst => "rank_first", SuitFirst => "suit_first" });
 names!(PassRule { MayReenter => "may_reenter", LockedOut => "locked_out" });
-names!(Liability { Off => "off", Duty => "duty", DutyAndLead => "duty_and_lead" });
+names!(Liability { Duty => "duty", Off => "off", DutyAndLead => "duty_and_lead" });
 names!(Scoring { Tiered => "tiered", Original => "original", WinLoss => "win_loss" });
 
 #[cfg(test)]
@@ -162,9 +177,9 @@ mod tests {
         assert_eq!(r.flush_order, FlushOrder::RankFirst);
         assert_eq!(r.pass_rule, PassRule::MayReenter);
         assert_eq!(r.scoring, Scoring::Tiered);
-        assert!(r.last_card_duty);
+        assert!(!r.last_card_duty);
         assert!(!r.four_card_plays);
-        assert_eq!(r.liability, Liability::Off);
+        assert_eq!(r.liability, Liability::Duty);
     }
 
     #[test]

@@ -604,14 +604,15 @@ fn seat_view(game_id: &str, g: &GameEntry, seat: usize) -> Value {
     let history = g.history_json();
     let trick_start = *g.trick_starts.last().unwrap_or(&0);
     let your_turn = s.current_player() == Some(seat);
-    let legal: Vec<ActionJson> = if your_turn {
+    let legal_actions = if your_turn {
         s.legal_actions_vec()
-            .into_iter()
-            .map(action_to_json)
-            .collect()
     } else {
         Vec::new()
     };
+    // The last-card warning (rules §7.3): per legal action, would it leave this seat
+    // owing 包 if the one-card next player goes out on their next turn?
+    let liability_risk: Vec<bool> = legal_actions.iter().map(|a| s.liability_risk(a)).collect();
+    let legal: Vec<ActionJson> = legal_actions.into_iter().map(action_to_json).collect();
     let outcome = s.outcome();
     json!({
         "game_id": game_id,
@@ -629,6 +630,7 @@ fn seat_view(game_id: &str, g: &GameEntry, seat: usize) -> Value {
         "history": history,
         "trick_starts": g.trick_starts,
         "legal": legal,
+        "liability_risk": liability_risk,
         "locked_out": s.locked_out(),
         "over": over,
         "winner": s.winner(),

@@ -458,11 +458,13 @@ mod tests {
             t.map(|v| v as u32),
             [0, 1, 2, 3, 4, 5, 6, 7, 16, 18, 30, 33, 36, 52]
         );
-        // One-hot distributions of finished deals give the engine's own scores.
+        // One-hot distributions of finished deals give the engine's own scores (without
+        // 包, which cards left alone cannot express).
         let mut rng = SmallRng::seed_from_u64(11);
         for scoring in [Scoring::Tiered, Scoring::Original, Scoring::WinLoss] {
             let rules = RuleSet {
                 scoring,
+                liability: crate::rules::Liability::Off,
                 ..RuleSet::default()
             };
             for _ in 0..20 {

@@ -49,8 +49,8 @@ fn passing_when_the_highest_card_beats_the_single_is_liable() {
     play(&mut s, "Ah");
     assert_eq!(s.liable(), Some(1));
     // Penalties: seat 0 2, seat 1 2, seat 3 3 (total 7). Plain scores -1, -1, 7, -5;
-    // seat 1 pays the winner seat 0's 2 and seat 3's 3 as well.
-    assert_eq!(s.outcome().unwrap().scores, vec![1.0, -6.0, 7.0, -2.0]);
+    // with 包 seat 1 pays the winner all 7 and nobody else pays or is paid.
+    assert_eq!(s.outcome().unwrap().scores, vec![0.0, -7.0, 7.0, 0.0]);
 }
 
 #[test]
@@ -180,9 +180,9 @@ fn position_key_tells_a_pending_liability_apart() {
 }
 
 #[test]
-fn liable_seat_pays_minus_three_times_own_penalty_and_replays_the_same() {
-    // Random full deals: the 包 payer scores -3·penalty, scores sum to zero, and a
-    // replay from the deal reaches the same payer and scores.
+fn liable_seat_pays_the_winners_whole_take_and_replays_the_same() {
+    // Random full deals: the 包 payer scores minus the winner's score, everyone else 0,
+    // scores sum to zero, and a replay from the deal reaches the same payer and scores.
     let mut rng = SmallRng::seed_from_u64(65);
     let mut seen = 0;
     for _ in 0..3000 {
@@ -198,9 +198,43 @@ fn liable_seat_pays_minus_three_times_own_penalty_and_replays_the_same() {
         assert_eq!(start.outcome().unwrap().scores, out.scores);
         if let Some(b) = s.liable() {
             seen += 1;
-            assert_eq!(out.scores[b], -3.0 * s.penalties()[b] as f64);
-            assert_eq!(s.winner(), Some((b + 1) % 4));
+            let w = s.winner().unwrap();
+            assert_eq!(w, (b + 1) % 4);
+            let total: u32 = s.penalties().iter().sum();
+            assert_eq!(out.scores[w], total as f64);
+            assert_eq!(out.scores[b], -(total as f64));
+            assert_eq!(out.scores.iter().filter(|&&x| x == 0.0).count(), 2);
         }
     }
     assert!(seen > 0, "no 包 in 3,000 random deals");
+}
+
+#[test]
+fn liability_risk_warns_before_the_move() {
+    // Default rules (2026-12-01): no forced highest card, 包 on.
+    let s = position(
+        RuleSet::default(),
+        ["5d 9s", "Ks 9c", "Ah", "3c 6h 7h"],
+        1,
+        Some((0, "8d")),
+    );
+    let risk = |cards: &str| {
+        let a = if cards == "pass" {
+            Action::Pass
+        } else {
+            s.action_for_cards(parse_mask(cards).unwrap()).unwrap()
+        };
+        s.liability_risk(&a)
+    };
+    assert!(risk("pass"));
+    assert!(risk("9c"), "a lower single is legal now, and risky");
+    assert!(!risk("Ks"));
+    // Nobody holds one card after seat 1: no warning.
+    let calm = position(
+        RuleSet::default(),
+        ["5d 9s", "Ks 9c", "Ah Ad", "3c 6h 7h"],
+        1,
+        Some((0, "8d")),
+    );
+    assert!(!calm.liability_risk(&Action::Pass));
 }

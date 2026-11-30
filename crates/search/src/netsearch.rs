@@ -399,7 +399,7 @@ mod tests {
 
     fn mid_game(seed: u64, moves: usize) -> State {
         let mut rng = SmallRng::seed_from_u64(seed);
-        let mut s = State::new_deal(RuleSet::default(), &mut rng);
+        let mut s = State::new_deal(RuleSet::forced_duty(), &mut rng);
         for _ in 0..moves {
             let legal = s.legal_actions_vec();
             s.apply(legal[rng.gen_range(0..legal.len())]);

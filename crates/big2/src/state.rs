@@ -325,6 +325,22 @@ impl State {
             .then_some(d as usize)
     }
 
+    /// The last-card warning: `true` if the player to act would owe 包 should the next
+    /// player (who holds one card) go out on their next turn after `action` (rules
+    /// §7.3). `false` when the rule is off or the next player holds more than one card.
+    pub fn liability_risk(&self, action: &Action) -> bool {
+        if self.rules.liability == Liability::Off || self.winner.is_some() {
+            return false;
+        }
+        let next = self.next_seat(self.current) as usize;
+        self.hands[next].count_ones() == 1
+            && self.is_fault(
+                self.hands[self.current as usize],
+                action,
+                self.trick.as_ref().map(|(_, c)| c),
+            )
+    }
+
     /// Whether `action` from `hand_before`, facing `faced` (`None` = leading), fails
     /// to block a next player who holds one card (rules §7.3).
     fn is_fault(&self, hand_before: u64, action: &Action, faced: Option<&Combo>) -> bool {
@@ -563,17 +579,13 @@ impl Game for State {
             }
         };
         if let Some(b) = self.liable {
-            // 包 (rules §7.3): the liable seat pays the winner what every other loser
-            // owed the winner; settlements between losers stand.
+            // 包 (rules §7.3, Brian 2026-12-01): the liable seat pays the winner every
+            // loser's share, its own included; nobody else pays or is paid.
             let b = b as usize;
-            let owed = |p: usize| match self.rules.scoring {
-                Scoring::WinLoss => 1.0,
-                s => s.penalty(self.hands[p].count_ones()) as f64,
-            };
-            for p in (0..NUM_PLAYERS).filter(|&p| p != winner && p != b) {
-                scores[p] += owed(p);
-                scores[b] -= owed(p);
-            }
+            let total = scores[winner];
+            scores = vec![0.0; NUM_PLAYERS];
+            scores[winner] = total;
+            scores[b] = -total;
         }
         Some(Outcome {
             scores,

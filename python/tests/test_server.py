@@ -116,7 +116,7 @@ def test_rl_opponents_and_network_hints(
     c = client.get("/api/config").json()
     assert {"rl", "rl_search"} <= set(c["difficulties"])
     assert "distilled-v1" in {m["id"] for m in c["models"]}
-    no_duty = {"last_card_duty": False}  # the rules distilled-v1 was trained under
+    no_duty = {"last_card_duty": False, "liability": "off"}  # distilled-v1's rules
     v = run_bots(
         client,
         new_game(client, difficulty="rl", bots=None, model="distilled-v1", rules=no_duty),
@@ -161,7 +161,7 @@ def test_switching_the_hint_model(
     assert not any(m["loaded"] for m in listed if m["kind"] in ("q", "policy"))
 
     # Greedy bots under the networks' rules: nothing is loaded yet.
-    v = run_bots(client, new_game(client, rules={"last_card_duty": False}))
+    v = run_bots(client, new_game(client, rules={"last_card_duty": False, "liability": "off"}))
     assert v["model"] == "distilled-10h"  # the default for these rules
     assert not any(m["loaded"] for m in client.get("/api/config").json()["models"][:2])
     r = client.post(f"/api/games/{v['id']}/model", json={"model": "ppo-10h"})

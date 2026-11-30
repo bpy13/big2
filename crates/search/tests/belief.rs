@@ -12,7 +12,7 @@ use rand::{rngs::SmallRng, SeedableRng};
 /// A deal played `moves` actions deep by greedy bots.
 fn greedy_game(seed: u64, moves: usize) -> State {
     let mut rng = SmallRng::seed_from_u64(seed);
-    let mut s = State::new_deal(RuleSet::default(), &mut rng);
+    let mut s = State::new_deal(RuleSet::forced_duty(), &mut rng);
     let mut legal = Vec::new();
     for _ in 0..moves {
         if s.is_terminal() {
@@ -38,7 +38,7 @@ fn rewind_replays_to_the_same_state() {
         assert_eq!(start.history(), s.history());
         assert_eq!(start.current_player(), s.current_player());
     }
-    let pos = State::from_position(RuleSet::default(), [1, 2, 4, 8], 0, None).unwrap();
+    let pos = State::from_position(RuleSet::forced_duty(), [1, 2, 4, 8], 0, None).unwrap();
     assert!(pos.rewind().is_none());
 }
 

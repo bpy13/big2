@@ -44,20 +44,19 @@ class Rules:
     flush_order: str = "rank_first"
     pass_rule: str = "may_reenter"
     scoring: str = "tiered"
-    last_card_duty: bool = True
+    last_card_duty: bool = False
     four_card_plays: bool = False
     """Charlesworth's four-card plays (two pairs, four of a kind), only for the B2
     benchmark (docs/study-results/build-phase3.md §5). Hidden: not a user-facing rule."""
-    liability: str = "off"
-    """The 包 rule (rules §7.3): ``off``, ``duty`` or ``duty_and_lead``."""
+    liability: str = "duty"
+    """The 包 rule (rules §7.3): ``duty`` (default since 2026-12-01), ``off`` or
+    ``duty_and_lead``."""
 
     def kwargs(self) -> dict[str, Any]:
         """Keyword arguments for ``Big2State`` constructors."""
         out = asdict(self)
         if not out["four_card_plays"]:
             del out["four_card_plays"]  # callers that predate the flag never see it
-        if out["liability"] == "off":
-            del out["liability"]  # nor this one while it is off
         return out
 
     def new_deal(self, seed: int | None = None) -> Big2State:

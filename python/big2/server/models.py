@@ -45,10 +45,12 @@ class ModelInfo:
     kind: str = "q"
     #: The rules it was trained under (``None``: any rules).
     rules: Rules | None = field(default_factory=Rules)
+    #: Other rules it may stand in for (not trained under them).
+    also: tuple[Rules, ...] = ()
 
     def fits(self, rules: Rules) -> bool:
         """True if this model can be used for a game under ``rules``."""
-        return self.rules is None or self.rules == rules
+        return self.rules is None or self.rules == rules or rules in self.also
 
     @property
     def path(self) -> Path:
@@ -56,8 +58,10 @@ class ModelInfo:
         return p if p.is_absolute() else MODELS_DIR / p
 
 
-#: The rules of the Phase 3 networks: last-card duty was off by default then.
-NO_DUTY = Rules(last_card_duty=False)
+#: The rules of the Phase 3 networks: last-card duty was off by default then, no 包.
+NO_DUTY = Rules(last_card_duty=False, liability="off")
+#: The defaults from 2026-10-18 to 2026-12-01: last-card duty forced, no 包.
+FORCED_DUTY = Rules(last_card_duty=True, liability="off")
 
 #: Best first: the first available model for a game's rules is its default.
 CATALOG: list[ModelInfo] = [
@@ -65,7 +69,10 @@ CATALOG: list[ModelInfo] = [
         "distilled-duty",
         "Distilled from the solver (last-card duty)",
         "big2-distilled-duty.pt",
-        "Trained for the default rules (last-card duty on).",
+        "Trained with the last-card duty forced and no 包; also offered for today's"
+        " defaults (any card, 包) until a 包-trained model replaces it.",
+        rules=FORCED_DUTY,
+        also=(Rules(),),
     ),
     ModelInfo(
         "distilled-10h",

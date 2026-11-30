@@ -23,7 +23,7 @@ fn random_small_position(rng: &mut SmallRng, max_cards: usize) -> State {
         let n = rng.gen_range(1..=max_cards);
         (0..n).fold(0, |m, _| m | 1u64 << it.next().unwrap())
     });
-    State::from_position(RuleSet::default(), hs, rng.gen_range(0..4), None).unwrap()
+    State::from_position(RuleSet::forced_duty(), hs, rng.gen_range(0..4), None).unwrap()
 }
 
 #[test]
@@ -42,7 +42,7 @@ fn endgame_with_table_matches_naive_maxn() {
 #[test]
 fn endgame_respects_the_node_budget() {
     let mut rng = SmallRng::seed_from_u64(5);
-    let s = State::new_deal(RuleSet::default(), &mut rng);
+    let s = State::new_deal(RuleSet::forced_duty(), &mut rng);
     let mut solver = Endgame::<State>::new(Objective::Score);
     assert!(
         solver.solve(&s, 1_000).is_none(),
@@ -57,7 +57,7 @@ fn endgame_finds_a_forced_win() {
     // only 2s may be led.)
     let rules = RuleSet {
         last_card_duty: false,
-        ..RuleSet::default()
+        ..RuleSet::forced_duty()
     };
     let s = State::from_position(rules, hands(["3d 2s", "4d", "5d 5c", "6d 6c"]), 0, None).unwrap();
     let mut solver = Endgame::<State>::new(Objective::Win);
@@ -74,7 +74,7 @@ fn endgame_finds_a_forced_win() {
 /// A position where P0 can go out right now by playing the pair.
 fn winning_now() -> State {
     State::from_position(
-        RuleSet::default(),
+        RuleSet::forced_duty(),
         hands(["9d 9c", "Ah", "Kd Kc", "Qd Qs Qh"]),
         0,
         None,
@@ -109,7 +109,7 @@ fn pimc_takes_an_immediate_win() {
 #[test]
 fn ismcts_is_reproducible_with_a_fixed_seed() {
     let mut rng = SmallRng::seed_from_u64(9);
-    let s = State::new_deal(RuleSet::default(), &mut rng);
+    let s = State::new_deal(RuleSet::forced_duty(), &mut rng);
     let p = s.current_player().unwrap();
     let cfg = IsmctsConfig {
         iterations: 3_000,
@@ -133,7 +133,7 @@ fn ismcts_never_peeks_at_hidden_cards() {
     // Two states that look identical to P0 (same P0 hand, same public info, different
     // hidden hands) must get identical analyses with the same seed.
     let mut rng = SmallRng::seed_from_u64(1);
-    let s1 = State::new_deal(RuleSet::default(), &mut rng);
+    let s1 = State::new_deal(RuleSet::forced_duty(), &mut rng);
     let p = s1.current_player().unwrap();
     let s2 = s1.determinize(p, &mut rng);
     assert_ne!(s1.hands(), s2.hands());

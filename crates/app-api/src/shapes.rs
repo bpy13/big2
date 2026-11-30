@@ -150,7 +150,7 @@ pub fn variants_meta() -> Value {
         "flush_order": FlushOrder::ALL.iter().map(|v| v.name()).collect::<Vec<_>>(),
         "pass_rule": PassRule::ALL.iter().map(|v| v.name()).collect::<Vec<_>>(),
         "scoring": Scoring::ALL.iter().map(|v| v.name()).collect::<Vec<_>>(),
-        "last_card_duty": ["on", "off"],
+        "last_card_duty": ["off", "on"],
         "liability": Liability::ALL.iter().map(|v| v.name()).collect::<Vec<_>>(),
     })
 }

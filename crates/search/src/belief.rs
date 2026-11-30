@@ -449,7 +449,7 @@ mod tests {
     fn duty_history() -> (State, u64) {
         for seed in 0..10_000u64 {
             let mut rng = SmallRng::seed_from_u64(seed);
-            let mut s = State::new_deal(RuleSet::default(), &mut rng);
+            let mut s = State::new_deal(RuleSet::forced_duty(), &mut rng);
             let mut legal = Vec::new();
             let mut constrained = None;
             while let Some(p) = s.current_player() {
@@ -546,7 +546,7 @@ mod tests {
         for game in 0..300 {
             let rules = RuleSet {
                 last_card_duty: game % 5 != 0,
-                ..RuleSet::default()
+                ..RuleSet::forced_duty()
             };
             let mut s = State::new_deal(rules, &mut rng);
             let stop = rng.gen_range(10..60);

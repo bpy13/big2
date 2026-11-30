@@ -54,10 +54,10 @@ fn meta_lists_variants_and_levels() {
     assert_eq!(m["seats"], json!([4, 4]));
     assert_eq!(m["bot_levels"][0], "random");
     assert_eq!(m["variants"]["straights"][0], "with_low_twos");
-    assert_eq!(m["variants"]["last_card_duty"], json!(["on", "off"]));
+    assert_eq!(m["variants"]["last_card_duty"], json!(["off", "on"]));
     assert_eq!(
         m["variants"]["liability"],
-        json!(["off", "duty", "duty_and_lead"])
+        json!(["duty", "off", "duty_and_lead"])
     );
     assert_eq!(m["has_hint"], true);
 }

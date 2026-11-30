@@ -251,7 +251,7 @@ mod tests {
                 parse_mask(s).unwrap()
             }
         });
-        State::from_position(RuleSet::default(), h, current, None).unwrap()
+        State::from_position(RuleSet::forced_duty(), h, current, None).unwrap()
     }
 
     /// The plan's test (Task 20): seat 0 leads with 2♠ 5♣ 5♦ against three single
@@ -382,7 +382,7 @@ mod tests {
     #[test]
     fn infoset_reports_inexact_when_the_budget_runs_out() {
         let mut rng = SmallRng::seed_from_u64(3);
-        let mut s = State::new_deal(RuleSet::default(), &mut rng);
+        let mut s = State::new_deal(RuleSet::forced_duty(), &mut rng);
         while s.hidden_count(s.current_player().unwrap()).unwrap() > 9 {
             let legal = s.legal_actions_vec();
             s.apply(legal[rng.gen_range(0..legal.len())]);
@@ -461,7 +461,7 @@ mod tests {
         // duty single.
         for seed in 0..2_000u64 {
             let mut rng = SmallRng::seed_from_u64(seed);
-            let mut s = State::new_deal(RuleSet::default(), &mut rng);
+            let mut s = State::new_deal(RuleSet::forced_duty(), &mut rng);
             while s.current_player().is_some() {
                 if s.endgame_size() <= 9 {
                     break;

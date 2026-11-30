@@ -61,8 +61,11 @@ Ten rank sequences count as straights, listed weakest to strongest:
 | 6 | 8-9-T-J-Q | Q |
 | 7 | 9-T-J-Q-K | K |
 | 8 | T-J-Q-K-A | A |
-| 9 | A-2-3-4-5 | 2 |
-| 10 | 2-3-4-5-6 | 2 |
+| 9 | 2-3-4-5-6 | 2 |
+| 10 | A-2-3-4-5 | 2 |
+
+`A-2-3-4-5` is the highest straight, as the Hong Kong apps play it (Brian, 2026-12-01:
+"A2345 is top straight"; before then `2-3-4-5-6` ranked above it).
 
 `J-Q-K-A-2`, `Q-K-A-2-3` and `K-A-2-3-4` are **not** straights (no wrap-around
 through the 2 except the two sequences above).
@@ -96,7 +99,7 @@ Any play of a higher category beats any play of a lower one. Within one category
 
 * **Straight:** compare the sequence number from §3.1. If equal, compare the suit
   of the top card. Example: `T♦ J♣ Q♥ K♦ A♠` beats `T♠ J♠ Q♠ K♥ A♥` (top cards
-  `A♠` vs `A♥`). `2-3-4-5-6` beats `A-2-3-4-5`, and both beat `T-J-Q-K-A`.
+  `A♠` vs `A♥`). `A-2-3-4-5` beats `2-3-4-5-6`, and both beat `T-J-Q-K-A`.
 * **Flush:** compare the five ranks from highest to lowest, like poker; the first
   difference decides. If all five ranks are equal, the higher suit wins.
   Example: `3♦ 5♦ 7♦ 9♦ 2♦` beats `4♠ 6♠ 8♠ T♠ A♠` because `2 > A`.
@@ -123,13 +126,16 @@ Any play of a higher category beats any play of a lower one. Within one category
 > * `locked_out` — once a player passes, they skip every remaining turn of that
 >   trick. The trick ends when every other player is locked out.
 
-> Variant `last_card_duty` (default: **on**): when the **next** player holds exactly
-> one card, any single the current player plays must be their highest card. Pairs,
-> triples, five-card plays and passing are unaffected.
+> Variant `last_card_duty` (default: **off**): when on, and the **next** player holds
+> exactly one card, any single the current player plays must be their highest card.
+> Pairs, triples, five-card plays and passing are unaffected.
 >
-> The default changed from off to on on 2026-10-18. Results measured before then
-> (Phase 1 and Phase 3 in `docs/study-results/`) and the networks trained before
-> then use duty **off**.
+> Off by default since 2026-12-01: any card may be played, as in the Hong Kong apps
+> ("頂大並不是強制的"), and the 包 rule (§7.3) prices a failure to block; the app shows a
+> last-card warning before such a move. Brian: "you should be able to play any card you
+> want, with a last card warning". It was on from 2026-10-18 to 2026-12-01
+> (`RuleSet::forced_duty()`, the rules of every network up to Task 59's hour 40) and
+> off before that (Phase 1 and Phase 3 results and networks).
 
 ## 6. End of the deal
 
@@ -177,46 +183,44 @@ first.
 
 ### 7.3 包 (liability)
 
-> Variant `liability` (default: **off** until Brian approves this spec; the Task 65 training
-> runs with `duty`). Added 2026-12-01 (decision 0015).
+> Variant `liability` (default: **`duty`** since 2026-12-01, decision 0015).
 
-When the **next** player holds exactly one card, the current player (the *duty-holder*)
-**fails to block** if they:
+When the **next** player holds exactly one card, the current player (the *上家*, the
+duty-holder) **fails to block** (does not 頂大) if they:
 
 * pass while a single is the current play and their highest card beats it, or
-* play a single that is not their highest card (possible only with `last_card_duty` off), or
+* play a single that is not their highest card, leading or following, or
 * (`duty_and_lead` only) lead a single while they hold a legal lead of two or more cards.
 
-If the one-card player goes out **on their very next turn** after that fault, the duty-holder
-owes 包: they pay the winner what every other loser owed the winner. Settlements between the
-losers stand. So with penalties `p_i` and liable seat `b`: the winner still scores
-`total`; each other loser `j` scores `total − 4·p_j + p_j`; `b` scores `−3·p_b`.
-Under `win_loss` the liable seat scores −3 and the other losers 0.
+If the one-card player goes out **on their very next turn** after that fault, the
+duty-holder owes 包: they pay the winner every loser's share, their own included, and
+**nobody else pays or is paid**. So with penalties `p_i`: the winner scores `total = Σ p_i`
+(as without 包), the liable seat `−total`, the other two 0. Under `win_loss` the winner +3,
+the liable seat −3, the others 0. Only the seat just before the one-card player can owe it
+(Brian: "頂大 liability is only to 上家, not to all players"). Deals without 包 settle
+pairwise as in §7.2.
 
 "Very next turn" and "before the duty-holder plays again" are the same thing: after the
 fault, the one-card player acts next on that trick; if they cannot go out then, the
 duty-holder acts again before them. This includes a pass that ends the trick on the
 one-card player's own single (they then lead their last card).
 
-Example (`tiered`): seat 0 leads 8♦; seat 1 holds K♠ 4♣ and passes; seat 2 plays A♥, their
-last card. Penalties: seat 0 2, seat 1 2, seat 3 3. Plain scores −1, −1, +7, −5; with 包 seat 1
-pays seat 0's 2 and seat 3's 3: **+1, −6, +7, −2**.
+Example (`tiered`): seat 0 leads 8♦; seat 1 holds K♠ 9♣ and passes (or plays 9♣); seat 2
+plays A♥, their last card. Penalties: seat 0 2, seat 1 2, seat 3 3 (total 7). Without 包:
+−1, −1, +7, −5. With 包: **0, −7, +7, 0** (Brian, 2026-12-01: "follow our way, more
+intuitively").
 
-> * `off` *(default for now)* — no liability.
-> * `duty` — the first two faults (Task 65's training rule).
-> * `duty_and_lead` — all three (pagat's wording: "lead a combination more than one card if
+> * `duty` *(default)* — the first two faults.
+> * `off` — no liability.
+> * `duty_and_lead` — all three (pagat: "lead a combination more than one card if
 >   possible; otherwise you should lead your highest card").
 
-Sources: pagat, Big Two, Scoring: "If you ignore these precautions, and as a result the
-person after you wins by playing their single card, you have to pay the losses of all three
-players" (https://www.pagat.com/climbing/bigtwo.html); a Wikipedia user-notes page: the
-earlier player "absorbs the points the other two losers would have lost, so they lose none"
-(https://en.wikipedia.org/wiki/User:JohnI/Notes). No Hong Kong-specific rule page was found
-that states the trigger in more detail (Task 65a audits every rule point).
-
-Open choices for Brian: `duty` vs `duty_and_lead`; whether losers still settle between
-themselves under 包 (here: yes, as the pairwise settlement of §7.2 has it); whether the
-duty-holder pays the winner only, or also takes over what the other losers owe each other.
+Sources and how the apps differ: Funtown 戲谷 "除了付自己的金幣外，還要替其他輸家付金幣"
+and "頂大並不是強制的"; Gamesofa 神來也鋤大D "需負擔其餘2位輸家的損失", where under its pairwise
+收Place mode the offender also pays the other losers' debts to each other and they keep
+what they receive (its example: +88/+70/+22/−180); under winner-only 獨贏 that comes to
+the rule above. pagat: "you have to pay the losses of all three players". Brian chose the
+rule above over Gamesofa's 收Place form. Full audit: `docs/rules/big2-audit.md` (Task 65a).
 
 ## 8. Glossary
 

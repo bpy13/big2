@@ -520,9 +520,7 @@ impl PyState {
         if r.four_card_plays {
             d.set_item("four_card_plays", true)?; // hidden unless on (not in the app's meta)
         }
-        if r.liability != big2_big2::Liability::Off {
-            d.set_item("liability", r.liability.name())?; // hidden while off (rules §7.3)
-        }
+        d.set_item("liability", r.liability.name())?;
         Ok(d)
     }
 
@@ -630,6 +628,14 @@ impl PyState {
             .iter()
             .map(Action::cards)
             .collect()
+    }
+
+    /// The last-card warning (rules §7.3): would playing `cards` (`0` = pass) leave the
+    /// player to act owing 包 if the one-card next player then goes out? Raises
+    /// `ValueError` if the move is illegal.
+    fn liability_risk(&self, cards: u64) -> PyResult<bool> {
+        let a = self.inner.action_for_cards(cards).map_err(value_error)?;
+        Ok(self.inner.liability_risk(&a))
     }
 
     /// Plays `cards` (a mask; `0` = pass) for the player to act.

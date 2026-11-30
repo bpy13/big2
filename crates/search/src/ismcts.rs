@@ -458,11 +458,12 @@ mod tests {
     use big2_big2::{RuleSet, State};
 
     /// The single-thread path (no rayon) must give exactly the numbers the rayon path
-    /// gave with `threads = 1` before it existed (recorded from commit 225e77d).
+    /// gave with `threads = 1` before it existed (recorded from commit 225e77d, then
+    /// re-recorded for the straight order of 2026-12-01).
     #[test]
     fn single_thread_ismcts_matches_the_recorded_result() {
         let mut rng = SmallRng::seed_from_u64(7);
-        let s = State::new_deal(RuleSet::default(), &mut rng);
+        let s = State::new_deal(RuleSet::forced_duty(), &mut rng);
         let p = s.current_player().unwrap();
         let cfg = IsmctsConfig {
             iterations: 2_000,
@@ -472,7 +473,9 @@ mod tests {
         };
         let a = ismcts(&s, p, &cfg, &Greedy { epsilon: 0.1 });
         assert_eq!(a.simulations, 2_000);
-        assert_eq!(a.moves[0].visits, 916);
-        assert_eq!(fingerprint(&a), 0xbf68_edaf_11a2_9315);
+        assert_eq!(a.moves[0].visits, 1113);
+        // Re-recorded 2026-12-01 (Task 65): A-2-3-4-5 became the top straight, which
+        // changes the greedy rollouts (before: 916 visits, 0xbf68_edaf_11a2_9315).
+        assert_eq!(fingerprint(&a), 0xdf73_00dc_6ed2_271c);
     }
 }

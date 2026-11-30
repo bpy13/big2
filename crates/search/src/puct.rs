@@ -701,7 +701,7 @@ mod tests {
 
     fn mid_game(seed: u64, moves: usize) -> State {
         let mut rng = SmallRng::seed_from_u64(seed);
-        let mut s = State::new_deal(RuleSet::default(), &mut rng);
+        let mut s = State::new_deal(RuleSet::forced_duty(), &mut rng);
         for _ in 0..moves {
             let legal = s.legal_actions_vec();
             s.apply(legal[rng.gen_range(0..legal.len())]);
@@ -783,7 +783,7 @@ mod tests {
     #[test]
     fn puct_100_takes_an_immediate_win() {
         let net = tiny_net();
-        let rules = RuleSet::default();
+        let rules = RuleSet::forced_duty();
         // Player 0 leads holding a pair of 2s: the pair goes out; a single 2 does not.
         let hands = [
             parse_mask("2h 2s").unwrap(),
@@ -927,7 +927,7 @@ mod tests {
     #[test]
     fn puct_pure_rollout_values_are_played_out_deals() {
         let net = tiny_net();
-        let rules = RuleSet::default();
+        let rules = RuleSet::forced_duty();
         let hands = [
             parse_mask("2h 2s").unwrap(),
             parse_mask("3c 4c 5c 6c 7c").unwrap(),
@@ -981,7 +981,7 @@ mod tests {
         };
         let greedy = Greedy { epsilon: 0.0 };
         let mut rng = SmallRng::seed_from_u64(1);
-        let mut s = State::new_deal(RuleSet::default(), &mut rng);
+        let mut s = State::new_deal(RuleSet::forced_duty(), &mut rng);
         let mut legal = Vec::new();
         while let Some(p) = s.current_player() {
             s.legal_actions(&mut legal);
@@ -1024,7 +1024,7 @@ mod tests {
         let (mut total, mut sq, mut wins, mut moves, mut secs) = (0.0, 0.0, 0u64, 0u64, 0.0);
         let mut legal = Vec::new();
         for _ in 0..deals {
-            let mut s = State::new_deal(RuleSet::default(), &mut rng);
+            let mut s = State::new_deal(RuleSet::forced_duty(), &mut rng);
             while let Some(p) = s.current_player() {
                 s.legal_actions(&mut legal);
                 let a = if p == 0 {

@@ -49,8 +49,8 @@ RULE_OPTIONS: dict[str, list[Any]] = {
     "flush_order": ["rank_first", "suit_first"],
     "pass_rule": ["may_reenter", "locked_out"],
     "scoring": ["tiered", "original", "win_loss"],
-    "last_card_duty": [True, False],
-    "liability": ["off", "duty", "duty_and_lead"],
+    "last_card_duty": [False, True],
+    "liability": ["duty", "off", "duty_and_lead"],
 }
 
 app = FastAPI(title="big2", version="0.1.0", description="Big Two vs solver bots, with study mode.")
@@ -62,8 +62,8 @@ class RulesIn(BaseModel):
     flush_order: str = "rank_first"
     pass_rule: str = "may_reenter"
     scoring: str = "tiered"
-    last_card_duty: bool = True
-    liability: str = "off"
+    last_card_duty: bool = False
+    liability: str = "duty"
 
 
 class NewGame(BaseModel):

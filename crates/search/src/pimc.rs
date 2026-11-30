@@ -142,7 +142,7 @@ mod tests {
 
     fn seed7_deal() -> State {
         let mut rng = SmallRng::seed_from_u64(7);
-        State::new_deal(RuleSet::default(), &mut rng)
+        State::new_deal(RuleSet::forced_duty(), &mut rng)
     }
 
     /// The single-thread path (no rayon) must give exactly the numbers the rayon path
