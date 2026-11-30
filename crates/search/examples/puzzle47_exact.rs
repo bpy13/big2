@@ -1,6 +1,9 @@
 //! Task 64: puzzle big2-easy-6579700035-47 solved over every split of the hidden cards.
 //!
-//! `cargo run --release -p big2-search --example puzzle47_exact -- <policy.pknn> <out.csv>`
+//! `cargo run --release -p big2-search --example puzzle47_exact -- <policy.pknn> <out.csv> [liability]`
+//!
+//! The optional third argument plays the rest of the deal under the 包 rule (`duty` or
+//! `duty_and_lead`, rules §7.3; Task 65). The history is the same either way.
 //!
 //! Seat 0 is to move over seat 3's 7♠ with 3♣ 4♦ 4♠ 8♦ 9♦ 9♠ Q♦; seats 1/2/3 hold 2/1/4
 //! of the 7 cards seat 0 cannot see: 7!/(2!·1!·4!) = 105 splits. For each split:
@@ -125,7 +128,11 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let net = Arc::new(PvNet::from_bytes(&std::fs::read(&args[1]).unwrap()).unwrap());
     let hands = HANDS.map(|h| parse_mask(h).unwrap());
-    let mut root = State::from_hands(RuleSet::default(), hands).unwrap();
+    let rules = RuleSet {
+        liability: args.get(3).map_or(Default::default(), |s| s.parse().unwrap()),
+        ..RuleSet::default()
+    };
+    let mut root = State::from_hands(rules, hands).unwrap();
     for h in HISTORY {
         let a = find(&root, h);
         root.apply(a);
