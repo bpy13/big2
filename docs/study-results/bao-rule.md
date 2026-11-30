@@ -1,112 +1,138 @@
-# The 包 (liability) rule (plan Task 65)
+# The 包 (liability) rule, and Brian's rules of 2026-12-01 (plan Task 65)
 
-Brian, 2026-12-01: "Yes, add 包" (decision 0015), then "stop the currently running training and
-replace one with the new rule for 包贏 rule if no 頂大". The spec is `docs/rules/big2.md` §7.3.
-The rule-by-rule audit against Hong Kong apps is Task 65a (`docs/rules/big2-audit.md`).
+**Brian's words, 2026-12-01 (decision 0015 and its addendum):**
+- "Yes, add 包".
+- "stop the currently running training and replace one with the new rule for 包贏 rule if no 頂大".
+- On Task 65a's audit:
+  - "you should be able to play any card you want, with a last card warning";
+  - "A2345 is top straight";
+  - "follow our way, more intuitively", meaning the offender pays the winner everything;
+  - "頂大 liability is only to 上家, not to all players";
+  - "that's correct. please go ahead and fix rules, and resume training under new rules".
 
-## 1. The rule as built
+The spec is `docs/rules/big2.md` §3.1, §5 and §7.3. The point-by-point audit against the Hong Kong apps is `docs/rules/big2-audit.md` (Task 65a).
 
-- **Engine option:** `RuleSet.liability`, one of `off` (the default until Brian approves), `duty`, `duty_and_lead`.
-- **Who is at fault:** the seat just before a player who holds one card. It is at fault if it:
-  - passes on a single that its highest card beats, or
-  - plays a single that is not its highest card. This can only happen when the last-card duty is off.
-- **`duty_and_lead` adds one more fault:** leading a single while holding a lead of two or more cards. This is pagat's wording.
-- **When 包 is owed:** the one-card player goes out on their very next turn. That turn always comes before the faulty seat acts again (§7.3), so "on that trick" and "before you play again" mean the same thing.
-- **Payment:** the liable seat pays the winner what each other loser owed the winner. The losers still settle among themselves. The liable seat's score becomes −3 × its own penalty.
-- **Code:**
-  - `State::liable()` and `State::pending_liability()`. The pending value is part of the `PositionKey`, so solvers' transposition tables keep the two positions apart.
-  - Python: `Big2State(..., liability=)`, `.liable`, `.pending_liability`.
-  - App API: `variants.liability`, and `liable` in the view.
-- **Tests:**
-  - `crates/big2/tests/liability.rs` has 12 cases: pass with a blocker; nothing beats the single; highest played; a lower single with duty off; a single led beside a pair under each variant; the one-card player not going out at once; a pass that ends the trick on the one-card player's own single; locked-out passing; win/loss scoring; the position key; random deals replayed.
-  - The Python oracle `python/tests/reference/big2_reference.py` writes the settlement out payment by payment. The engine and the oracle agree on 150 random games under 包 (`test_differential.py`).
-  - Results: `cargo test --workspace --release` and `pytest` pass. One older test, `history::tests::resampling_a_listing_that_keeps_every_deal_changes_nothing`, fails in debug builds on main before this change as well. It does not fail in release builds.
+## 1. The rules as built (commit 028314d; these are the engine defaults)
+
+| point | before | now |
+|---|---|---|
+| 頂大 (last-card duty) | forced: a single before a one-card player must be your highest | **optional**: any card is legal (`last_card_duty` off); the app shows a last-card warning |
+| 包 | none | **on** (`liability = duty`) |
+| 包 payment | — | the 上家 at fault pays the winner every loser's share, their own included; **nobody else pays or is paid**. §7.3 example: 0, −7, +7, 0 |
+| top straight | 2-3-4-5-6 | **A-2-3-4-5**, then 2-3-4-5-6, then T-J-Q-K-A |
+
+**When 包 is owed.** The seat just before a one-card player is at fault if it:
+- passes on a single that its highest card beats, or
+- plays a single that is not its highest card.
+
+It owes 包 if the one-card player then goes out on their very next turn. The variant `duty_and_lead` also counts leading a single while holding a lead of two or more cards. That is pagat's wording; it is not the default.
+
+**Engine API:**
+- `RuleSet::default()` holds the new rules.
+- `RuleSet::forced_duty()` gives the old defaults: duty forced and no 包. Every network up to hour 40 was trained under them, and recorded test results use them.
+- `State::liable()`, `pending_liability()` (part of the `PositionKey`) and `liability_risk(action)`, the last-card warning.
+- Python: `Big2State(..., liability=)`, `.liable`, `.liability_risk(cards)`.
+- App API: `variants.liability`, and per legal move a `liability_risk` list in the view. The Python server view has the same list.
+
+**The server's model catalogue:**
+- Old networks are pinned to the rules they were trained under: `FORCED_DUTY`, and `NO_DUTY` with no 包.
+- `distilled-duty` is also offered for the new defaults until a 包-trained network replaces it.
+
+**Tests:**
+- `crates/big2/tests/liability.rs`, 13 cases:
+  - pass with a blocker;
+  - nothing beats the single;
+  - highest card played;
+  - a lower single;
+  - a single led beside a pair, under each variant;
+  - the one-card player not going out at once;
+  - a pass that ends the trick on the one-card player's own single;
+  - passing under the locked-out pass rule;
+  - win/loss scoring;
+  - the position key;
+  - the warning;
+  - random deals replayed.
+- The Python oracle (`python/tests/reference/big2_reference.py`) agrees with the engine on 150 random games under each 包 variant (`test_differential.py`).
+- Combo test: the A-2-3-4-5 order.
+- `cargo test --workspace --release` and `pytest` (645 passed) both pass.
+- One recorded fingerprint, the ISMCTS single-thread test, was re-recorded. Its greedy rollouts rank straights, so the new straight order changes it. With the old order it still gives the old value.
+
+**Limitations:**
+- The policy-value network predicts each seat's cards left. The scores it derives from them, and so PUCT's leaf values, cannot express 包.
+- A network trained under 包 learns 包 through self-play's real scores. The network's own value head stays blind to it.
 
 ## 2. How often 包 bites with today's network
 
-The setup:
-- Network: the hour-40 network, the newest finished one (Task 59 stopped at 40.5 h, so there is no hour 44).
-- Four copies play themselves, each taking the prior's top move.
-- 10,000 deals, seed 65, under 包.
-- This network was trained without 包, so this measures how often today's play would be punished. It does not show how a network trained under 包 plays.
-- Script: `experiments/bao_rule.py`. Output: `runs/p6_bao/selfplay_h40_*_10000.json`. Run time: 2 minutes on 4 processes.
+Setup: the hour-40 network, four copies playing their prior's top move, 10,000 deals, seed 65. This network was trained with 頂大 forced and no 包. The script is `experiments/bao_rule.py`; output goes to `runs/p6_bao/selfplay_h40_*.json`; each run takes 2 minutes.
 
-| | `duty` | `duty_and_lead` |
-|---|---|---|
-| deals ending in 包 | **128 (1.28 %)** | 175 (1.75 %) |
-| points the liable seat pays on top, mean | 28.8 | 29.8 |
-| duty spots (next seat on 1 card, a single on the table that the highest card beats), a deal | 0.38 | 0.38 |
-| the duty-holder passes in a duty spot | **4.4 %** (167 of 3,789) | same |
+| | **new rules** (頂大 optional, 包) | 頂大 forced + 包 `duty` | 頂大 forced + 包 `duty_and_lead` |
+|---|---|---|---|
+| deals ending in 包 | **1,455 (14.6 %)** | 128 (1.3 %) | 175 (1.8 %) |
+| extra points paid by the liable seat, mean (the first column against the same moves with no 包) | 16.8 | 28.8* | 29.8* |
+| duty spots a deal (next seat on 1 card, a single on the table that your highest card beats) | 0.37 | 0.38 | 0.38 |
+| in a duty spot: pass | 2.7 % | 4.4 % | 4.4 % |
+| in a duty spot: a lower single | **34.1 %** | (illegal) | (illegal) |
+| leading with the next seat on 1 card: a lower single / the highest single / two or more cards | 1,020 / 1,011 / 1,076 | — / 2,430 / 1,258 | same |
 
-Other turns with the next seat on one card, out of 10,000 deals:
-- A single on the table that the highest card cannot beat: 9,314 turns, all passes.
-- A pair or bigger on the table: 6,048 passes and 894 plays.
-- Leading: 1,258 multi-card leads and 2,430 single leads.
+\* These two columns were measured under the first spec, before the payment was changed. In that spec the liable seat paid the winner the other losers' shares and the losers still settled among themselves.
 
-Under `duty_and_lead`, some of those 2,430 single leads become faults. The extra 47 deals with 包 come from them.
+**Reading:**
+- The hour-40 network never had the choice of a lower single in a duty spot.
+- Given the choice, it takes it a third of the time. Its scores do not reflect 包.
+- So under the new rules today's network pays 包 in about one deal in seven.
+- That is why the network has to be retrained under these rules, not just played under them.
 
-Today's network already blocks 95.6 % of the time when it can. 包 makes the other 4.4 % expensive: in those deals the passer pays about 29 extra points.
+**Next measurement.** Rerun `bao_rule.py selfplay --net runs/selfplay_bao2/hour_44.pt --duty off` once job 537 has written that checkpoint. It shows how a network trained under 包 plays.
 
-Not measured yet: how often a network trained under 包 passes. A later run gets it by running `bao_rule.py selfplay --net runs/selfplay_bao/hour_44.pt` once job 512 has written that checkpoint.
+## 3. Puzzle 47 under the new rules
 
-## 3. Puzzle 47 under 包
-
-Task 64's computation is unchanged except for the rule:
+Task 64's computation:
 - every one of the 105 splits is solved exactly with every hand open (max^n);
-- splits are weighted uniformly and by the hour-36 history weights;
-- the program is `crates/search/examples/puzzle47_exact.rs` with a new third argument, the liability variant;
-- the history is the same either way.
+- the splits are weighed uniformly and by the hour-36 history weights.
 
-Check: run with the rule off, the program reproduces Task 64's `splits.csv` byte for byte. The new files are `runs/p6_puzzle47/splits-duty.csv` and `splits-duty_and_lead.csv`.
+The program is `crates/search/examples/puzzle47_exact.rs`. Its third argument picks the rules: none for Task 64's, `duty` for 頂大 forced plus 包, `default` for the new rules.
 
-EV per move, your points:
+Check: with Task 64's rules the program reproduces Task 64's `splits.csv`. Every score is equal. One log-likelihood differs in the 6th decimal, from the new straight order changing the order of a float sum. The CSVs are `runs/p6_puzzle47/splits-default.csv` and `splits-duty.csv`.
 
-| move | uniform, old rules | uniform, 包 | history, old rules | history, 包 |
+| move | uniform, Task 64 | uniform, new rules | history, Task 64 | history, new rules |
 |---|---|---|---|---|
-| 8♦ | -5.19 | -1.14 | +1.99 | **+2.86** |
-| Q♦ | **+0.41** | **+0.49** | -0.78 | -0.58 |
+| 8♦ | -5.19 | -1.11 | +1.99 | **+2.86** |
+| Q♦ | **+0.41** | **+0.50** | -0.78 | -0.55 |
 | pass | -8.91 | -5.11 | -1.94 | -1.12 |
-| 9♠ | -4.06 | -4.00 | -5.35 | -5.15 |
-| 9♦ | -4.28 | -4.30 | -6.53 | -6.53 |
+| 9♦ | -4.28 | -3.73 | -6.53 | -3.58 |
+| 9♠ | -4.06 | -3.78 | -5.35 | -5.26 |
 
-The `duty_and_lead` figures are the same, except 9♦ uniform is -4.21.
+**The split Brian asked about.** Seat 2 holds 7♣ 9♥, seat 3 holds 8♥, and seat 4 holds 4♣ 7♦ 8♣ J♦; this split carries 5.1 % of the history weight. There, 8♦ goes from -12 to **+5**. Seat 3 could pass for free before; under 包 that pass is a fault, so the best line no longer lets the one-card seat out. In the same split pass goes from -15 to +1 and Q♦ from 0 to +4.
 
-- **The split Brian asked about:**
-  - The split: seat 2 holds 7♣ 9♥, seat 3 holds 8♥, seat 4 holds 4♣ 7♦ 8♣ J♦. It carries 5.1 % of the history weight.
-  - Under the old rules, 8♦ scored -12 there. Under 包 it scores **+5**.
-  - The reason: seat 3's passing for free is now what 包 punishes, so the best line no longer lets the one-card seat out.
-  - In the same split, pass goes from -15 to +1, Q♦ from 0 to +4, and 9♠ from 0 to +4.
-- **8♦ against Q♦:**
-  - Over the splits where the 2-card seat holds J♦ (uniform), 8♦ goes from -3.70 to +4.57. Q♦ stays at +0.53.
-  - So the case Brian reasoned about now favours 8♦ as well.
-- **The answer:**
-  - With history weights, 8♦ is still best and by more than before: +2.86 against Q♦'s -0.58, a 3.4-point gap that was 2.8.
-  - With uniform weights, Q♦ is still best, but the gap shrinks from 5.6 to 1.6 points.
+**When the 2-card seat holds J♦** (uniform weights), 8♦ goes from -3.70 to +4.57, and Q♦ stays at +0.53.
 
-## 4. Training under 包: what is running, and the alternative
+**The answer.**
+- With history weights, 8♦ is still best and by more than before: 3.4 points over Q♦, against 2.8 before.
+- With uniform weights, Q♦ is still best, but its lead over 8♦ shrinks from 5.6 points to 1.6.
 
-Brian chose to retrain now (2026-12-01) and the orchestrator queued it on his word. The training starts from Task 59's newest state:
-- `runs/selfplay_luck/latest.pt`, at 2,430 minutes (40.5 h);
-- the network, the critic and the optimizer state all come from it;
-- the frozen opponent pool is hours 37 to 40, trained under the old rules;
-- training settings are the same as Task 59's.
+## 4. Training under the new rules
 
-It runs in `runs/selfplay_bao` under `liability="duty"`, from the separate build `runs/p6_bao/site`.
+**Run 1 (cancelled).** Jobs 512-536 trained under the first spec: 頂大 still forced, and 包 paid the winner's share only. Brian then fixed the rules, so job 512 was cancelled after 38 minutes. Its folder is kept aside and not used: `runs/selfplay_bao_v1-forced-duty`.
+
+**Run 2 (queued 2026-12-01 06:50, running).**
+- Starting point: Task 59's newest state, `runs/selfplay_luck/latest.pt`, at 2,430 minutes (40.5 h).
+  - The network, critic and optimizer all come from it.
+  - The frozen opponent pool is hours 37-40, which were trained under the old rules.
+  - The settings are Task 59's.
+- Run folder: `runs/selfplay_bao2`, with rules `{"last_card_duty": false, "liability": "duty"}` plus the new straight order. It imports the separate build `runs/p6_bao/site2`.
 
 | | GPU-hours | jobs |
 |---|---|---|
-| **Fine-tune, running:** 40.5 h → hour 72 under 包 | **~31.5** (8 jobs of 4 h) | gpu 512 (to h44), 516, 519, 522, 525, 528, 531, 534 (to h72) |
-| checks after each 4 h (cpu, 8 threads) | — | h2h, ABAB, 2,000 deals, against N-4 and against the old-rules hour 40: 514, 517, …, 535; vs `expert` under 包, 1,000 deals a lineup: 513 (hour 40 and r3), 515, 518, …, 536 |
-| From scratch instead: self-play from r3 under 包 to hour 72 | ~72 | not queued |
-| From scratch, including the r3 distillation (labels from ISMCTS under the old rules) | ~72 plus the round 1-3 label and distil jobs, days of CPU | not queued |
+| **Fine-tune from 40.5 h to hour 72** (running) | **~31.5** (8 jobs of 4 h) | gpu 537 (to h44), 541, 544, 547, 550, 553, 556, 559 (to h72) |
+| checks after each 4 h (cpu, 8 threads) | — | head-to-head, ABAB, 2,000 deals, against N-4 and against the old-rules hour 40: 539, 542, 545, 548, 551, 554, 557, 560. Against `expert` under the new rules, 1,000 deals a lineup: 538 (hour 40 and r3), 540, 543, 546, 549, 552, 555, 558, 561 |
+| From scratch instead: self-play from r3 to hour 72 | ~72 | not queued |
+| From scratch including the r3 distillation (labels from ISMCTS) | ~72 plus the round 1-3 label and distil jobs (days of CPU) | not queued |
 
-Notes:
-- Fine-tuning reuses the 40 GPU-hours already spent. The play the network learned only changes in the spots shown in §2: a duty spot comes up 0.38 times a deal, and 1.3 % of deals end in 包.
-- Training from scratch would only pay off if Task 65a's audit changes more rules than 包 does. The candidates are the A-2-3-4-5 order, a free lead in later deals, and an optional 頂大. In that case one retrain from r3 could cover every change.
-- The network gets no explicit 包 flag as input; it has to learn the rule from the scores.
+- Fine-tuning keeps the 40 GPU-hours already spent.
+- What changes is narrow: the spots where the next seat holds one card (0.37 duty spots a deal), and straights that hold an A and a 2.
 
-What must be redone if 包 becomes the default:
-- the vs-expert and head-to-head tables (the jobs above redo them under 包);
-- Task 63's relabelled decisions and Task 63b's trees: only the decisions where the next seat holds one card change;
-- Task 44's puzzle sets and the hk-games puzzle pool, regraded with a 包-trained network;
-- the app engine's default rule, the bots' networks (`models/`), and the puzzle-47 entry.
+**What must be redone once the 包-trained network is ready:**
+- the vs-expert and head-to-head tables (the jobs above);
+- Task 63's relabelled decisions, Task 63b's trees, Task 44's puzzle sets and the hk-games puzzle pool. Their grades were computed under the old rules. Decisions with a one-card next seat, and those with A-2 straights, can change.
+- the app's bot networks (`models/`);
+- the puzzle-47 entry.

@@ -10,7 +10,8 @@ holds one card, the turn is classed as:
 * ``face_multi``: a pair or bigger is on the table;
 * ``lead``: the player leads.
 
-and the move as ``pass``, ``single`` (the highest card, as the duty forces) or ``multi``.
+and the move as ``pass``, ``single`` (the highest card), ``low_single`` (legal only with
+the duty off, the default since 2026-12-01) or ``multi``.
 Per deal it records whether 包 was owed and how many points moved to the liable seat.
 
 Usage::
@@ -53,17 +54,20 @@ def classify_turn(state: Any) -> str | None:
     return "face_beatable" if top > cards else "face_unbeatable"
 
 
-def move_class(action: int) -> str:
+def move_class(action: int, hand: int) -> str:
+    """``pass``, ``single`` (the highest card), ``low_single`` or ``multi``."""
     if action == 0:
         return "pass"
-    return "single" if bin(action).count("1") == 1 else "multi"
+    if bin(action).count("1") > 1:
+        return "multi"
+    return "single" if action == 1 << (hand.bit_length() - 1) else "low_single"
 
 
-def play_chunk(spec: str, seeds: list[int], liability: str) -> dict[str, Any]:
+def play_chunk(spec: str, seeds: list[int], liability: str, duty: bool) -> dict[str, Any]:
     from big2.agents import make_agent
     from big2.games.big2 import Rules
 
-    rules = Rules(liability=liability)
+    rules = Rules(liability=liability, last_card_duty=duty)
     spots: Counter[str] = Counter()
     deals = bao = 0
     moved = 0.0
@@ -75,14 +79,14 @@ def play_chunk(spec: str, seeds: list[int], liability: str) -> dict[str, Any]:
             kind = classify_turn(s)
             a = agents[s.current_player].act(s)
             if kind is not None:
-                spots[f"{kind}|{move_class(a)}"] += 1
+                spots[f"{kind}|{move_class(a, s.hands[s.current_player])}"] += 1
             actions.append(a)
             s.apply(a)
         deals += 1
         if s.liable is not None:
             bao += 1
             # The same moves under the old rule: what the liable seat pays extra.
-            old = Rules().new_deal(ds)
+            old = Rules(liability="off", last_card_duty=duty).new_deal(ds)
             for a in actions:
                 old.apply(a)
             moved += old.scores[s.liable] - s.scores[s.liable]
@@ -97,7 +101,13 @@ def selfplay(args: argparse.Namespace) -> None:
     t0 = time.time()
     with ProcessPoolExecutor(workers) as pool:
         parts = list(
-            pool.map(play_chunk, [spec] * workers, chunks, [args.liability] * workers)
+            pool.map(
+                play_chunk,
+                [spec] * workers,
+                chunks,
+                [args.liability] * workers,
+                [args.duty == "on"] * workers,
+            )
         )
     spots: Counter[str] = Counter()
     for p in parts:
@@ -110,6 +120,7 @@ def selfplay(args: argparse.Namespace) -> None:
     res = {
         "net": args.net,
         "liability": args.liability,
+        "last_card_duty": args.duty,
         "deals": deals,
         "seed": SEED,
         "bao_deals": bao,
@@ -118,12 +129,13 @@ def selfplay(args: argparse.Namespace) -> None:
         "duty_spots": n_beat,
         "duty_spots_per_deal": n_beat / deals,
         "duty_pass_rate": beat.get("pass", 0) / n_beat if n_beat else 0.0,
+        "duty_low_single_rate": beat.get("low_single", 0) / n_beat if n_beat else 0.0,
         "spots": dict(sorted(spots.items())),
         "seconds": round(time.time() - t0, 1),
     }
     OUT.mkdir(parents=True, exist_ok=True)
     tag = args.tag or Path(args.net).stem
-    path = OUT / f"selfplay_{tag}_{args.liability}_{deals}.json"
+    path = OUT / f"selfplay_{tag}_{args.liability}_duty-{args.duty}_{deals}.json"
     path.write_text(json.dumps(res, indent=2))
     print(json.dumps(res, indent=2))
 
@@ -135,6 +147,7 @@ def main() -> None:
     s.add_argument("--net", required=True)
     s.add_argument("--deals", type=int, default=10_000)
     s.add_argument("--liability", default="duty")
+    s.add_argument("--duty", choices=("on", "off"), default="off", help="last-card duty")
     s.add_argument("--workers", type=int, default=int(os.environ.get("HKQ_THREADS", "4")))
     s.add_argument("--tag", default="")
     args = p.parse_args()

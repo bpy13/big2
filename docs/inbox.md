@@ -15,6 +15,7 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 - Example: before a one-card player, Funtown lets you play a low single; if that player then goes out, you pay every loser's share. Ours forbids the low single but lets you pass for free.
 - Why it matters: point 1 changes which moves are legal, so it must be fixed before the 包 retraining starts or that training is partly wasted; 2 and 4 are small engine changes with no retraining; 3 matters only if the app plays deals in a series.
 - Options: per point as above. Default: 1 (a), 2 (a), 3 (a), 4 (a).
+- Answered in part 2026-12-01 (Brian, relayed by the orchestrator): "1. you should be able to play any card you want, with a last card warning", "2. how should the liability be calculated? I am surprised it works this way, please check with existing app, I kind of expect 0 -7 +7 0", "3. see above", "4. A2345 is top straight, update that please"; then "follow our way, more intuitively", "頂大 liability is only to 上家, not to all players", "that's correct. please go ahead and fix rules, and resume training under new rules". Built in Task 65 (commit 028314d): 頂大 optional with a last-card warning, 包 = offender pays the winner everything (0 -7 +7 0), A-2-3-4-5 top straight; training restarted (jobs 537-561). Still open: later-deal lead (point 3) and 一條龍 (point 4): the orchestrator said both wait on Brian.
 
 **Expert search budget: search under 2,000 simulations gains nothing measurable over the raw network, and 2,000 costs 2.6 s on the phone. Expert = raw network for the bot move, PUCT-2000 for grades; OK?** (Task 39)
 - What it is: 18 search settings on top of the hour-24 network, each against the raw network
@@ -169,6 +170,12 @@ Card sent 2026-11-29 (with the B3-02 card; Task 56 since tests the history weigh
 - Options: (a) a task that fine-tunes the network on exact labels up to 12 cards (~12 CPU-h,
   plus a few GPU-h) and checks its play against today's network; (b) the same up to 16 cards
   (~400 CPU-h); (c) no training on exact endgames for now. Default: (a).
+
+**包 under the new rules: count leading a single while holding a pair or bigger as not 頂大 too?** (Task 65)
+- What it is: 包 is on by default since 2026-12-01 (`docs/rules/big2.md` §7.3). It triggers when the 上家 passes on a single they could beat, or plays a lower single, and the one-card player then goes out at once. pagat also counts leading a single while you hold a pair, triple or five-card play ("lead a combination more than one card if possible; otherwise ... your highest card"). The engine has that as the variant `duty_and_lead`.
+- Example: the next player holds one card and you lead. You hold 4♣ 4♥ K♠ and lead K♠, your highest card. They beat it with A♠ and go out. Under `duty` that is free; under `duty_and_lead` you pay everything, because you could have led the pair.
+- Why it matters: the running training (jobs 537-561) uses `duty`. With the old network, `duty_and_lead` adds about a third more 包 deals (175 against 128 in 10,000, measured with 頂大 forced; `docs/study-results/bao-rule.md` §2). Changing it means one more restart.
+- Options: (a) keep `duty`: leading your highest single is always free; (b) `duty_and_lead`. Default: (a).
 
 ## Answered
 

@@ -1,9 +1,9 @@
 # Board
 
 ## Workers
-- slot 1: Task 65 (包 rule + rule audit), building (started 2026-12-01 05:57)
 
 ## Results
+- Task 65 (slot 1, 2026-12-01): **done**. Brian's rules are now the engine defaults (commit 028314d): 頂大 optional with a last-card warning; 包 on, where the 上家 at fault pays the winner everything (0 −7 +7 0); A-2-3-4-5 the top straight. Hour 40 under these rules: 包 in 14.6 % of 10,000 deals, a lower single in 34 % of duty spots. Puzzle 47: 8♦ +2.86 vs Q♦ −0.55 (history weights). Training restarted from 40.5 h: gpu 537-559 (~31.5 GPU-h, to h72), checks 538-561. `docs/study-results/bao-rule.md`. No paid API spend.
 - Task 65a (slot 2, 2026-12-01): **done**. Rules audit vs HK apps, `docs/rules/big2-audit.md`: 5 differences (頂大 optional + 包 in apps; free pass; 包; A2345 > 23456 in apps; winner leads later deals; 一條龍), inbox question. No paid API spend.
 - Task 64 (slot 1, 2026-12-01): **done**. Puzzle 47 over all 105 splits, open-card max^n per split averaged: history weights 8♦ +1.99, pass -1.94, Q♦ -0.79 (uniform: Q♦ +0.41, 8♦ -5.19); P(J♦ with the 2-card seat) 0.02 % history vs 28.6 % uniform. `docs/study-results/puzzle-47-exact.md`. 9 s, no paid API spend.
 - Task 44 (slot 1, 2026-12-01, run 3): **done**. 2,380 deal puzzles (`drills/big2-deals-v1.json.gz`, 11.9 MB) and 4,199 spot puzzles (`drills/big2-puzzles-v2.json`); counts in `docs/study-results/mistakes.md` §7; 4 themes have no deal puzzles (stated shortfall). No paid API spend.
