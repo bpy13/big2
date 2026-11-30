@@ -89,6 +89,83 @@ reference above.
   the listed answers.
 - **None used the exact endgame:** each puzzle has more than 10 cards in all hands.
 
+### 1.2 The 36 review puzzles regraded with hour 36 and history search (Task 62, job 504)
+
+`docs/study-results/review36-h36-history.json` (also `runs/p6_mistakes/`; `experiments/review36_h36.py`,
+cpu job 504, 52 s wall on 8 threads). Same puzzles, positions, listed answers and seeds as §1.1,
+same grader (`mine_mistakes.label_puct`: PUCT-2000 per answer with the root fixed, c_puct 2.5,
+exact endgame at 12 or fewer hidden cards), with three changes: the hour-36 self-play network
+(`runs/selfplay_luck/hour_36.pt`, exported with `big2 rl export` to
+`runs/p6_net/selfplay-h36.pknn`) for priors, search and the history rule; `belief="history"` in
+place of the belief network; the seat's `HistoryWeights` carried through the deal (`prepare` at
+each of its earlier turns, Task 60) and resampled as Task 61 tested it (512 deals, every deal
+listed when there are at most 512, else drawn and resampled to an ESS of 100, drop below e^-5, one
+card traded). Every puzzle has 16 or more cards left: B1-07 listed its deals, the other 35 drew
+512; 29 of those already had an ESS of 100 or more, and the 6 below it (B1-04, B2-07, B3-02,
+B3-04, B3-08, B4-07; ESS 3-69) ran one resampling round that gained under 1 %, so the history
+leaves them that narrow. None reached the exact endgame. File format as §1.1's: `old_*` are the hour-24 regrade (§1.1), `review_*` the
+2026-11-27 review page, `new_*` this run. B3-02 ran on 6 seeds (§1.1's seed, then +1 to +5).
+
+| puzzle | cards left | best (hour 24) | best (hour 36 + history) | bot's move | bot loss h24 | bot loss h36 | words changed | puzzle? |
+|---|---:|---|---|---|---:|---:|---:|---|
+| B1-01 | 36 | 3h 4h 5h 6d 7h | 3h 4h 5h 6d 7h | 4h | 74.9 | 76.1 | 0 of 6 | yes |
+| B1-02 | 32 | 2d | 2d | pass | 61.8 | 59.4 | 0 of 2 | yes |
+| B1-03 | 52 | 3d 3h 7d 7h 7s | 3d 3h 7d 7h 7s | 3d 5d 7d 9d Ad | 22.7 | 28.0 | 0 of 9 | yes |
+| B1-04 | 31 | Td Tc Th | Td Tc Th | Tc | 47.2 | 49.1 | 0 of 8 | yes |
+| B1-05 | 37 | 5h | 5h | 2s | 23.7 | 20.4 | 0 of 9 | yes |
+| B1-06 | 42 | 6c 6s Jd Jc Jh | **9d** | Jd Jc | 25.2 | 16.0 | 6 of 9 | yes |
+| B1-07 | 16 | Kd | Kd | pass | 36.3 | 33.9 | 0 of 2 | yes |
+| B1-08 | 33 | Jc Js | Jc Js | pass | 23.5 | 19.4 | 0 of 2 | yes |
+| B1-09 | 42 | Tc Th 2d 2h 2s | Tc Th 2d 2h 2s | 9c 9h 2d 2h 2s | 3.7 | 0.7 | 4 of 5 | **stops** |
+| B2-01 | 42 | Jc Jh Js | Jc Jh Js | Jh Js | 121.9 | 127.9 | 0 of 7 | yes |
+| B2-02 | 47 | Jc Jh Js | Jc Jh Js | 3h Th Qh Ah 2h | 87.6 | 8.5 | 0 of 8 | yes |
+| B2-03 | 36 | Qc Qh Qs | Qc Qh Qs | 3s 4d 5s 6c 7s | 54.0 | 58.2 | 0 of 8 | yes |
+| B2-04 | 38 | 2d | 2d | 5c 6c 7c 9c 2c | 54.3 | 0.1 | 1 of 8 | **stops** |
+| B2-05 | 44 | Jc Jh | Jc Jh | 6d 7h 8d 9h Tc | 54.0 | 63.9 | 0 of 8 | yes |
+| B2-06 | 37 | 3h 5h 6h 8h Th | 3h 5h 6h 8h Th | 3h 4h 5h As 2s | 20.6 | 27.5 | 1 of 9 | yes |
+| B2-07 | 24 | Kd Kc | Kd Kc | pass | 39.0 | 44.7 | 0 of 2 | yes |
+| B2-08 | 37 | 3c 7c 8c Kc Ac | 3c 7c 8c Kc Ac | 3c 4d 5d Ad 2d | 19.4 | 18.9 | 1 of 9 | yes |
+| B2-09 | 52 | 3d 4d 6d Td Qd | 3d 4d 6d Td Qd | 3d 3c | 16.4 | 12.5 | 0 of 3 | yes |
+| B3-01 | 42 | Jd Js | Jd Js | 6c | 12.5 | 13.1 | 0 of 8 | yes |
+| B3-02 | 20 | Jc | **Qh** | Qh | 12.5 | 0.0 | 2 of 3 | **stops** |
+| B3-03 | 26 | pass | pass | 2s | 7.5 | 21.1 | 0 of 2 | yes |
+| B3-04 | 24 | pass | pass | As | 8.2 | 12.5 | 0 of 2 | yes |
+| B3-05 | 52 | 3d Ad Ac Ah As | 3d Ad Ac Ah As | 3d 3h | 8.8 | 7.7 | 2 of 7 | yes |
+| B3-06 | 22 | Kc | **Ac** | pass | 4.2 | 4.6 | 2 of 3 | yes |
+| B3-07 | 47 | 2c | 2c | Kd | 0.1 | 15.0 | 4 of 5 | **becomes** |
+| B3-08 | 34 | 2h | 2h | 2h | 0.0 | 0.0 | 1 of 2 | no |
+| B3-09 | 32 | 3c 4c 5c 6c Tc | 3c 4c 5c 6c Tc | 4c 5c 6c Tc Jc | 4.2 | 8.8 | 10 of 11 | yes |
+| B4-01 | 45 | 2s | 2s | 2s | 0.0 | 0.0 | 0 of 2 | no |
+| B4-02 | 46 | Ah | Ah | pass | 6.5 | 8.6 | 3 of 4 | yes |
+| B4-03 | 46 | 2s | 2s | pass | 13.1 | 14.1 | 0 of 5 | yes |
+| B4-04 | 42 | 2s | 2s | pass | 13.9 | 36.8 | 0 of 2 | yes |
+| B4-05 | 27 | 2c | 2c | 2c | 0.0 | 0.0 | 0 of 2 | no |
+| B4-06 | 40 | 3c 3h Ad Ac Ah | 3c 3h Ad Ac Ah | 3c 3h Ad Ac Ah | 0.0 | 0.0 | 0 of 8 | no |
+| B4-07 | 16 | pass | **Kh** | Kh | 6.2 | 0.0 | 2 of 2 | **stops** |
+| B4-08 | 30 | Tc Ts | Tc Ts | 4d 4s | 11.9 | 9.0 | 0 of 8 | yes |
+| B4-09 | 22 | Kc | Kc | Kh | 0.3 | 0.1 | 0 of 4 | no |
+
+"Puzzle?" uses §1.1's rule: a puzzle while the bot's move loses at least 2.75 points.
+
+- **B3-02** (deal 5574300040, turn 41, 20 cards left): **Q♥ is now best**, J♣ loses 0.96,
+  pass 6.96 (hour 24 + belief network: J♣ best, Q♥ 12.55, pass 7.56). Over 6 seeds the losses
+  move by under 0.02. This agrees with the exact answer of Task 53 (Q♥ -39 vs J♣ -40, history
+  weighted; `docs/study-results/b3-02-exact.md`) and with Brian's reading. The history leaves an
+  ESS of only 2.7 here (9 deals carry 90 % in Task 53), so the seeds agree because the belief is
+  narrow, not because the search is long. Q♥ was the bot's move, so B3-02 stops being a puzzle.
+- **Best answer changes in 4 of 36:** B1-06 (6♣ 6♠ J♦ J♣ J♥ → 9♦; the old best loses 0.80 ± 0.52,
+  inside noise), B3-02 (J♣ → Q♥), B3-06 (K♣ → A♣, K♣ loses 3.06 ± 0.31), B4-07 (pass → K♥, pass loses
+  2.34 ± 0.15). The best move is always among the listed answers.
+- **Stop being puzzles (4):** B1-09 (3.7 → 0.7), B2-04 (the flush 5♣ 6♣ 7♣ 9♣ 2♣: 54.3 → 0.15 ± 0.08),
+  B3-02, B4-07. **Become a puzzle (1):** B3-07 (K♦: 0.1 → 15.0 ± 0.9). Puzzles: 30 → 27.
+- **Large moves in the bot's loss** otherwise: B2-02 (flush 3♥ T♥ Q♥ A♥ 2♥: 87.6 → 8.5 ± 0.8, still
+  a puzzle), B4-04 (pass: 13.9 → 36.8), B3-03 (2♠: 7.5 → 21.1). Flushes held back early score far
+  better under hour 36 with the history belief; each figure is one seed with the standard errors
+  in the file (0.1-0.9), so these are network and belief changes, not search noise.
+- **Grade words** change for 39 of 194 answers against the hour-24 regrade (8 to or from "best", the
+  rest by losses crossing a D102 line).
+- **Cost:** 2.1 s a puzzle median on one thread (one seed), 42 s for B3-02's 6 seeds.
+
 ## 2. Task 42: losses per band (jobs 439, 440, 441)
 
 Seven bands, 300 same-rung deals each, every decision labelled by the §1 reference
