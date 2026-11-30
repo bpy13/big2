@@ -5,6 +5,21 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 
 ## Open
 
+**The 36 puzzles regraded with hour 36 + PUCT-2000 + history search: B3-02 now says Q♥ is best (J♣ loses 0.96), 4 best answers and 39 of 194 grade words change. Use these grades on the dev site?** (Task 62)
+- What it is: the 36 review puzzles graded again exactly as on 28 Nov (PUCT-2000 per answer,
+  same seeds), but with the hour-36 network and the history search (every hidden deal weighed by
+  how likely the plays so far were with it; weights carried through the deal and resampled, Tasks
+  60-61) in place of the hour-24 network and the belief network.
+- Example: B3-02 (to beat 10♠, 20 cards left): Q♥ best, J♣ loses 0.96, pass 6.96 (was J♣ best,
+  Q♥ 12.5); 6 seeds agree within 0.02, and it matches the exact answer (Q♥ -39 vs J♣ -40). Best
+  answer changes in B1-06, B3-02, B3-06, B4-07. No longer puzzles (the bot's move loses under
+  2.75): B1-09, B2-04, B3-02, B4-07; new puzzle: B3-07. B2-04's flush goes from 54.3 to 0.15.
+- Why it matters: dev mode shows the hour-24 figures now; these are closer to the truth where it
+  can be checked (B3-02, Task 61's accuracy) but hour 36 is mid-training and hour 72 may move
+  them again. Table: `docs/study-results/mistakes.md` §1.2.
+- Options: (a) use these grades on the dev site now (hk-games merges the file as in Task E1c);
+  (b) keep the hour-24 grades and regrade again after hour 72. Default: (a).
+
 **Expert search budget: search under 2,000 simulations gains nothing measurable over the raw network, and 2,000 costs 2.6 s on the phone. Expert = raw network for the bot move, PUCT-2000 for grades; OK?** (Task 39)
 - What it is: 18 search settings on top of the hour-24 network, each against the raw network
   (its top move, no search) on the same deals, both lineups, paired; time a move native, in
