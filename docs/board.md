@@ -2,6 +2,7 @@
 
 ## Workers
 - slot 1: Task 65 (包 rule + rule audit), building (started 2026-12-01 05:57)
+- slot 2: Task 65a (rules audit vs HK apps), building (started 2026-12-01 06:20)
 
 ## Results
 - Task 64 (slot 1, 2026-12-01): **done**. Puzzle 47 over all 105 splits, open-card max^n per split averaged: history weights 8♦ +1.99, pass -1.94, Q♦ -0.79 (uniform: Q♦ +0.41, 8♦ -5.19); P(J♦ with the 2-card seat) 0.02 % history vs 28.6 % uniform. `docs/study-results/puzzle-47-exact.md`. 9 s, no paid API spend.
