@@ -21,7 +21,7 @@ Usage (each stage is one queue job, see ``experiments/selfplay_luck_job.ps1``)::
   mean of both) is the one that left the least return variance over the second half of the
   three runs' logs. Both go to ``runs/selfplay_luck/choice.json``.
 * **train**: resumes ``runs/selfplay_luck`` until ``--until-hours`` of training in all; one
-  ``hour_XX.pt`` per hour. Does nothing once ``stop.json`` says stop or at 72 hours.
+  ``hour_XX.pt`` per hour. Does nothing once ``stop.json`` says stop or at 96 hours.
 * **eval** (Task 36b): the hour's network (playing its prior's top move, no search) against
   the app's `expert` (ISMCTS-10,000), the only benchmark since 2026-11-27; the same 1,000
   deals (seed 7) each time, both lineups, 95 % bootstrap ranges over deals. The start r3 plays
@@ -71,8 +71,8 @@ EVAL_SEED = 7
 LINEUPS = ("1+3", "ABAB")
 HOURS = (0, 4, 8, 12, 16, 20, 24)
 STOP_HOUR = 8
-#: Task 59 (Brian, 2026-11-29): training goes on past hour 24 (to hour 72) once mahjong ends.
-MAX_HOURS = 72
+#: Task 59 (Brian, 2026-11-29): training goes on past hour 24 (to hour 72) once mahjong ends; Task 69 (Brian, 2026-12-02) raises it to 96.
+MAX_HOURS = 96
 #: Baseline name -> ``oracle_weight``.
 BASELINES = {"duplicate": 0.0, "oracle": 1.0, "mix": 0.5}
 
