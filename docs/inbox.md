@@ -5,18 +5,6 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 
 ## Open
 
-**Our Big 2 rules differ from Hong Kong apps on 5 points: which way should each go?** (Task 65a)
-- What it is: every rule in `docs/rules/big2.md` checked against HK apps (Gamesofa 神來也鋤大D, Funtown 戲谷), the CUHK tournament rules, zh-yue Wikipedia and pagat; table with sources in `docs/rules/big2-audit.md`. 18 points match (suit and rank order, straights allowed, flush by rank, five-card order, four of a kind with kicker, no bombs, pass and re-enter, 8/10/13 multipliers, pairwise settlement). These differ:
-  1. 頂大: apps make it optional and charge 包 instead (Funtown "頂大並不是強制的"); ours forces the highest single. (a) optional + 包 on any non-頂大; (b) keep it forced, 包 only for passing.
-  2. Straights: apps rank A-2-3-4-5 highest, then 2-3-4-5-6 (Gamesofa "A2345> 23456>10JQKA"); ours the reverse. (a) A2345 highest; (b) keep ours.
-  3. Later deals: the previous winner leads with any play (zh-yue "由上局贏家行頭"); ours opens every deal on 3♦. (a) keep 3♦ every deal; (b) winner leads freely from deal 2.
-  4. 一條龍 (13 different ranks) wins at once in some apps; ours none (about 1 deal in 4,000). (a) leave out; (b) add.
-  5. 包 itself (Task 65's spec card).
-- Example: before a one-card player, Funtown lets you play a low single; if that player then goes out, you pay every loser's share. Ours forbids the low single but lets you pass for free.
-- Why it matters: point 1 changes which moves are legal, so it must be fixed before the 包 retraining starts or that training is partly wasted; 2 and 4 are small engine changes with no retraining; 3 matters only if the app plays deals in a series.
-- Options: per point as above. Default: 1 (a), 2 (a), 3 (a), 4 (a).
-- Answered in part 2026-12-01 (Brian, relayed by the orchestrator): "1. you should be able to play any card you want, with a last card warning", "2. how should the liability be calculated? I am surprised it works this way, please check with existing app, I kind of expect 0 -7 +7 0", "3. see above", "4. A2345 is top straight, update that please"; then "follow our way, more intuitively", "頂大 liability is only to 上家, not to all players", "that's correct. please go ahead and fix rules, and resume training under new rules". Built in Task 65 (commit 028314d): 頂大 optional with a last-card warning, 包 = offender pays the winner everything (0 -7 +7 0), A-2-3-4-5 top straight; training restarted (jobs 537-561). Still open: later-deal lead (point 3) and 一條龍 (point 4): the orchestrator said both wait on Brian.
-
 **Expert search budget: search under 2,000 simulations gains nothing measurable over the raw network, and 2,000 costs 2.6 s on the phone. Expert = raw network for the bot move, PUCT-2000 for grades; OK?** (Task 39)
 - What it is: 18 search settings on top of the hour-24 network, each against the raw network
   (its top move, no search) on the same deals, both lineups, paired; time a move native, in
@@ -171,13 +159,32 @@ Card sent 2026-11-29 (with the B3-02 card; Task 56 since tests the history weigh
   plus a few GPU-h) and checks its play against today's network; (b) the same up to 16 cards
   (~400 CPU-h); (c) no training on exact endgames for now. Default: (a).
 
+## Answered
+
+**Our Big 2 rules differ from Hong Kong apps on 5 points: which way should each go?** (Task 65a)
+- What it is: every rule in `docs/rules/big2.md` checked against HK apps (Gamesofa 神來也鋤大D, Funtown 戲谷), the CUHK tournament rules, zh-yue Wikipedia and pagat; table with sources in `docs/rules/big2-audit.md`. 18 points match (suit and rank order, straights allowed, flush by rank, five-card order, four of a kind with kicker, no bombs, pass and re-enter, 8/10/13 multipliers, pairwise settlement). These differ:
+  1. 頂大: apps make it optional and charge 包 instead (Funtown "頂大並不是強制的"); ours forces the highest single. (a) optional + 包 on any non-頂大; (b) keep it forced, 包 only for passing.
+  2. Straights: apps rank A-2-3-4-5 highest, then 2-3-4-5-6 (Gamesofa "A2345> 23456>10JQKA"); ours the reverse. (a) A2345 highest; (b) keep ours.
+  3. Later deals: the previous winner leads with any play (zh-yue "由上局贏家行頭"); ours opens every deal on 3♦. (a) keep 3♦ every deal; (b) winner leads freely from deal 2.
+  4. 一條龍 (13 different ranks) wins at once in some apps; ours none (about 1 deal in 4,000). (a) leave out; (b) add.
+  5. 包 itself (Task 65's spec card).
+- Example: before a one-card player, Funtown lets you play a low single; if that player then goes out, you pay every loser's share. Ours forbids the low single but lets you pass for free.
+- Why it matters: point 1 changes which moves are legal, so it must be fixed before the 包 retraining starts or that training is partly wasted; 2 and 4 are small engine changes with no retraining; 3 matters only if the app plays deals in a series.
+- Options: per point as above. Default: 1 (a), 2 (a), 3 (a), 4 (a).
+- Answered in part 2026-12-01 (Brian, relayed by the orchestrator): "1. you should be able to play any card you want, with a last card warning", "2. how should the liability be calculated? I am surprised it works this way, please check with existing app, I kind of expect 0 -7 +7 0", "3. see above", "4. A2345 is top straight, update that please"; then "follow our way, more intuitively", "頂大 liability is only to 上家, not to all players", "that's correct. please go ahead and fix rules, and resume training under new rules". Built in Task 65 (commit 028314d): 頂大 optional with a last-card warning, 包 = offender pays the winner everything (0 -7 +7 0), A-2-3-4-5 top straight; training restarted (jobs 537-561). Still open: later-deal lead (point 3) and 一條龍 (point 4): the orchestrator said both wait on Brian.
+- Card sent 2026-12-01 (orchestrator, in chat).
+- Brian (2026-12-01): "1. you should be able to play any card you want, with a last card warning 2. how should the liability be calculated? I am surprised it works this way, please check with existing app, I kind of expect 0 -7 +7 0 3. see above 4. A2345 is top straight, update that please"; then "follow our way, more intuitively"; then "that's correct. please go ahead and fix rules, and resume training under new rules".
+- Done: big2 028314d (頂大 optional + liability_risk, 包 winner-takes-all from the 上家, A-2-3-4-5 top straight); training jobs 537-561.
+- Still open from this entry: the later-deal lead (point 3 here, point 4 of the audit) and 一條龍 (point 4 here, point 20 of the audit); the defaults keep ours until Brian says otherwise.
+
 **包 under the new rules: count leading a single while holding a pair or bigger as not 頂大 too?** (Task 65)
 - What it is: 包 is on by default since 2026-12-01 (`docs/rules/big2.md` §7.3). It triggers when the 上家 passes on a single they could beat, or plays a lower single, and the one-card player then goes out at once. pagat also counts leading a single while you hold a pair, triple or five-card play ("lead a combination more than one card if possible; otherwise ... your highest card"). The engine has that as the variant `duty_and_lead`.
 - Example: the next player holds one card and you lead. You hold 4♣ 4♥ K♠ and lead K♠, your highest card. They beat it with A♠ and go out. Under `duty` that is free; under `duty_and_lead` you pay everything, because you could have led the pair.
 - Why it matters: the running training (jobs 537-561) uses `duty`. With the old network, `duty_and_lead` adds about a third more 包 deals (175 against 128 in 10,000, measured with 頂大 forced; `docs/study-results/bao-rule.md` §2). Changing it means one more restart.
 - Options: (a) keep `duty`: leading your highest single is always free; (b) `duty_and_lead`. Default: (a).
-
-## Answered
+- Card sent 2026-12-01 (orchestrator, in chat).
+- Brian (2026-12-01): "no, pairs trips 5-combo are all fine because there is no risk for the last card player to play cards, so no need to be responsible"
+- Liability stays `duty` (option (a)).
 
 **Rebuild Task 50's branch trees with the hour-36 history-search grader too, or let Task 44's deal puzzles use the old trees?** (Task 63)
 - What it is: Task 50 grew, for 2,046 deal-seats, a tree of the seat's other likely moves (126,563 nodes), each graded by the old reference (hour 24, belief network). Task 63 now regrades the main line of every deal (job 505); the off-line branches would need their own history weights per path, so it needs code changes in `experiments/branch_explore.py` plus about 40-100 thread-hours on the queue.
