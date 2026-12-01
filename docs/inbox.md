@@ -27,6 +27,7 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
   above `easy`. Default: (a).
 - Card sent 2026-12-02 ~02:00 (orchestrator chat).
 - Brian answered in part: Brian, 2026-12-02: "I insist that players should sit near 1500, or at least below 2000". So not (a); orchestrator asked him which of (b) / (c) gives.
+- ANSWER: Brian, 2026-12-02: "should subtract as much luck as possible. It's fine for weaker tables to be noisier", "I insist that players should sit near 1500, or at least below 2000", "well maybe 0 elo shouldn't be random (so random probably negative. is it possible to get negative elo in chess for example?)", then "best bot stays 3000, so yea likely 400 points difference means weaker players win more often". -> plan Task 68b (refit).
 
 **Luck weight: subtracting the bot's whole luck term makes weak tables noisier (up to 67 % more variance). Scale it by the table's rating?** (Task 68)
 - What it is: the luck term is the deal's expected score for a seat when the network plays every
