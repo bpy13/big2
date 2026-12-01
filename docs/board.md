@@ -1,6 +1,7 @@
 # Board
 
 ## Workers
+- slot 1: Task 68b (refit chess-style scale), building, 2026-12-02
 
 ## Results
 - Task 68 (slot 1, 2026-12-02): **done**, checkpoint in the inbox (2 questions). Chess-style rating on a luck-adjusted win chance: 400 points = wins a 150-deal session 10 times in 11, random 0; one config for all four games (`chess.py`). Big 2: easy 1916, medium 2218, hard 2347, old expert 2629, raw network 2965, PUCT-2000 3045. The whole network luck term raised variance on 5 of 29 pairings (up to 67 %); a luck weight `min(1, 0.25 + R/4000)` cuts it on all (15-74 %). Bell near 1500 not reached (players likely ~2000): inbox. On pre-2026-12-01 rules games. `docs/study-results/grading-template.md` §7. No paid API spend.
