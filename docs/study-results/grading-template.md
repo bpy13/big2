@@ -221,137 +221,158 @@ Hand-over for hk-games plan Tasks E2 and E3: `runs/p6_grading/proposal.json` (ke
 term needs the hour-24 network on the device (16 forward-pass games of about 40 decisions, about
 0.2 s in WebAssembly at 0.25 ms a pass).
 
-## 7. Chess-style rating on a luck-adjusted win chance (plan Task 68)
+## 7. Chess-style rating on a luck-adjusted win chance (plan Tasks 68, 68b)
 
-Status 2026-12-02. Brian, 2026-12-01: "I'd like it to match the chess one, so it becomes intuitive
-to people", "it should be like bell curve, peaked at around 1500. random is 0 and best bot is
-3000", "all 4 games should use the same config, meaning the best bot probably at slightly
-different elos", and "you can't win 10 out of 11 with these cards game unlike chess, so still need
-adjustment". §5's rating is linear in points a deal; this section turns the same games into a
-**win chance**, the way chess ratings read. Code: `python/big2/teach/grading/chess.py`
-(game-agnostic), driver `experiments/chess_rating.py` (writes `runs/p6_chess/report.md`,
-`report.json` and the graph), tests `python/tests/test_grading_chess.py` (8). No new games: Task
-40's 38,400 ladder games and Task 43's 4,000 games of `puct2000`, 10,600 deals, with Task 43's luck
-terms (16 sampled self-play games of the hour-24 network a deal). These games were played under
-the rules before 2026-12-01 (Task 65 changed the defaults: 包 on, 頂大 optional, A-2-3-4-5 top);
-the ladder should be replayed under the new rules before the numbers go into the app (cheap
-except the ISMCTS-10,000 games, about 4 thread-h).
+Status 2026-12-02 (Task 68b refit of Task 68). Brian, 2026-12-01: "I'd like it to match the chess
+one, so it becomes intuitive to people", "all 4 games should use the same config, meaning the
+best bot probably at slightly different elos", "you can't win 10 out of 11 with these cards game
+unlike chess, so still need adjustment". Brian, 2026-12-02: "should subtract as much luck as
+possible. It's fine for weaker tables to be noisier", "I insist that players should sit near 1500,
+or at least below 2000", "maybe 0 elo shouldn't be random (so random probably negative ...)",
+"don't pin the best bot at 3000", "elo should be set above 0 (meaning your real elo can be
+negative but display can never drop below 0)", and, on where the 1500 point goes: "it doesn't
+matter, decision is irrelevant without real player data. Just pick b for now".
+
+§5's rating is linear in points a deal; this section turns the same games into a **win chance**,
+the way chess ratings read. Code: `python/big2/teach/grading/chess.py` (game-agnostic), driver
+`experiments/chess_rating.py` (writes `runs/p6_chess/refit/report.md`, `report.json` and the
+graph; Task 68's run stays in `runs/p6_chess/report.*`), tests `python/tests/test_grading_chess.py`
+(10). No new games: Task 40's 38,400 ladder games and Task 43's 4,000 games of `puct2000`, 10,600
+deals, with Task 43's luck terms (16 sampled self-play games of the hour-24 network a deal).
+**These games were played under the rules before 2026-12-01** (Task 65 changed the defaults: 包
+on, 頂大 optional, A-2-3-4-5 top); the ladder should be replayed under the new rules before the
+numbers go into the app (cheap except the ISMCTS-10,000 games, about 4 thread-h).
 
 ### 7.1 The shared config (one for all four games)
 
-1. **Adjusted score of a seat** = its score - `beta` x its luck. Luck = the deal's expected score
-   for that seat when the game's reference bot plays every seat (§5). `beta`, the **luck
-   weight**, = `min(1, 0.25 + R_table / 4000)`, `R_table` = the mean rating of the four seats
-   (0.25 at a table of random players, 0.63 at 1500, 1 at 3000). Why not 1 everywhere: 7.3.
+1. **Adjusted score of a seat** = its score - its luck (`LUCK_WEIGHT` = 1 at every table). Luck =
+   the deal's expected score for that seat when the game's reference bot plays every seat (§5).
+   Task 68's weight `min(1, 0.25 + R / 4000)` is dropped (Brian: subtract as much luck as
+   possible); 7.3 shows what that costs at weak tables.
 2. **Win.** Two seats of a table: the one with the higher adjusted score wins the deal (equal:
-   half). Over a **session of 150 deals** at one table, the one with the higher summed adjusted
-   score wins the session.
+   half). Over a **session of 265 deals** (`SESSION_DEALS`), the one with the higher summed
+   adjusted score wins the session.
 3. **Scale.** Elo's own normal model: a gap of `D` points means the stronger side wins a session
-   with chance `Phi(D / 299.6)`, so **400 points = 10 : 1 (90.9 %)**, 200 points = 74.8 %
-   (chess's logistic table: 76 %), 800 points = 99.6 % (chess: 99.0 %). **Random play = 0.** The
-   best bot is not pinned: it lands where its results put it (Big 2: 3045).
+   with chance `Phi(D / 299.6)`, so **400 points = 10 : 1 (90.9 %) over 265 deals**, 200 points
+   = 74.8 %. The anchor is **random play = -750** (`RANDOM_RATING`) in every game; **the best bot
+   is not pinned**: it lands where its results put it (Big 2: 2995). Ratings may be negative;
+   **the app shows `max(0, rating)`** (`chess.display_rating`).
 4. **Fit** (bots): for each pairing, the per-deal adjusted difference has mean `mu` and SD
-   `sigma`; the session's win chance is `Phi(sqrt(150) x mu / sigma)` (the sum of 150 deals is
-   close to normal), so the target gap is `299.6 x sqrt(150) x mu / sigma`. Ratings are the
-   weighted least-squares fit of every pairing's target gap (weights: inverse variance, from the
-   per-deal means), random pinned at 0; `beta` is recomputed from the fitted ratings and the fit
-   repeated (4 rounds). Weak and strong bots are chained through the probes between them, and no
-   pair's chance is estimated from win counts, so none saturates near 100 %. 95 % ranges: 100
-   bootstrap resamples over deals.
-5. **Per deal (the app's gain/loss, hk-games E22).** One deal is a session of 1: a seat of
-   rating `R` beats a seat of `R'` on adjusted score with chance `E = Phi((R - R') / (299.6 x
-   sqrt(150)))` (400 points: 54.3 % a deal; 3000 points: 79.3 %). After a deal, `R <- R + (K /
-   sqrt(150)) x sum over the other three seats of (result - E)`, `K = 20`: 150 deals move a
-   rating about as much as one chess game with K = 20 (1.63 a deal and opponent).
-   `chess.deal_update` implements it.
+   `sigma`; the session's win chance is `Phi(sqrt(265) x mu / sigma)`, so the target gap is
+   `299.6 x sqrt(265) x mu / sigma`. Ratings are the weighted least-squares fit of every
+   pairing's target gap (inverse-variance weights from the per-deal means), random pinned at
+   -750. Weak and strong bots are chained through the probes between them, and no pair's chance
+   is estimated from win counts, so none saturates. 95 % ranges: 100 bootstrap resamples over
+   deals.
+5. **Per deal (the app's gain/loss, hk-games E22).** One deal is a session of 1: a seat of rating
+   `R` beats a seat of `R'` on adjusted score with chance `E = Phi((R - R') / (299.6 x
+   sqrt(265)))`. After a deal, `R <- R + (K / sqrt(265)) x sum over the other three seats of
+   (result - E)`, `K = 20` (1.23 a deal and opponent): 265 deals move a rating about as much as
+   one chess game. `chess.deal_update` implements it; the app stores the raw rating and shows the
+   floor.
 
-Why 150 deals: ratings scale with the square root of the session length (every gap doubles at
-four times the deals), so the session length is the one knob that sets where the best bot lands.
-150 puts Big 2's best at 3045 and the raw network at 2965. The other three games copy 150 and the
-luck-weight rule unchanged; their best bots land wherever their results put them.
+**Why 265 deals and -750.** Ratings scale with the square root of the session length (every gap
+doubles at four times the deals), and the anchor shifts them all, so the two together set where
+two bots land. Brian asked for the best bot near 3000 and players near 1500 (at least below
+2000). Nobody knows yet where players sit, so two readings were put to him, both with Big 2's best
+bot near 3000: (a) the `medium` bot near 1500 (random -2000, 470 deals), (b) the `easy` bot near
+1500 (random -750, 265 deals). He picked (b) "for now". Both are settings (`RANDOM_RATING`,
+`SESSION_DEALS`); the other three games copy them unchanged and their best bots land where their
+results put them. For any anchor `A`, the session that puts Big 2's best bot at exactly 3000 is
+`((3000 - A) / 230.0)^2` deals: A = -2500: 572, -2000: 472, -1500: 383, -1000: 302, -750: 266.
+
+**What a gap means** (win chance of the stronger side, model):
+
+| gap | per deal (b) | per 150 deals (b) | per 265-deal session (b) | per deal (a) | per 470-deal session (a) |
+|---:|---:|---:|---:|---:|---:|
+| 100 | 50.8 % | 59.9 % | 63.1 % | 50.6 % | 63.1 % |
+| 200 | 51.6 % | 69.2 % | 74.8 % | 51.2 % | 74.8 % |
+| 400 | 53.3 % | 84.2 % | 90.9 % | 52.5 % | 90.9 % |
+| 800 | 56.5 % | 97.8 % | 99.6 % | 54.9 % | 99.6 % |
+
+So a 400-point gap is chess's 10 : 1 only over a 265-deal session (about a dozen evenings of
+play); over one deal it is 53 %, over 150 deals 84 %. Weaker than chess per game, as accepted in
+the plan.
 
 ### 7.2 The Big 2 ladder on the new scale
 
-| bot | **rating** (150-deal sessions) | 95 % range | points rating (§5, secondary) |
-|---|---:|---:|---:|
-| random | **0** | (anchor) | 0 |
-| probe: network τ 7.07 | 1060 | [971, 1164] | 1149 |
-| probe: network τ 4.34 | 1516 | [1409, 1622] | 1557 |
-| `easy` (greedy) | **1916** | [1852, 1970] | 1989 |
-| `medium` (Q-network) | **2218** | [2144, 2272] | 2305 |
-| probe: network τ 2.66 | 2232 | [2102, 2368] | 2220 |
-| `hard` (ISMCTS-500) | **2347** | [2256, 2450] | 2425 |
-| old `expert` (ISMCTS-10,000) | **2629** | [2583, 2692] | 2712 |
-| probe: network τ 1 | 2845 | [2787, 2909] | 2871 |
-| hour-24 network, top move | **2965** | [2902, 3029] | 3000 (anchor) |
-| network + PUCT-2,000 | **3045** | [2952, 3131] | 3047 |
+| bot | **rating (b)**, 265 deals, random -750 | 95 % range | shown in app | (a) 470 deals, random -2000 | Task 68 (random 0, luck weight by rating, 150 deals) | points rating (§5) |
+|---|---:|---:|---:|---:|---:|---:|
+| random | **-750** | (anchor) | 0 | -2000 | 0 | 0 |
+| probe: network τ 7.07 | 434 | [334, 557] | 434 | -424 | 1060 | 1149 |
+| probe: network τ 4.34 | 965 | [846, 1091] | 965 | 284 | 1516 | 1557 |
+| `easy` (greedy) | **1489** | [1409, 1564] | 1489 | 981 | 1916 | 1989 |
+| probe: network τ 2.66 | 1834 | [1680, 2002] | 1834 | 1441 | 2232 | 2220 |
+| `medium` (Q-network) | **1882** | [1800, 1949] | 1882 | 1506 | 2218 | 2305 |
+| `hard` (ISMCTS-500) | **2050** | [1929, 2191] | 2050 | 1729 | 2347 | 2425 |
+| old `expert` (ISMCTS-10,000) | **2440** | [2376, 2526] | 2440 | 2249 | 2629 | 2712 |
+| probe: network τ 1 | 2717 | [2640, 2799] | 2717 | 2617 | 2845 | 2871 |
+| hour-24 network, top move | **2888** | [2805, 2984] | 2888 | 2846 | 2965 | 3000 (anchor) |
+| network + PUCT-2,000 | **2995** | [2870, 3114] | 2995 | 2987 | 3045 | 3047 |
+
+(a)'s 95 % ranges are (b)'s stretched by `sqrt(470 / 265)` = 1.33 about random; both are in
+`runs/p6_chess/refit/report.md`.
 
 ![Big 2 ladder on the chess-style scale](../img/chess-rating/ladder.png)
 
-How the ladder changes with the session length (every rating scales by `sqrt(N / 150)`):
+How the ladder changes with the session length, random fixed at -750 (every gap scales by
+`sqrt(N / 265)`):
 
 | session (deals) | easy | medium | hard | old expert | network | network + PUCT-2,000 |
 |---:|---:|---:|---:|---:|---:|---:|
-| 1 | 156 | 181 | 192 | 215 | 242 | 249 |
-| 10 | 495 | 573 | 606 | 679 | 765 | 786 |
-| 25 | 782 | 905 | 958 | 1073 | 1210 | 1243 |
-| 50 | 1106 | 1280 | 1355 | 1518 | 1712 | 1758 |
-| 100 | 1564 | 1811 | 1916 | 2147 | 2421 | 2486 |
-| **150** | **1916** | **2218** | **2347** | **2629** | **2965** | **3045** |
-| 200 | 2212 | 2561 | 2710 | 3036 | 3423 | 3516 |
+| 50 | 222 | 393 | 466 | 636 | 830 | 877 |
+| 150 | 934 | 1230 | 1357 | 1650 | 1987 | 2067 |
+| **265** | **1489** | **1882** | **2050** | **2440** | **2888** | **2995** |
+| 470 | 2231 | 2756 | 2979 | 3499 | 4096 | 4237 |
 
-At 150 deals with no luck adjustment the best bot would land at 2494, with the whole network luck
-term at 2817 (`runs/p6_chess/report.md`): removing luck makes the same skill show as more wins,
-which is Brian's point that cards keep raw win rates near 50 %.
+Removing the whole luck term instead of Task 68's weighted share lowers every bot's gap to
+random (random's results follow the cards least, 7.3), so with Task 68's 150 deals the best bot
+would sit at 2067; the longer session puts it back near 3000.
 
-**Checks of the model** (`runs/p6_chess/report.md`, every pairing):
-- *Session model*: sessions drawn from each pairing's deals (one seat pair a deal, 1,000-2,000
-  draws) against `Phi`: at 10 deals within 0.05 for every pairing without random (with random:
-  model 0.82-0.99, drawn 0.89-0.99); at 150 deals the 400-point pair (`easy` vs τ 4.34, gap
-  400) wins 0.909 in the model and 0.912 drawn; close pairs agree within 0.05 except `hard`'s
-  (200 deals each), within 0.09.
-- *Additivity*: fitted gaps agree with each pairing's own target within 2 SE on 25 of 29
-  pairings. The 4 misses all involve random (the fit puts random 160-270 points too low against
-  `net` and `net-t1`, 180-210 too high against `easy` and τ 7.07): the normal model treats
-  random's skewed results (it rarely wins, and loses big) as if they were spread like the others'.
-- *Per deal*: a deal's win chance in the model is within 0.04 of the observed one for every
-  pairing less than 500 points apart, but too low for far ones (`net` vs random: 0.79 model,
-  0.85 observed). In the app a player who beats much weaker tables gains slightly more than the
-  model expects; small for a 1500 player against bots of 1900-3000, and E22 can fit the observed
-  curve if it matters.
+**Checks of the model** (`runs/p6_chess/refit/report.md`, every pairing):
+- *Session model*: sessions drawn from each pairing's deals (one seat pair a deal, 1,000 draws)
+  against `Phi`: within 0.05 on 26 of 29 pairings at 265 deals (25 at 150); the 3 misses are
+  `hard`'s (200 deals each): `easy`-`hard` 0.030 model vs 0.122 drawn, `hard`-`medium`
+  0.713 vs 0.598, `expert`-`hard` 0.904 vs 0.834.
+- *Additivity*: fitted gaps agree with each pairing's own target within 2 SE on 28 of 29
+  pairings; the miss is network vs random (fitted 3638, own target 3394 ± 84): the normal model
+  treats random's skewed results (it rarely wins, and loses big) as if spread like the others'.
+  Random's place therefore carries more doubt than its zero-width range suggests; that is why the
+  anchor is a setting and only the gaps between sensible players matter for the app.
+- *Per deal*: within 0.035 of the observed deal win rate for every pairing less than about 660
+  points apart; too low for far pairings (network vs random: 0.77 model, 0.84 observed).
 
-**Where players would fall.** The app's dev database has 5 rated Big 2 deals from 2 players
-(hk-games `data/dev.db`, read-only), so there is no histogram. The bots humans play sit at
-1916-3045; if typical players play like `easy` to `hard` (a guess), the bell would peak near
-2000-2300, not 1500. Random play is so much weaker than any sensible play in Big 2 (it throws 2s
-and breaks five-card hands) that it takes 2 / 3 of the span below `easy`. With random = 0, chess
-odds and the best bot near 3000 all fixed, nothing is left to move the bell: one of the three has
-to give (inbox question).
+**Where players would fall: a guess until real players have ratings.** The app's dev database has
+5 rated Big 2 deals from 2 players (Task 68), so there is no histogram. On (b), a player as good as
+`easy` reads about 1500, one as good as `medium` 1880, `hard` 2050; 1500 is a beginner who plays
+sensibly but greedily. **How to check it later:** once rated players exist (hk-games E22, a few
+hundred deals each for a few dozen players), fit their ratings with the same method (their deals
+against the bots, luck subtracted) and histogram them. If the median is far from 1500, move both
+settings together so the best bot stays near 3000: pick the anchor `A` and set `SESSION_DEALS =
+((3000 - A) / 230)^2` (the 230 is Big 2's best bot's one-deal gap to random; refit it on the new
+rules first). Each game's best bot then lands where its own results put it; nothing else changes.
 
 ### 7.3 Luck adjustment and variance
 
 Variance of the per-deal adjusted difference between two seats, relative to raw points (`cut` =
-1 - Var(adjusted) / Var(raw)), selected pairings of the 29:
+1 - Var(adjusted) / Var(raw)), whole luck term, selected pairings of the 29 (Task 68's weighted
+share for comparison):
 
-| table (mean rating) | whole network luck (`beta` = 1) | luck weight `0.25 + R / 4000` | best `beta` for that pairing |
-|---|---:|---:|---:|
-| random vs τ 7.07 (530) | **-67 %** | +15 % | 0.31 |
-| random vs τ 4.34 (758) | -23 % | +20 % | 0.41 |
-| random vs `easy` (958) | -12 % | +21 % | 0.44 |
-| τ 4.34 vs τ 7.07 (1288) | -29 % | +23 % | 0.41 |
-| `easy` vs τ 7.07 (1488) | -5 % | +23 % | 0.48 |
-| `easy` vs `medium` (2067) | +25 % | +37 % | 0.62 |
-| `expert` vs `hard` (2488) | +50 % | +52 % | 0.83 |
-| `net` vs PUCT-2,000 (3005) | +74 % | +74 % | 1.06 |
+| table | whole luck term (Task 68b) | Task 68's weight `0.25 + R / 4000` |
+|---|---:|---:|
+| random vs τ 7.07 | **-67 %** | +15 % |
+| random vs τ 4.34 | -23 % | +20 % |
+| random vs `easy` | -12 % | +21 % |
+| τ 4.34 vs τ 7.07 | -29 % | +23 % |
+| `easy` vs τ 7.07 | -5 % | +23 % |
+| `easy` vs `medium` | +25 % | +37 % |
+| `expert` vs `hard` | +50 % | +52 % |
+| `net` vs PUCT-2,000 | +74 % | +74 % |
 
-With the whole network luck term, 5 of 29 pairings get **more** variance (all with random or the
-τ 7.07 / 4.34 probes): weak players' results follow the cards less than the network's do, so
-subtracting the network's expectation adds noise (Dou Dizhu's Task 38b saw the same on mixed
-tables). The pairing's best weight rises steadily with the table's mean rating (0.31 at 530, about
-0.6 at 1500, 0.8-0.9 at 2500, 1.0 at 3000); the rule `min(1, 0.25 + R / 4000)` follows it and cuts
-variance on **every** pairing, +15 % to +74 %. It keeps the adjustment unbiased: the weight
-depends on the players' ratings before the deal, never on the cards, and a seat's luck averages 0
-over deals. The alternative named in the plan, luck from a mix of reference bots (the network for
-strong tables, a weak bot for weak ones), would need new self-play of every deal with the weak
-bots and a mixing rule; the weight does the same job with what is already computed. Only Big 2 is
-measured here; each game checks the cut on its own ladder with the same rule.
+With the whole network luck term, 5 of 29 pairings get **more** variance, all with random or the
+τ 7.07 / 4.34 probes (below `easy`, under 1500 on the new scale): weak players' results follow
+the cards less than the network's do, so subtracting the network's expectation adds noise there.
+From `easy` upward every pairing gains (cut +24 % to +74 %). Brian accepted the noise at weak
+tables ("It's fine for weaker tables to be noisier"): it makes a beginner's rating move about
+the right amount on average but jump more deal to deal. Each game checks the cut on its own
+ladder.

@@ -1,13 +1,13 @@
-"""Chess-style rating on a luck-adjusted win chance (plan Task 68), game-agnostic.
+"""Chess-style rating on a luck-adjusted win chance (plan Tasks 68, 68b), game-agnostic.
 
 One config for every game (Big 2, Dou Dizhu, 13 cards, mahjong):
 
 * **Adjusted result.** A seat's adjusted score on one deal is its score minus ``beta`` times its
   luck (the deal's expected score for that seat when the game's reference bot plays every
-  seat; :mod:`big2.teach.grading.rating`). ``beta`` is the *luck weight*: 1 removes the
-  reference bot's whole luck term, which over-corrects on tables of weak players (their
-  results follow the cards less than the reference bot's do, so subtracting all of it adds
-  noise). :func:`luck_weight` sets it from the table's mean rating.
+  seat; :mod:`big2.teach.grading.rating`). ``beta`` is the *luck weight*: the config uses
+  ``LUCK_WEIGHT = 1`` (the whole luck term) at every table (Brian, 2026-12-02: "subtract as
+  much luck as possible. It's fine for weaker tables to be noisier"). Task 68's rule
+  :func:`luck_weight` (less weight at weak tables) stays for comparison.
 * **Win.** Seat ``i`` beats seat ``j`` (any two seats of one table) over a *session* of
   ``SESSION_DEALS`` deals if its summed adjusted score is higher. The two players' adjusted
   difference on one deal has mean ``mu`` and SD ``sigma``; over ``N`` deals the session
@@ -15,9 +15,11 @@ One config for every game (Big 2, Dou Dizhu, 13 cards, mahjong):
 * **Scale.** Elo's original normal model: ``R_a - R_b = (400 / Z10) * z`` with ``z`` the
   session win chance's normal quantile and ``Z10 = Phi^-1(10/11)``, so a 400-point gap is a
   10 : 1 favourite (91 %), as in chess; 200 points is 74.8 % (chess's logistic table: 76 %).
-  Random play is 0. Ratings are fitted by weighted least squares over every pairing that was
-  played (:func:`fit_ratings`), so weak and strong bots are chained through the probes between
-  them; no pairing's win chance is estimated from win counts, so none saturates near 100 %.
+  Random play is pinned at ``RANDOM_RATING`` (negative) in every game; the best bot is not
+  pinned. Ratings may be negative; the app shows :func:`display_rating`, never below 0.
+  Ratings are fitted by weighted least squares over every pairing that was played
+  (:func:`fit_ratings`), so weak and strong bots are chained through the probes between them;
+  no pairing's win chance is estimated from win counts, so none saturates near 100 %.
 * **Per deal** (the app's gain/loss, :func:`deal_expected` and :func:`deal_update`): one deal
   is a session of 1, so the same gap means ``Phi(Z10 * gap / (400 * sqrt(N)))``; the step
   ``K / sqrt(N)`` a deal makes ``N`` deals move a rating like one chess game with ``K``.
@@ -46,14 +48,22 @@ Z10 = _N.inv_cdf(10 / 11)
 POINTS_PER_Z = 400.0 / Z10
 """Rating points per unit of the session win chance's normal quantile (299.6)."""
 
-SESSION_DEALS = 150
-"""Deals in a session (the shared config): chosen so Big 2's best bot lands near 3000."""
+SESSION_DEALS = 265
+"""Deals in a session (the shared config, Task 68b): with :data:`RANDOM_RATING` it puts Big 2's
+`easy` bot near 1500 and its best bot (network + PUCT-2,000) near 3000 (Brian, 2026-12-02:
+"just pick b for now"; to be checked again once real players have ratings)."""
+
+RANDOM_RATING = -750.0
+"""Rating of uniform random play in every game (the shared anchor, Task 68b)."""
+
+LUCK_WEIGHT = 1.0
+"""Share of the reference bot's luck term subtracted at every table (Task 68b)."""
 
 LUCK_WEIGHT_BASE = 0.25
-"""Luck weight of a table whose mean rating is 0 (random players)."""
+"""Task 68's rule (secondary): luck weight of a table whose mean rating is 0 (random players)."""
 
 LUCK_WEIGHT_SLOPE = 1 / 4000
-"""Luck weight added per rating point of the table's mean; it reaches 1 at a mean of 3000."""
+"""Task 68's rule (secondary): weight added per rating point of the table's mean (1 at 3000)."""
 
 
 def luck_weight(
@@ -62,6 +72,11 @@ def luck_weight(
     """The share of the reference bot's luck term to subtract at a table of this mean rating,
     ``min(1, max(base, base + slope * mean_rating))``."""
     return float(min(1.0, max(base, base + slope * mean_rating)))
+
+
+def display_rating(rating: float) -> float:
+    """The rating the app shows: ``max(0, rating)`` (the rating itself may be negative)."""
+    return max(0.0, float(rating))
 
 
 def win_chance(gap: float) -> float:
@@ -153,10 +168,11 @@ def fit_ratings(
     pairs: Mapping[tuple[str, str], PairDiffs],
     zero: str,
     session: int = SESSION_DEALS,
+    zero_value: float = 0.0,
 ) -> dict[str, float]:
     """Ratings by weighted least squares: for each pairing, ``R_a - R_b`` should equal
     ``POINTS_PER_Z * sqrt(session) * mu / sigma``, weighted by the inverse variance of that
-    target (``se_mu / sigma`` per deal). ``zero`` is pinned at 0."""
+    target (``se_mu / sigma`` per deal). ``zero`` is pinned at ``zero_value``."""
     names = sorted({n for k in pairs for n in k})
     if zero not in names:
         raise KeyError(f"{zero!r} played no game")
@@ -176,7 +192,7 @@ def fit_ratings(
     row = np.zeros(len(names))
     row[idx[zero]] = 1.0
     rows.append(row)
-    y.append(0.0)
+    y.append(float(zero_value))
     w.append(max(w, default=1.0) * 1e6)
     sw = np.sqrt(np.array(w))
     sol, *_ = np.linalg.lstsq(np.array(rows) * sw[:, None], np.array(y) * sw, rcond=None)
@@ -213,6 +229,7 @@ def bootstrap(
     beta: Callable[[Sequence[str]], float] | float = 1.0,
     resamples: int = 200,
     seed: int = 0,
+    zero_value: float = 0.0,
 ) -> dict[str, tuple[float, float]]:
     """95 % percentile ranges of every rating by a bootstrap over deals (a deal's games move
     together), with the luck weight held as given."""
@@ -231,7 +248,7 @@ def bootstrap(
             gs.extend({**g, "deal": (deals[k], n)} for g in by_deal[deals[k]])
         lk = {(deals[k], n): luck[deals[k]] for n, k in enumerate(pick)}
         try:
-            r = fit_ratings(pair_diffs(gs, lk, beta), zero, session)
+            r = fit_ratings(pair_diffs(gs, lk, beta), zero, session, zero_value)
         except KeyError:
             continue
         for name, v in r.items():
@@ -264,9 +281,11 @@ def variance_cut(p_raw: PairDiffs, p_adj: PairDiffs) -> float:
 
 
 __all__ = [
+    "LUCK_WEIGHT",
     "LUCK_WEIGHT_BASE",
     "LUCK_WEIGHT_SLOPE",
     "POINTS_PER_Z",
+    "RANDOM_RATING",
     "SESSION_DEALS",
     "Z10",
     "PairDiffs",
@@ -274,6 +293,7 @@ __all__ = [
     "bootstrap",
     "deal_expected",
     "deal_update",
+    "display_rating",
     "fit_ratings",
     "fit_with_luck_weight",
     "gap_for",

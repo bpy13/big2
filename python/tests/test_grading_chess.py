@@ -108,3 +108,23 @@ def test_fit_with_luck_weight_and_bootstrap() -> None:
     assert ci["t"][0] < full["t"] < ci["t"][1]
     with pytest.raises(KeyError):
         C.fit_ratings(pairs, "nobody", 25)
+
+
+def test_task68b_config_and_display_floor() -> None:
+    assert C.LUCK_WEIGHT == 1.0
+    assert C.RANDOM_RATING < 0
+    assert C.display_rating(-750.0) == 0.0
+    assert C.display_rating(1489.4) == pytest.approx(1489.4)
+
+
+def test_anchor_value_shifts_every_rating() -> None:
+    strength = {"z": 0.0, "m": 6.0, "t": 12.0}
+    games, luck = _synthetic(strength, [("z", "m"), ("m", "t")], 300, 15.0, seed=7)
+    pairs = C.pair_diffs(games, luck, 1.0)
+    r0 = C.fit_ratings(pairs, "z", 100)
+    ra = C.fit_ratings(pairs, "z", 100, zero_value=-750.0)
+    assert ra["z"] == pytest.approx(-750.0, abs=1e-6)
+    for k in strength:
+        assert ra[k] - r0[k] == pytest.approx(-750.0, abs=1e-6)
+    ci = C.bootstrap(games, luck, "z", 100, 1.0, resamples=20, zero_value=-750.0)
+    assert ci["t"][0] < ra["t"] < ci["t"][1]

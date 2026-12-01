@@ -1,9 +1,9 @@
 # Board
 
 ## Workers
-- slot 1: Task 68b (refit chess-style scale), building, 2026-12-02
 
 ## Results
+- Task 68b (slot 1, 2026-12-02): **done**, checkpoint in the inbox. Chess-style scale refit, one config for all four games (decision 0016): whole luck term at every table, random -750, 400 points = 10 : 1 over a 265-deal session (53 % a deal), best bot not pinned, app shows max(0, R). Big 2 (old-rules games): easy 1489, medium 1882, hard 2050, old expert 2440, network 2888, PUCT-2000 2995; Brian "Just pick b for now", (a) random -2000 / 470 deals (medium 1506) kept as the alternative. Player placement is a guess until real players have ratings. `docs/study-results/grading-template.md` §7. No paid API spend.
 - Task 68 (slot 1, 2026-12-02): **done**, checkpoint in the inbox (2 questions). Chess-style rating on a luck-adjusted win chance: 400 points = wins a 150-deal session 10 times in 11, random 0; one config for all four games (`chess.py`). Big 2: easy 1916, medium 2218, hard 2347, old expert 2629, raw network 2965, PUCT-2000 3045. The whole network luck term raised variance on 5 of 29 pairings (up to 67 %); a luck weight `min(1, 0.25 + R/4000)` cuts it on all (15-74 %). Bell near 1500 not reached (players likely ~2000): inbox. On pre-2026-12-01 rules games. `docs/study-results/grading-template.md` §7. No paid API spend.
 - Task 67 (slot 1, 2026-12-01): **done**. `with_low_twos_old` straights variant (2-3-4-5-6 above A-2-3-4-5), engine, oracle, app-api meta, web label, rules doc; commit df5bd11 for hk-games E20b. No paid API spend.
 - Task 65 (slot 1, 2026-12-01): **done**. Brian's rules are now the engine defaults (commit 028314d): 頂大 optional with a last-card warning; 包 on, where the 上家 at fault pays the winner everything (0 −7 +7 0); A-2-3-4-5 the top straight. Hour 40 under these rules: 包 in 14.6 % of 10,000 deals, a lower single in 34 % of duty spots. Puzzle 47: 8♦ +2.86 vs Q♦ −0.55 (history weights). Training restarted from 40.5 h: gpu 537-559 (~31.5 GPU-h, to h72), checks 538-561. `docs/study-results/bao-rule.md`. No paid API spend.
