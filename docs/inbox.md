@@ -26,6 +26,7 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
   instead of random at 0, best still ~3000 by stretching the top: chess odds would then hold only
   above `easy`. Default: (a).
 - Card sent 2026-12-02 ~02:00 (orchestrator chat).
+- Brian answered in part: Brian, 2026-12-02: "I insist that players should sit near 1500, or at least below 2000". So not (a); orchestrator asked him which of (b) / (c) gives.
 
 **Luck weight: subtracting the bot's whole luck term makes weak tables noisier (up to 67 % more variance). Scale it by the table's rating?** (Task 68)
 - What it is: the luck term is the deal's expected score for a seat when the network plays every
@@ -43,6 +44,7 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
   deal, not measured. (c) whole luck term always, accepting more noise for beginners.
   Default: (a).
 - Card sent 2026-12-02 ~02:00 (orchestrator chat).
+- ANSWER: Brian, 2026-12-02: "should subtract as much luck as possible. It's fine for weaker tables to be noisier". = option (c): the whole luck term (weight 1) at every table. Orchestrator applies it after the bell question is settled (one refit for both).
 
 **Expert search budget: search under 2,000 simulations gains nothing measurable over the raw network, and 2,000 costs 2.6 s on the phone. Expert = raw network for the bot move, PUCT-2000 for grades; OK?** (Task 39)
 - What it is: 18 search settings on top of the hour-24 network, each against the raw network
