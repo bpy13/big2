@@ -73,3 +73,9 @@ def test_state_from_observation_rejects_inconsistent_input() -> None:
         state_from_observation(0, cards("3d 4d"), [])
     with pytest.raises(ValueError, match="3d"):
         state_from_observation(0, cards("4d 5d 6d 7d 8d 9d Td Jd Qd Kd Ad 2d 4c"), [])
+
+
+def test_old_straight_order_swaps_the_top_two() -> None:
+    a5, s6 = cards("Ad 2c 3h 4s 5d"), cards("2d 3c 4h 5s 6d")
+    assert kind_of(a5, Rules(straights="with_low_twos_old")) == "straight"
+    assert kind_of(s6, Rules(straights="with_low_twos_old")) == "straight"

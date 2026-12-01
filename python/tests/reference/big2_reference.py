@@ -91,11 +91,13 @@ def classify(
     if n != 5:
         return None
 
-    allowed = _STRAIGHTS if straights == "with_low_twos" else _STRAIGHTS[:8]
+    allowed = _STRAIGHTS if straights != "no_twos" else _STRAIGHTS[:8]
     is_flush = len(set(suits)) == 1
     seq = next((i for i, s in enumerate(allowed) if sorted(s) == sorted(ranks)), None)
     if seq is not None:
         top_suit = max(s for r, s in cards if r == _TOP_RANK[seq])
+        if straights == "with_low_twos_old" and seq >= 8:
+            seq = 17 - seq  # old order: 2-3-4-5-6 above A-2-3-4-5
         if is_flush:
             return Combo(cards, "straight_flush", (CATEGORY["straight_flush"], seq, suits[0]))
         return Combo(cards, "straight", (CATEGORY["straight"], seq, top_suit))

@@ -73,6 +73,8 @@ through the 2 except the two sequences above).
 > Variant `straights`:
 > * `with_low_twos` *(default)* — all ten sequences above.
 > * `no_twos` — only sequences 1–8 (no straight may contain a 2).
+> * `with_low_twos_old` — all ten sequences, in the order used before 2026-12-01: `2-3-4-5-6`
+>   (9 in the table) is the highest and `A-2-3-4-5` (10) just below it. For replaying old deals only.
 
 ## 4. Beating the current play
 

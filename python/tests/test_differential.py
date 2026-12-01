@@ -19,7 +19,7 @@ from tests.reference.big2_reference import RefGame, cards_from_mask
 GAMES = int(os.environ.get("BIG2_DIFF_GAMES", "150"))
 
 VARIANTS = {
-    "straights": ["with_low_twos", "no_twos"],
+    "straights": ["with_low_twos", "no_twos", "with_low_twos_old"],
     "flush_order": ["rank_first", "suit_first"],
     "pass_rule": ["may_reenter", "locked_out"],
     "scoring": ["tiered", "original", "win_loss"],

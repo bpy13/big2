@@ -12,6 +12,9 @@ pub enum Straights {
     WithLowTwos,
     /// Only `3-4-5-6-7 … T-J-Q-K-A`; a 2 can never be in a straight.
     NoTwos,
+    /// The order used before 2026-12-01, for replaying old deals: as `WithLowTwos` but
+    /// `2-3-4-5-6` on top, `A-2-3-4-5` just below it.
+    WithLowTwosOld,
 }
 
 /// How two flushes compare (rules §4.2).
@@ -160,7 +163,7 @@ macro_rules! names {
     };
 }
 
-names!(Straights { WithLowTwos => "with_low_twos", NoTwos => "no_twos" });
+names!(Straights { WithLowTwos => "with_low_twos", NoTwos => "no_twos", WithLowTwosOld => "with_low_twos_old" });
 names!(FlushOrder { RankFirst => "rank_first", SuitFirst => "suit_first" });
 names!(PassRule { MayReenter => "may_reenter", LockedOut => "locked_out" });
 names!(Liability { Duty => "duty", Off => "off", DutyAndLead => "duty_and_lead" });

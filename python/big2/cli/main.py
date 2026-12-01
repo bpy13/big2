@@ -33,7 +33,7 @@ console = Console()
 
 # Shared rule options -------------------------------------------------------
 
-Straights = Annotated[str, typer.Option(help="with_low_twos | no_twos")]
+Straights = Annotated[str, typer.Option(help="with_low_twos | no_twos | with_low_twos_old")]
 FlushOrder = Annotated[str, typer.Option(help="rank_first | suit_first")]
 PassRule = Annotated[str, typer.Option(help="may_reenter | locked_out")]
 Scoring = Annotated[str, typer.Option(help="tiered | original | win_loss")]

@@ -30,6 +30,7 @@ const RULE_LABELS: Record<keyof Rules, string> = {
 
 const OPTION_LABELS: Record<string, string> = {
   with_low_twos: 'A-2-3-4-5 (highest) and 2-3-4-5-6 allowed',
+  with_low_twos_old: '2-3-4-5-6 (highest) and A-2-3-4-5 (old order)',
   no_twos: 'No 2s in straights',
   rank_first: 'Highest card first',
   suit_first: 'Suit first',

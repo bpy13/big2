@@ -118,8 +118,19 @@ pub const STRAIGHT_TOP_RANK: [u8; NUM_STRAIGHTS] = [4, 5, 6, 7, 8, 9, 10, 11, 12
 #[inline]
 pub fn num_straights(rules: &RuleSet) -> usize {
     match rules.straights {
-        Straights::WithLowTwos => NUM_STRAIGHTS,
+        Straights::WithLowTwos | Straights::WithLowTwosOld => NUM_STRAIGHTS,
         Straights::NoTwos => 8,
+    }
+}
+
+/// Strength rank of the straight at index `seq` of [`STRAIGHT_RANKS`] under `rules`:
+/// the old order swaps the two highest sequences.
+#[inline]
+fn straight_strength(seq: usize, rules: &RuleSet) -> usize {
+    match (rules.straights, seq) {
+        (Straights::WithLowTwosOld, 8) => 9,
+        (Straights::WithLowTwosOld, 9) => 8,
+        _ => seq,
     }
 }
 
@@ -241,11 +252,17 @@ fn classify_five(cards: u64, rules: &RuleSet) -> Option<Combo> {
             .position(|&s| s == ranks);
         if let Some(seq) = straight {
             return match flush_suit {
-                Some(suit) => make(Kind::StraightFlush, seq as u32 * 4 + suit),
+                Some(suit) => make(
+                    Kind::StraightFlush,
+                    straight_strength(seq, rules) as u32 * 4 + suit,
+                ),
                 None => {
                     let top_suits = suits_at(cards, STRAIGHT_TOP_RANK[seq]);
                     let top_suit = 7 - top_suits.leading_zeros(); // highest set bit of a u8
-                    make(Kind::Straight, seq as u32 * 4 + top_suit)
+                    make(
+                        Kind::Straight,
+                        straight_strength(seq, rules) as u32 * 4 + top_suit,
+                    )
                 }
             };
         }
@@ -329,6 +346,27 @@ mod tests {
         assert!(beats("2d 3c 4h 5s 6d", "Td Jc Qh Ks As"));
         assert!(beats("Ad 2c 3h 4s 5d", "2d 3c 4h 5s 6s"));
         assert!(!beats("2s 3c 4h 5s 6s", "Ad 2d 3h 4s 5d"));
+    }
+
+    #[test]
+    fn straights_with_low_twos_old_order() {
+        let old = RuleSet {
+            straights: Straights::WithLowTwosOld,
+            ..Default::default()
+        };
+        let k = |s: &str, r: &RuleSet| classify(parse_mask(s).unwrap(), r).unwrap();
+        let (a5, s6) = ("Ad 2c 3h 4s 5d", "2d 3c 4h 5s 6d");
+        // new default: A-2-3-4-5 beats 2-3-4-5-6; old order: the reverse
+        let new = RuleSet::default();
+        assert!(k(a5, &new).key > k(s6, &new).key);
+        assert!(k(s6, &old).key > k(a5, &old).key);
+        // both still beat T-A and are straights
+        let ta = "Td Jc Qh Ks As";
+        assert!(k(a5, &old).key > k(ta, &old).key);
+        assert_eq!(k(s6, &old).kind, Kind::Straight);
+        // straight flushes follow the same order
+        assert!(k("2d 3d 4d 5d 6d", &old).key > k("Ad 2d 3d 4d 5d", &old).key);
+        assert!(k("Ad 2d 3d 4d 5d", &new).key > k("2d 3d 4d 5d 6d", &new).key);
     }
 
     #[test]
