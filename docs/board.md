@@ -1,6 +1,7 @@
 # Board
 
 ## Workers
+- slot 1: Task 68 (chess-style rating scale), running since 2026-12-02 00:50
 
 ## Results
 - Task 67 (slot 1, 2026-12-01): **done**. `with_low_twos_old` straights variant (2-3-4-5-6 above A-2-3-4-5), engine, oracle, app-api meta, web label, rules doc; commit df5bd11 for hk-games E20b. No paid API spend.
