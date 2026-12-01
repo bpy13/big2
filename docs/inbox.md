@@ -25,6 +25,7 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
   and random 0 kept, best bot not 3000. (c) anchor `easy` (or a beginner-like bot) at 1000
   instead of random at 0, best still ~3000 by stretching the top: chess odds would then hold only
   above `easy`. Default: (a).
+- Card sent 2026-12-02 ~02:00 (orchestrator chat).
 
 **Luck weight: subtracting the bot's whole luck term makes weak tables noisier (up to 67 % more variance). Scale it by the table's rating?** (Task 68)
 - What it is: the luck term is the deal's expected score for a seat when the network plays every
@@ -41,6 +42,7 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
   reference bots (strong bot for strong tables, weak for weak): needs new self-play of every
   deal, not measured. (c) whole luck term always, accepting more noise for beginners.
   Default: (a).
+- Card sent 2026-12-02 ~02:00 (orchestrator chat).
 
 **Expert search budget: search under 2,000 simulations gains nothing measurable over the raw network, and 2,000 costs 2.6 s on the phone. Expert = raw network for the bot move, PUCT-2000 for grades; OK?** (Task 39)
 - What it is: 18 search settings on top of the hour-24 network, each against the raw network
