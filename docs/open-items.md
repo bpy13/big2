@@ -189,3 +189,4 @@ confirmation of λ = 0.5 against ISMCTS-1000 is optional (~2 h at 6 workers unde
 
 **Question for Brian (default applies):** Accept "one more round, then ISMCTS ships as
 `expert` if PUCT still ties"? *Default: yes, as proposal §10 row 2 says.*
+- 2026-12-02 (orchestrator): the big2-workers checkout's python/big2/_core.pyd predates the 2026-12-01 rules (152 engine tests fail there, Task 68 report). Queue jobs import runs\p6_bao\site2, not this _core, so rebuilding it is safe: the next task that needs the engine rebuilds it first (maturin develop --release).
