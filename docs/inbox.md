@@ -5,6 +5,43 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 
 ## Open
 
+**Chess-style Big 2 ratings: random 0, best bot 3045, but easy lands at 1916, so players would bunch near 2000, not 1500. Keep it, or let one of the three fixed points give?** (Task 68)
+- What it is: rating = chess Elo on a luck-adjusted win chance. A seat's adjusted score = score
+  minus (a share of) its luck; two players' win = higher summed adjusted score over a 150-deal
+  session; 400 points = wins 10 times in 11, 200 = 75 %. One config for all four games; 150 deals
+  is the length that puts Big 2's best bot near 3000 (ratings scale with the square root of the
+  session length). Ladder: random 0, `easy` 1916, `medium` 2218, `hard` 2347, old `expert` 2629,
+  raw network 2965, network + PUCT-2,000 3045 (95 % ranges ±50-90). Table and graph:
+  `docs/study-results/grading-template.md` §7, `docs/img/chess-rating/ladder.png`.
+- Example: a player as good as `easy` would read 1916, like a strong club chess player. Random
+  play is so bad in Big 2 (throws 2s, breaks five-card hands) that it takes 2 / 3 of the scale
+  below `easy`. There are no real players to histogram yet (5 rated deals from 2 players in the
+  dev database).
+- Why it matters: hk-games E22 (rated play) and the other three games copy this config. With
+  random = 0, chess odds and best near 3000 all fixed, nothing else can move the bell.
+- Options: (a) keep as is (random 0, 400 = 10 : 1 over 150 deals, best ~3000); players will
+  likely centre near 2000-2300; revisit once real players have ratings. (b) shorter session (50
+  deals): best bot ~1760, `easy` 1106, `medium` 1280, players likely near 1100-1400; chess odds
+  and random 0 kept, best bot not 3000. (c) anchor `easy` (or a beginner-like bot) at 1000
+  instead of random at 0, best still ~3000 by stretching the top: chess odds would then hold only
+  above `easy`. Default: (a).
+
+**Luck weight: subtracting the bot's whole luck term makes weak tables noisier (up to 67 % more variance). Scale it by the table's rating?** (Task 68)
+- What it is: the luck term is the deal's expected score for a seat when the network plays every
+  seat. Weak players' results follow the cards less than the network's, so subtracting all of it
+  adds noise there: on 5 of 29 bot pairings (all with random or near-random probes) variance went
+  up, by 5-67 %. Subtracting `min(1, 0.25 + table rating / 4000)` of it (0.25 at 0, 0.63 at
+  1500, 1 at 3000) cuts variance on every pairing, by 15-74 %, and stays unbiased (the weight
+  depends on ratings, not cards).
+- Example: random vs τ 7.07 probe: whole luck term -67 % (worse than no adjustment), weighted
+  +15 %. Network vs PUCT-2,000: +74 % either way.
+- Why it matters: this is what makes a lucky win gain less and a bad-cards loss cost less in the
+  app (hk-games E22); the rule goes to all four games. Dou Dizhu Task 38b saw the same problem.
+- Options: (a) the rating-scaled weight above, one rule for all games. (b) luck from a mix of
+  reference bots (strong bot for strong tables, weak for weak): needs new self-play of every
+  deal, not measured. (c) whole luck term always, accepting more noise for beginners.
+  Default: (a).
+
 **Expert search budget: search under 2,000 simulations gains nothing measurable over the raw network, and 2,000 costs 2.6 s on the phone. Expert = raw network for the bot move, PUCT-2000 for grades; OK?** (Task 39)
 - What it is: 18 search settings on top of the hour-24 network, each against the raw network
   (its top move, no search) on the same deals, both lineups, paired; time a move native, in

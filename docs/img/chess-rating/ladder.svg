@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" font-family="Segoe UI, Arial, sans-serif">
+<rect width="900" height="560" fill="white"/>
+<text x="30" y="30" font-size="17" fill="#1f2328">Big 2 bots on the chess-style scale (95 % ranges)</text>
+<text x="30" y="52" font-size="12" fill="#59636e">random 0; 400 points = wins 150-deal sessions 10 times in 11 on luck-adjusted points; grey = probes</text>
+<line x1="46.1" y1="60" x2="46.1" y2="510" stroke="#d8dee4" stroke-width="0.8"/>
+<text x="46.1" y="528" font-size="12" fill="#59636e" text-anchor="middle">0</text>
+<line x1="126.4" y1="60" x2="126.4" y2="510" stroke="#d8dee4" stroke-width="0.8"/>
+<text x="126.4" y="528" font-size="12" fill="#59636e" text-anchor="middle">500</text>
+<line x1="206.7" y1="60" x2="206.7" y2="510" stroke="#d8dee4" stroke-width="0.8"/>
+<text x="206.7" y="528" font-size="12" fill="#59636e" text-anchor="middle">1000</text>
+<line x1="287.0" y1="60" x2="287.0" y2="510" stroke="#d8dee4" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="287.0" y="528" font-size="12" fill="#59636e" text-anchor="middle">1500</text>
+<line x1="367.3" y1="60" x2="367.3" y2="510" stroke="#d8dee4" stroke-width="0.8"/>
+<text x="367.3" y="528" font-size="12" fill="#59636e" text-anchor="middle">2000</text>
+<line x1="447.6" y1="60" x2="447.6" y2="510" stroke="#d8dee4" stroke-width="0.8"/>
+<text x="447.6" y="528" font-size="12" fill="#59636e" text-anchor="middle">2500</text>
+<line x1="527.9" y1="60" x2="527.9" y2="510" stroke="#d8dee4" stroke-width="0.8"/>
+<text x="527.9" y="528" font-size="12" fill="#59636e" text-anchor="middle">3000</text>
+<line x1="46.1" y1="80.0" x2="46.1" y2="80.0" stroke="#2f6fdb" stroke-width="2" stroke-linecap="round"/>
+<circle cx="46.1" cy="80.0" r="5" fill="#2f6fdb" stroke="white" stroke-width="2"/>
+<text x="580" y="84.0" font-size="13" fill="#1f2328">random  <tspan font-weight="600">0</tspan></text>
+<line x1="202.0" y1="120.0" x2="232.9" y2="120.0" stroke="#8c959f" stroke-width="2" stroke-linecap="round"/>
+<circle cx="216.2" cy="120.0" r="5" fill="#8c959f" stroke="white" stroke-width="2"/>
+<text x="580" y="124.0" font-size="13" fill="#59636e">probe: network τ 7.07  <tspan font-weight="600">1060</tspan></text>
+<line x1="272.4" y1="160.0" x2="306.6" y2="160.0" stroke="#8c959f" stroke-width="2" stroke-linecap="round"/>
+<circle cx="289.6" cy="160.0" r="5" fill="#8c959f" stroke="white" stroke-width="2"/>
+<text x="580" y="164.0" font-size="13" fill="#59636e">probe: network τ 4.34  <tspan font-weight="600">1516</tspan></text>
+<line x1="343.5" y1="200.0" x2="362.4" y2="200.0" stroke="#2f6fdb" stroke-width="2" stroke-linecap="round"/>
+<circle cx="353.7" cy="200.0" r="5" fill="#2f6fdb" stroke="white" stroke-width="2"/>
+<text x="580" y="204.0" font-size="13" fill="#1f2328">easy (greedy)  <tspan font-weight="600">1916</tspan></text>
+<line x1="390.4" y1="240.0" x2="410.9" y2="240.0" stroke="#2f6fdb" stroke-width="2" stroke-linecap="round"/>
+<circle cx="402.3" cy="240.0" r="5" fill="#2f6fdb" stroke="white" stroke-width="2"/>
+<text x="580" y="244.0" font-size="13" fill="#1f2328">medium (Q-network)  <tspan font-weight="600">2218</tspan></text>
+<line x1="383.6" y1="280.0" x2="426.3" y2="280.0" stroke="#8c959f" stroke-width="2" stroke-linecap="round"/>
+<circle cx="404.5" cy="280.0" r="5" fill="#8c959f" stroke="white" stroke-width="2"/>
+<text x="580" y="284.0" font-size="13" fill="#59636e">probe: network τ 2.66  <tspan font-weight="600">2232</tspan></text>
+<line x1="408.3" y1="320.0" x2="439.5" y2="320.0" stroke="#2f6fdb" stroke-width="2" stroke-linecap="round"/>
+<circle cx="423.0" cy="320.0" r="5" fill="#2f6fdb" stroke="white" stroke-width="2"/>
+<text x="580" y="324.0" font-size="13" fill="#1f2328">hard (ISMCTS-500)  <tspan font-weight="600">2347</tspan></text>
+<line x1="460.9" y1="360.0" x2="478.5" y2="360.0" stroke="#2f6fdb" stroke-width="2" stroke-linecap="round"/>
+<circle cx="468.3" cy="360.0" r="5" fill="#2f6fdb" stroke="white" stroke-width="2"/>
+<text x="580" y="364.0" font-size="13" fill="#1f2328">old expert (ISMCTS-10,000)  <tspan font-weight="600">2629</tspan></text>
+<line x1="493.6" y1="400.0" x2="513.3" y2="400.0" stroke="#8c959f" stroke-width="2" stroke-linecap="round"/>
+<circle cx="503.0" cy="400.0" r="5" fill="#8c959f" stroke="white" stroke-width="2"/>
+<text x="580" y="404.0" font-size="13" fill="#59636e">probe: network τ 1  <tspan font-weight="600">2845</tspan></text>
+<line x1="512.2" y1="440.0" x2="532.5" y2="440.0" stroke="#2f6fdb" stroke-width="2" stroke-linecap="round"/>
+<circle cx="522.2" cy="440.0" r="5" fill="#2f6fdb" stroke="white" stroke-width="2"/>
+<text x="580" y="444.0" font-size="13" fill="#1f2328">hour-24 network, top move  <tspan font-weight="600">2965</tspan></text>
+<line x1="520.2" y1="480.0" x2="549.0" y2="480.0" stroke="#2f6fdb" stroke-width="2" stroke-linecap="round"/>
+<circle cx="535.1" cy="480.0" r="5" fill="#2f6fdb" stroke="white" stroke-width="2"/>
+<text x="580" y="484.0" font-size="13" fill="#1f2328">network + PUCT-2,000  <tspan font-weight="600">3045</tspan></text>
+</svg>
