@@ -1018,10 +1018,10 @@ Task 17b was moved here from Phase 3 on 2026-11-17 by the orchestrator: it waits
   - What: once the 包-trained network reaches hour 72 (gpu job 559), re-solve and regrade every puzzle set under the new defaults with it: the review 36, the Task 63/63b trees, Task 44's deal and spot puzzles, and the hk-games pool (incl. drills big2-0001/0002 marked it.fails in hk-games E17). Drop or re-mine puzzles whose best move or band no longer holds; same file shapes as Task 44, with the deal-start fix noted after hk-games E16 (true deal starts, EVs in the file). Queue the CPU work as jobs.
   - Done when: counts kept/changed/dropped per set in `docs/study-results/mistakes.md`; new files for hk-games; the orchestrator has the hand-over.
 
-- [ ] **Task 67: a straights variant for the old order (2-3-4-5-6 on top), for replaying old deals** (sonnet) `[parallel-ok]` (beside earlier phases) (taken: slot 1, 2026-12-01 12:00)
+- [x] **Task 67: a straights variant for the old order (2-3-4-5-6 on top), for replaying old deals** (sonnet) `[parallel-ok]` (beside earlier phases)
   - Why: Brian, 2026-12-01: "yes of course, go ahead with big2" (old saved deals replay under the rules they were played with; hk-games E20). Task 65 made A-2-3-4-5 the top straight; `Straights` has only `with_low_twos` (now A-2-3-4-5 top) and `no_twos`, so deals saved before the change cannot replay with the order they were scored under.
   - What: add a `Straights` value for the old order (2-3-4-5-6 highest, then A-2-3-4-5, then T-J-Q-K-A), named e.g. `with_low_twos_old`, not the default and not first in `VARIANTS` (the app takes the first value as its default). Engine, oracle, app-api meta, tests, `docs/rules/big2.md` variant table.
-  - Done when: tests pass (both orders compared on the same pair of straights); the commit id is in this note for hk-games E20b.
+  - Done when: tests pass (both orders compared on the same pair of straights); the commit id is in this note for hk-games E20b. Done 2026-12-01: commit df5bd11 (`Straights::WithLowTwosOld`, name `with_low_twos_old`; cargo test + differential 128 pass).
 
 ## Self-review
 

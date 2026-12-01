@@ -3,6 +3,7 @@
 ## Workers
 
 ## Results
+- Task 67 (slot 1, 2026-12-01): **done**. `with_low_twos_old` straights variant (2-3-4-5-6 above A-2-3-4-5), engine, oracle, app-api meta, web label, rules doc; commit df5bd11 for hk-games E20b. No paid API spend.
 - Task 65 (slot 1, 2026-12-01): **done**. Brian's rules are now the engine defaults (commit 028314d): 頂大 optional with a last-card warning; 包 on, where the 上家 at fault pays the winner everything (0 −7 +7 0); A-2-3-4-5 the top straight. Hour 40 under these rules: 包 in 14.6 % of 10,000 deals, a lower single in 34 % of duty spots. Puzzle 47: 8♦ +2.86 vs Q♦ −0.55 (history weights). Training restarted from 40.5 h: gpu 537-559 (~31.5 GPU-h, to h72), checks 538-561. `docs/study-results/bao-rule.md`. No paid API spend.
 - Task 65a (slot 2, 2026-12-01): **done**. Rules audit vs HK apps, `docs/rules/big2-audit.md`: 5 differences (頂大 optional + 包 in apps; free pass; 包; A2345 > 23456 in apps; winner leads later deals; 一條龍), inbox question. No paid API spend.
 - Task 64 (slot 1, 2026-12-01): **done**. Puzzle 47 over all 105 splits, open-card max^n per split averaged: history weights 8♦ +1.99, pass -1.94, Q♦ -0.79 (uniform: Q♦ +0.41, 8♦ -5.19); P(J♦ with the 2-card seat) 0.02 % history vs 28.6 % uniform. `docs/study-results/puzzle-47-exact.md`. 9 s, no paid API spend.
