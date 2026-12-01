@@ -175,7 +175,7 @@ Card sent 2026-11-29 (with the B3-02 card; Task 56 since tests the history weigh
 - Card sent 2026-12-01 (orchestrator, in chat).
 - Brian (2026-12-01): "1. you should be able to play any card you want, with a last card warning 2. how should the liability be calculated? I am surprised it works this way, please check with existing app, I kind of expect 0 -7 +7 0 3. see above 4. A2345 is top straight, update that please"; then "follow our way, more intuitively"; then "that's correct. please go ahead and fix rules, and resume training under new rules".
 - Done: big2 028314d (頂大 optional + liability_risk, 包 winner-takes-all from the 上家, A-2-3-4-5 top straight); training jobs 537-561.
-- Still open from this entry: the later-deal lead (point 3 here, point 4 of the audit) and 一條龍 (point 4 here, point 20 of the audit); the defaults keep ours until Brian says otherwise.
+- Brian (2026-12-01), the last two points: "big2: always 3d go first, and dragon needs to play". So every deal opens on 3♦ (point 3 here, audit point 4) and 一條龍 has no instant win (point 4 here, audit point 20): both stay as the engine has them; no change.
 
 **包 under the new rules: count leading a single while holding a pair or bigger as not 頂大 too?** (Task 65)
 - What it is: 包 is on by default since 2026-12-01 (`docs/rules/big2.md` §7.3). It triggers when the 上家 passes on a single they could beat, or plays a lower single, and the one-card player then goes out at once. pagat also counts leading a single while you hold a pair, triple or five-card play ("lead a combination more than one card if possible; otherwise ... your highest card"). The engine has that as the variant `duty_and_lead`.
