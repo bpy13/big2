@@ -1,6 +1,7 @@
 # Board
 
 ## Workers
+- slot 1: Task 66 (regrade every Big 2 puzzle under the 2026-12-01 rules with the 包 hour-72 network): building
 
 ## Results
 - Task 68b (slot 1, 2026-12-02): **done**, checkpoint in the inbox. Chess-style scale refit, one config for all four games (decision 0016): whole luck term at every table, random -750, 400 points = 10 : 1 over a 265-deal session (53 % a deal), best bot not pinned, app shows max(0, R). Big 2 (old-rules games): easy 1489, medium 1882, hard 2050, old expert 2440, network 2888, PUCT-2000 2995; Brian "Just pick b for now", (a) random -2000 / 470 deals (medium 1506) kept as the alternative. Player placement is a guess until real players have ratings. `docs/study-results/grading-template.md` §7. No paid API spend.
