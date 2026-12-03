@@ -1042,11 +1042,12 @@ Task 17b was moved here from Phase 3 on 2026-11-17 by the orchestrator: it waits
   - Done when: grading-template.md §7 updated (method, the new config, the ladder table with 95 % ranges, the graph), tests pass, and an inbox line to Brian with the new ladder (checkpoint). Then message the orchestrator so the notes on Dou Dizhu 39, 13 cards 7.5, mahjong 40 and hk-games E22 get the new config.
   - DONE (slot 1, 2026-12-02): Brian picked (b), "Just pick b for now": random -750, 265-deal sessions, whole luck term, display max(0, R). Big 2 (old rules): easy 1489, medium 1882, hard 2050, old expert 2440, network 2888, PUCT-2000 2995; (a) random -2000 / 470 deals kept as the alternative. §7, decision 0016, inbox checkpoint. Shared settings: `chess.RANDOM_RATING`, `chess.SESSION_DEALS`, `chess.LUCK_WEIGHT`.
 
-- [ ] **Task 69: keep training past hour 72 while the GPU is free** (sonnet) `[parallel-ok]` (waiting: jobs 594-611)
+- [ ] **Task 69: keep training past hour 72 while the GPU is free** (sonnet) `[parallel-ok]` (waiting: jobs 594-602, 708-716)
   - Why: Brian, 2026-12-02: "should keep both big2 and mahjong training while GPU is idle".
   - What: queue the 包 run (`runs/selfplay_bao2`, same script and rules as jobs 547-561) on from hour 72 in 4-hour gpu steps to hour 96 (6 steps), each step after the previous one (the first after job 559), each with its h2h (vs N-4 and vs hour 40) and vs-expert eval jobs like 560/561. Queue only; the dispatcher's lane priority decides the order against mahjong's chain. Append each step's numbers to the run's table as they land; when hour 96 lands, ask Brian (inbox) whether to queue more, with the curve.
   - Done when: jobs queued (ids written here), a dry check that the first step resumes from hour 72's checkpoint.
   - Queued 2026-12-02 (slot 2): train 594 (to h76, after 559), 597 (h80), 600 (h84), 603 (h88), 606 (h92), 609 (h96), each after the previous train; h2h (vs 72,40, ABAB, 2000 deals) 595/598/601/604/607/610; eval 596/599/602/605/608/611. Check: `jobq.ps1 status`. Resume check (read from code): `train_stage` resumes `runs/selfplay_bao2` to `until_minutes = hours*60`, so job 594 continues from job 559's latest.pt; the old `MAX_HOURS = 72` cap in `experiments/selfplay_luck.py` is now 96. The jobs run from the big2-workers checkout's copy, which must be pulled to main before job 594 starts. Still to do when the jobs land: append each step's numbers to the run's table; at hour 96 ask Brian (inbox) whether to queue more, with the curve.
+  - Orchestrator 2026-12-03: train 603 (h88) died at launch (queue file-lock bug, fixed .claude c60d1b7) and 604-611 were skipped; re-queued as train 708 (h88, after 600), 711 (h92), 714 (h96); h2h 709/712/715; eval 710/713/716.
 
 ## Self-review
 
