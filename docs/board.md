@@ -1,6 +1,7 @@
 # Board
 
 ## Workers
+- slot 1: Task 66, building regrade files and report (jobs 636-638 done)
 
 ## Results
 - Task 66 (slot 1, 2026-12-03): **waiting on cpu jobs 636-638** (~100 thread-h). Every shipped Big 2 puzzle regraded under the 2026-12-01 rules with the 包 hour-72 network (orchestrator: option a, what ships). `experiments/regrade_bao.py`; pilot: hk-games drills big2-0001/0002 now best Kd / As, not pass. Next run builds `drills/big2-deals-v2.json.gz`, `drills/big2-puzzles-v3.json` and the counts. No paid API spend.
