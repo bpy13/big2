@@ -418,3 +418,79 @@ simulations), 3,990 agree on the best, 3,092 kept as new; old pool of 2,187: kee
 54, drop 1,080 (1,107 kept). Bands: net-t4.34 800, medium 536, hard 458, easy 398, expert 319,
 net-t1 305, net 276. Themes all at least 30 except `endgame_counting` 23 (7 short). No duplicate
 position keys. `pytest python/tests/test_drills.py` and the 22 puzzle tests pass.
+
+## 8. Task 66: every shipped puzzle regraded under the 2026-12-01 rules (jobs 636-638, 包 hour 72)
+
+Rules: the engine defaults after Task 65 (頂大 optional, 包 winner-takes-all from the 上家 with
+liability `duty`, A-2-3-4-5 the top straight). Grader: Task 62/63's (PUCT-2000 per option with the
+root fixed, c_puct 2.5, history belief carried through the deal and resampled, exact endgame at 12
+or fewer hidden cards) with the 包-trained network at hour 72 (`runs/p6_net/selfplay-bao2-h72.pknn`).
+`experiments/regrade_bao.py` (stages `review36`, `pool`, `spot`, `trees`, then `build`, `report`);
+cpu jobs 636 (review 36, old pool, hand drills; 3 min), 637 (spot puzzles; 1 h), 638 (trees; 7.1 h
+wall, 56.9 thread-h); all exit 0. Scope: what ships (orchestrator, option a). No paid API spend.
+
+| set | before | kept | re-answered | dropped | after |
+|---|---:|---:|---:|---:|---:|
+| deal puzzles | 2,380 | 253 | 1,570 | 557 | 1,823 (refills 0) |
+| spot, bot mistakes | 3,092 | 2,245 | 13 | 834 | |
+| spot, old pool | 1,107 | 992 | 9 | 106 | |
+| spot puzzles, total | 4,199 | 3,237 | 22 | 940 | 3,259 |
+| hk-games hand drills | 10 | 4 | 6 | 0 | 10 |
+
+Deal puzzles, per band (every band stays over 150, so no refill from Task 44's spares):
+
+| band | kept | re-answered | dropped | after |
+|---|---:|---:|---:|---:|
+| net-t4.34 | 29 | 303 | 87 | 332 |
+| easy | 31 | 170 | 83 | 201 |
+| medium | 53 | 220 | 86 | 273 |
+| hard | 35 | 238 | 76 | 273 |
+| net-t1 | 25 | 252 | 69 | 277 |
+| expert | 42 | 172 | 89 | 214 |
+| net | 38 | 215 | 67 | 253 |
+
+- "Re-answered" for a deal puzzle means at least one of its sharp main-line decisions has a new
+  best move. Counted per decision, 11,084 of the 15,104 old sharp decisions (73 %) keep their best
+  move; 439 re-answered deals differ in one decision only. Dropped deals no longer have 3 sharp
+  decisions; none dropped for an illegal main line (100 off-main-line tree nodes became illegal and
+  were pruned). 187 surviving deals moved to another 400-point Elo bracket; puzzle-Elo slope 0.00947
+  a point (was 0.00976).
+- **Opened 頂大 spots:** 711 tree nodes that were forced under the old rules now have options (pass
+  or a lower single); 160 are on a main line, 86 have a new best move other than the old forced
+  card, 29 are flat. They have no tree children for the new options (the trees were not re-expanded).
+  No node became newly forced.
+- Deal puzzles' headline themes: `b2_mixed` 719, `b2_stop_runner` 633, `b2_break_five` 250,
+  `saving_twos` 102, `b2_singles_order` 87, `when_to_pass` 32; `finish_in_two`,
+  `endgame_counting`, `b2_take_control`, `b2_penalty` still have none (as in §7).
+- Spot puzzles: 834 bot-mistake spots dropped (668 no longer a clear mistake, 164 where the two
+  seeds disagree on the best, 2 illegal under the new rules); old pool: 106 dropped (forced, unclear
+  or illegal). Bands: net-t4.34 612, medium 390, hard 336, easy 295, net-t1 216, expert 213, net 196.
+  Themes all 30 or more except `endgame_counting` 22 (8 short). No duplicate positions. Every spot
+  puzzle now carries the true deal start (`start`, 13 cards a seat) and `history`, and every answer
+  an `ev` (hk-games E16 fix); deal-puzzle options carry `ev` too.
+
+hk-games hand drills (`runs/p6_bao72/hand-drills.json`; gap = loss of the second-best move):
+
+| drill | best (old) | best (hour 72, new rules) | gap (old) | gap now (se) | verdict |
+|---|---|---|---:|---:|---|
+| big2-0001 | pass | Kd | 0.82 | 0.25 (0.05) | re-answer |
+| big2-0002 | pass | As | 0.69 | 0.74 (0.07) | re-answer |
+| big2-0003 | Tc | Ac | 1.45 | 0.43 (0.14) | re-answer |
+| big2-0004 | Kd Ks | 3d 3s | 3.12 | 0.81 (0.07) | re-answer |
+| big2-0005 | Ah As | Ah As | 2.4 | 1.01 (0.06) | keep |
+| big2-0006 | Jd Js | Jd Js | 7.47 | 8.14 (0.12) | keep |
+| big2-0007 | 6c | 7s | 0.81 | 0.56 (0.12) | re-answer |
+| big2-0008 | Js | 2d | 1.68 | 0.08 (0.09) | re-answer |
+| big2-0009 | 8d 8c | 8d 8c | 5.03 | 5.16 (0.07) | keep |
+| big2-0010 | 9c 9s | 9c 9s | 2.33 | 3.97 (0.16) | keep |
+
+big2-0008's gap (0.08, se 0.09) is within noise: it no longer has a clear best move.
+
+The review 36 (`runs/p6_bao72/review36-bao72.md`; "old" = §1.2's hour-36 regrade under the old
+rules): the best answer changes in 6 of 36 (B1-09, B2-04, B3-04, B3-08, B4-06, B4-09); B3-04 stops
+being a puzzle (bot's loss under 2.75), B3-08 becomes one; 42 of 194 answers change grade word; all
+36 replay legally.
+
+Files: `drills/big2-deals-v2.json.gz` (1,823 deal puzzles, 10.8 MB, gzip of compact JSON as v1;
+`prev_elo` = v1's Elo) and `drills/big2-puzzles-v3.json` (3,259 spot puzzles, 6.6 MB; `prev_rating`
+on re-graded bot-mistake spots). Counts: `runs/p6_bao72/counts.json`.
