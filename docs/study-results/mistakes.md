@@ -494,3 +494,12 @@ being a puzzle (bot's loss under 2.75), B3-08 becomes one; 42 of 194 answers cha
 Files: `drills/big2-deals-v2.json.gz` (1,823 deal puzzles, 10.8 MB, gzip of compact JSON as v1;
 `prev_elo` = v1's Elo) and `drills/big2-puzzles-v3.json` (3,259 spot puzzles, 6.6 MB; `prev_rating`
 on re-graded bot-mistake spots). Counts: `runs/p6_bao72/counts.json`.
+
+**Task 66b (2026-12-03): why v2 failed the server replay, and the fix.** The lab deals a seed with
+`SmallRng` (`Big2State.new_deal`) but the app engine's `new_game` deals it with `ChaCha8Rng`, so one
+seed gives two different deals (same first mover in about 25 % of rows). The deals cannot be redealt
+(the trees were graded on the lab's hands), so every row of `drills/big2-deals-v2.json.gz` now also
+carries `position.initial_hands` (4 x 13 cards in seat order; added by
+`experiments/deals_initial_hands.py write`). All 1,823 rows replay through the engine's `restore`
+with those hands (`deals_initial_hands.py verify`, hk-games env). The server's `replay_problem` must
+restore from `position.initial_hands` when present instead of `new_game(seed)`.
