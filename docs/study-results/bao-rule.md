@@ -136,3 +136,28 @@ Check: with Task 64's rules the program reproduces Task 64's `splits.csv`. Every
 - Task 63's relabelled decisions, Task 63b's trees, Task 44's puzzle sets and the hk-games puzzle pool. Their grades were computed under the old rules. Decisions with a one-card next seat, and those with A-2 straights, can change.
 - the app's bot networks (`models/`);
 - the puzzle-47 entry.
+
+## 包 run to hour 96 (Task 69, 2026-12-05)
+
+Jobs 594-602, 708-711 and 766-771 trained `runs/selfplay_bao2` on from hour 72 to hour 96 (4-hour steps). Numbers below are points a deal, 95 % ranges, network alone (no search).
+
+**Against `expert` (1,000 deals a lineup)** (`runs/selfplay_bao2/table_expert.md`). The gain over r3 against `expert` (both lineups, paired):
+
+| Hour | 40 | 44 | 48 | 52 | 56 | 60 | 64 | 68 | 72 | 76 | 80 | 84 | 88 | 92 | 96 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| gain | +2.86 | +3.65 | +3.80 | +3.88 | +3.86 | +3.86 | +3.88 | +3.74 | +3.95 | +3.92 | +3.93 | +3.91 | +4.01 | +3.92 | +3.90 |
+
+Ranges are about ±0.45 throughout (hour 96: +3.90 [+3.45, +4.37]; hour 72: +3.95 [+3.49, +4.43]). Hour 96 vs `expert`: +2.94 (1+3), +3.13 (ABAB).
+
+**Head to head, ABAB, 2,000 deals** (`table_h2h.md`):
+
+| Hour | vs hour 40 (old-rules) | vs hour 72 |
+|---|---|---|
+| 76 | +1.46 [+0.92, +2.01] | +0.17 [-0.30, +0.63] |
+| 80 | +1.30 [+0.74, +1.81] | +0.27 [-0.24, +0.75] |
+| 84 | +1.07 [+0.55, +1.60] | -0.16 [-0.69, +0.34] |
+| 88 | +1.39 [+0.87, +1.92] | +0.44 [-0.04, +0.94] |
+| 92 | +1.08 [+0.56, +1.62] | -0.23 [-0.73, +0.28] |
+| 96 | +1.56 [+1.03, +2.11] | -0.06 [-0.54, +0.42] |
+
+Reading: the curve is flat from about hour 52. No step after hour 72 beats hour 72 beyond its range, so 24 more GPU-hours bought nothing measurable. (`experiments/selfplay_luck.py table` now lists every hour that has an eval folder, not only 0-24.)

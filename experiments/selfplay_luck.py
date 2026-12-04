@@ -480,6 +480,12 @@ def fmt(m: float, ci: list[float]) -> str:
     return f"{m:+.2f} [{ci[0]:+.2f}, {ci[1]:+.2f}]"
 
 
+def table_hours() -> list[int]:
+    """``HOURS`` plus every hour that has an eval folder (runs past hour 24, e.g. 包)."""
+    found = {int(p.name[1:]) for p in (OUT / "expert").glob("h[0-9][0-9]*") if p.name[1:].isdigit()}
+    return sorted(set(HOURS) | found)
+
+
 def table() -> str:
     """``runs/selfplay_luck/table_expert.md`` and ``results_expert.json`` from every eval.
 
@@ -494,7 +500,7 @@ def table() -> str:
     rows = []
     for deals in (EXPERT_DEALS, FINAL_DEALS):
         start = expert_hour_cached(0, deals)
-        for hour in HOURS:
+        for hour in table_hours():
             res = expert_hour_cached(hour, deals)
             if res is None or start is None:
                 continue

@@ -322,3 +322,10 @@ Card sent 2026-11-29 (with the B3-02 card; Task 56 since tests the history weigh
 - Options: (a) `hard` = ISMCTS-500, `expert` = ISMCTS-10,000 + exact endgame, record the short gap; (b) keep the app's current budgets. Default: (a).
 - Card sent 2026-11-29.
 - Orchestrator (2026-11-10): default (a) taken; Brian may change it.
+
+**The 包 network stopped improving at hour 52-72 (flat to hour 96). Queue more training, or stop?** (Task 69)
+- What it is: `runs/selfplay_bao2` now has hours up to 96. Gain over r3 against `expert` is +3.9 from hour 52 on; hours 76-96 vs hour 72 head to head are all within ±0.5 (every range covers 0).
+- Example: hour 72 +3.95 [+3.49, +4.43], hour 96 +3.90 [+3.45, +4.37] over r3 vs `expert`; hour 96 vs hour 72 -0.06 [-0.54, +0.42].
+- Why it matters: it decides whether the GPU keeps training big2 (the "keep training while the GPU is idle" rule of 2026-12-02) or is left to mahjong. Curve: `docs/study-results/bao-rule.md`, last section.
+- Options: (a) stop big2 self-play here; the hour-72 or hour-96 network is the one the app uses. (b) queue 24 more GPU-hours (to hour 120) in case of a slow rise. (c) change the recipe (larger network or different pull) instead of more of the same.
+- Default: (a).
