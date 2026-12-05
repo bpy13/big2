@@ -329,3 +329,4 @@ Card sent 2026-11-29 (with the B3-02 card; Task 56 since tests the history weigh
 - Why it matters: it decides whether the GPU keeps training big2 (the "keep training while the GPU is idle" rule of 2026-12-02) or is left to mahjong. Curve: `docs/study-results/bao-rule.md`, last section.
 - Options: (a) stop big2 self-play here; the hour-72 or hour-96 network is the one the app uses. (b) queue 24 more GPU-hours (to hour 120) in case of a slow rise. (c) change the recipe (larger network or different pull) instead of more of the same.
 - Default: (a).
+Card sent 2026-12-05 (orchestrator, in chat)
