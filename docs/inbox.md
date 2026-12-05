@@ -330,3 +330,4 @@ Card sent 2026-11-29 (with the B3-02 card; Task 56 since tests the history weigh
 - Options: (a) stop big2 self-play here; the hour-72 or hour-96 network is the one the app uses. (b) queue 24 more GPU-hours (to hour 120) in case of a slow rise. (c) change the recipe (larger network or different pull) instead of more of the same.
 - Default: (a).
 Card sent 2026-12-05 (orchestrator, in chat)
+- Brian (2026-12-05): "show me the graph for big2's training progress, for the time being, let the GPU be busy with mahjong training" (option a for now: no more big2 self-play queued; the GPU goes to mahjong. Orchestrator's note.)
