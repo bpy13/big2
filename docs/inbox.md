@@ -331,3 +331,4 @@ Card sent 2026-11-29 (with the B3-02 card; Task 56 since tests the history weigh
 - Default: (a).
 Card sent 2026-12-05 (orchestrator, in chat)
 - Brian (2026-12-05): "show me the graph for big2's training progress, for the time being, let the GPU be busy with mahjong training" (option a for now: no more big2 self-play queued; the GPU goes to mahjong. Orchestrator's note.)
+- Brian (2026-12-05), after seeing hours 72-96 with ranges and against each opponent: "let's go with hour 88" (the app's network expert = `runs/selfplay_bao2/hour_88.pt`; it had the best point against `expert` (+4.01 [+3.54, +4.48]) and against hour 72 (+0.44 [-0.04, +0.94]), all ranges overlapping.)
