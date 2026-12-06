@@ -11,6 +11,7 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 - Why it matters: Task 45 builds the app engine on these settings, and Dou Dizhu, 13 cards and hk-games copy the shape. The old `medium` (qnet) is dropped from the levels because it sits level with tau 2.66 and is not in an even step.
 - Options: (a) these five (default). (b) `hard` = network tau 1 (2754): steps 862, 549, 1343, 268, so `hard` is no longer a search. (c) another set; name the rungs.
 - Default: (a).
+- Card sent 2026-12-06 (orchestrator chat; verdict (a)).
 
 **Big 2 ladder on the refitted chess-style scale: easy 1489, medium 1882, hard 2050, best bot 2995, random -750 (shown as 0). Keep this as the shared config for now?** (Task 68b, checkpoint)
 - Card sent 2026-12-02 (orchestrator chat). ANSWER: Brian, 2026-12-02: "it doesn't matter, decision is irrelevant without real player data. Just pick b for now" = keep it for now; revisit with real players' ratings.
