@@ -466,5 +466,246 @@
   ],
   "thread_hours": 4.15,
   "games": 38400,
-  "deals": 9600
+  "deals": 9600,
+  "final": {
+    "net": "runs/p6_net/selfplay-bao2-h88.pknn",
+    "session_deals": 265,
+    "random_rating": -750.0,
+    "luck_weight": 1.0,
+    "order_expected": [
+      "random",
+      "n88-t7.07",
+      "n88-t4.34",
+      "easy",
+      "n88-t2.66",
+      "medium",
+      "hard",
+      "n88-t1",
+      "n88"
+    ],
+    "order_fitted_luck_removed": [
+      "random",
+      "n88-t7.07",
+      "n88-t4.34",
+      "easy",
+      "medium",
+      "n88-t2.66",
+      "hard",
+      "n88-t1",
+      "n88"
+    ],
+    "order_fitted_per_deal": [
+      "random",
+      "n88-t7.07",
+      "n88-t4.34",
+      "n88-t2.66",
+      "easy",
+      "medium",
+      "n88-t1",
+      "hard",
+      "n88"
+    ],
+    "rungs": {
+      "random": {
+        "spec": "random",
+        "rating": -750.0,
+        "shown": 0.0,
+        "range95": [
+          -750.0,
+          -750.0
+        ],
+        "per_deal_elo": 953.8,
+        "seconds_per_game_seat_mean": 0.0
+      },
+      "n88-t7.07": {
+        "spec": "netprior:net=runs/p6_net/selfplay-bao2-h88.pknn,temperature=7.07",
+        "rating": 244.5,
+        "shown": 244.5,
+        "range95": [
+          152.4,
+          379.3
+        ],
+        "per_deal_elo": 1049.5,
+        "seconds_per_game_seat_mean": 0.0035
+      },
+      "n88-t4.34": {
+        "spec": "netprior:net=runs/p6_net/selfplay-bao2-h88.pknn,temperature=4.34",
+        "rating": 861.7,
+        "shown": 861.7,
+        "range95": [
+          766.4,
+          987.9
+        ],
+        "per_deal_elo": 1097.2,
+        "seconds_per_game_seat_mean": 0.0031
+      },
+      "easy": {
+        "spec": "greedy:structured=1,epsilon=0.1",
+        "rating": 1410.6,
+        "shown": 1410.6,
+        "range95": [
+          1287.1,
+          1554.4
+        ],
+        "per_deal_elo": 1163.3,
+        "seconds_per_game_seat_mean": 0.0
+      },
+      "medium": {
+        "spec": "qnet:temperature=1.0",
+        "rating": 1647.6,
+        "shown": 1647.6,
+        "range95": [
+          1441.4,
+          1804.1
+        ],
+        "per_deal_elo": 1200.0,
+        "seconds_per_game_seat_mean": 0.008
+      },
+      "n88-t2.66": {
+        "spec": "netprior:net=runs/p6_net/selfplay-bao2-h88.pknn,temperature=2.66",
+        "rating": 1677.4,
+        "shown": 1677.4,
+        "range95": [
+          1511.9,
+          1853.1
+        ],
+        "per_deal_elo": 1161.7,
+        "seconds_per_game_seat_mean": 0.0035
+      },
+      "hard": {
+        "spec": "ismcts:iterations=500",
+        "rating": 2311.2,
+        "shown": 2311.2,
+        "range95": [
+          2107.5,
+          2522.7
+        ],
+        "per_deal_elo": 1243.2,
+        "seconds_per_game_seat_mean": 0.0272
+      },
+      "n88-t1": {
+        "spec": "netprior:net=runs/p6_net/selfplay-bao2-h88.pknn,temperature=1",
+        "rating": 2753.6,
+        "shown": 2753.6,
+        "range95": [
+          2545.5,
+          3010.0
+        ],
+        "per_deal_elo": 1238.3,
+        "seconds_per_game_seat_mean": 0.0034
+      },
+      "n88": {
+        "spec": "netprior:net=runs/p6_net/selfplay-bao2-h88.pknn,temperature=0",
+        "rating": 3021.9,
+        "shown": 3021.9,
+        "range95": [
+          2779.1,
+          3295.4
+        ],
+        "per_deal_elo": 1261.8,
+        "seconds_per_game_seat_mean": 0.0022
+      }
+    },
+    "app_levels_proposed": {
+      "random": "random",
+      "easy": "n88-t4.34",
+      "medium": "easy",
+      "hard": "hard",
+      "expert": "n88"
+    },
+    "pairings": [
+      {
+        "a": "easy",
+        "b": "medium",
+        "deals": 250,
+        "thread_seconds": 17.1
+      },
+      {
+        "a": "easy",
+        "b": "n88-t2.66",
+        "deals": 250,
+        "thread_seconds": 5.1
+      },
+      {
+        "a": "easy",
+        "b": "n88-t4.34",
+        "deals": 250,
+        "thread_seconds": 5.9
+      },
+      {
+        "a": "easy",
+        "b": "n88-t7.07",
+        "deals": 250,
+        "thread_seconds": 5.9
+      },
+      {
+        "a": "hard",
+        "b": "medium",
+        "deals": 150,
+        "thread_seconds": 40.5
+      },
+      {
+        "a": "hard",
+        "b": "n88",
+        "deals": 150,
+        "thread_seconds": 33.9
+      },
+      {
+        "a": "hard",
+        "b": "n88-t1",
+        "deals": 150,
+        "thread_seconds": 34.7
+      },
+      {
+        "a": "hard",
+        "b": "n88-t2.66",
+        "deals": 150,
+        "thread_seconds": 38.0
+      },
+      {
+        "a": "medium",
+        "b": "n88-t1",
+        "deals": 250,
+        "thread_seconds": 27.3
+      },
+      {
+        "a": "medium",
+        "b": "n88-t2.66",
+        "deals": 250,
+        "thread_seconds": 27.5
+      },
+      {
+        "a": "n88-t2.66",
+        "b": "n88-t4.34",
+        "deals": 250,
+        "thread_seconds": 11.3
+      },
+      {
+        "a": "n88-t4.34",
+        "b": "n88-t7.07",
+        "deals": 250,
+        "thread_seconds": 12.8
+      },
+      {
+        "a": "n88-t4.34",
+        "b": "random",
+        "deals": 250,
+        "thread_seconds": 7.2
+      },
+      {
+        "a": "n88-t7.07",
+        "b": "random",
+        "deals": 250,
+        "thread_seconds": 8.9
+      },
+      {
+        "a": "n88",
+        "b": "n88-t1",
+        "deals": 250,
+        "thread_seconds": 7.9
+      }
+    ],
+    "games": 13400,
+    "deals": 3350
+  }
 }

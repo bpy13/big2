@@ -5,6 +5,13 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 
 ## Open
 
+**Big 2 app levels = random, easy (network tau 4.34), medium (old `easy`), hard (ISMCTS-500), expert (raw hour-88 network) at 0 / 862 / 1411 / 2311 / 3022; OK?** (Task 41, checkpoint)
+- What it is: the five difficulty levels the app offers, picked from the final ladder (job 961, today's rules, ratings from decisions, luck removed). Table and ranges: `docs/study-results/elo-ladder.md` section 6; data `runs/p6_ladder/ladder.json` under `final`.
+- Example: easy 862 [766, 988], medium 1411 [1287, 1554], hard 2311 [2108, 2523], expert 3022 [2779, 3295]; steps 862, 549, 900, 711. Phone time a move about 1 / 1 / 13 / 1 ms (estimated). Rungs left as mining bands: tau 7.07 (245), old `medium` (1648), tau 2.66 (1677), tau 1 (2754).
+- Why it matters: Task 45 builds the app engine on these settings, and Dou Dizhu, 13 cards and hk-games copy the shape. The old `medium` (qnet) is dropped from the levels because it sits level with tau 2.66 and is not in an even step.
+- Options: (a) these five (default). (b) `hard` = network tau 1 (2754): steps 862, 549, 1343, 268, so `hard` is no longer a search. (c) another set; name the rungs.
+- Default: (a).
+
 **Big 2 ladder on the refitted chess-style scale: easy 1489, medium 1882, hard 2050, best bot 2995, random -750 (shown as 0). Keep this as the shared config for now?** (Task 68b, checkpoint)
 - Card sent 2026-12-02 (orchestrator chat). ANSWER: Brian, 2026-12-02: "it doesn't matter, decision is irrelevant without real player data. Just pick b for now" = keep it for now; revisit with real players' ratings.
 - What it is: the refit with your answers: the whole luck term at every table, random fixed at -750 in all four games, a win = more luck-adjusted points over a 265-deal session (400 points = 10 : 1 over a session, 53 % on one deal, 84 % over 150 deals), best bot not pinned, the app shows max(0, rating). Option (b) as you picked; (a) (random -2000, 470 deals) puts `medium` at 1506 and `easy` at 981 instead. Table, ranges and graph: `docs/study-results/grading-template.md` §7, `docs/img/chess-rating/ladder.png`; decision 0016.

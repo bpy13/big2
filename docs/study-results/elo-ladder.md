@@ -191,3 +191,44 @@ far wider than the bots' measured strengths.
 Pilot ladder (not a result): `random` 961, `net-t4.34` 1102, `easy` 1166, `medium` 1200,
 `hard`(100) 1206, `expert`(300) 1236, `net-t1` 1250, `net` 1255; strict order; every ladder
 gap within ±25 after sizing.
+
+## 6. Final ladder with the hour-88 network on top (Task 41)
+
+Job 961 (cpu, `experiments/elo_ladder.py top`, 13,400 games on 3,350 deals) replayed the ladder
+under today's rules (the 包 rule, 2026-12-01) with the hour-88 network (`runs/p6_net/selfplay-bao2-h88.pknn`)
+as the top rung. Each rung plays the rung one and two above it (250 deals, `hard` 150). Ratings come
+from decisions (luck removed, weight 1), on the chess-style scale of decision 0016: `random` fixed at
+-750, 265-deal session; the per-deal fit below is only an ordering check. Result file:
+`runs/p6_ladder_top/top.json`, copied under `final` in `runs/p6_ladder/ladder.json`.
+The old ISMCTS-10,000 `expert` was left out of this replay (about 7 thread-hours; it is no longer an app level).
+
+| Rung | Setting | Rating | 95 % range | Gap to rung below | Per-deal fit | App level |
+|---|---|---|---|---|---|---|
+| random | `random` | -750 (shows 0) | fixed | | 954 | `random` |
+| n88-t7.07 | network prior, tau 7.07 | 245 | [152, 379] | 995 | 1050 | mining band |
+| n88-t4.34 | network prior, tau 4.34 | 862 | [766, 988] | 617 | 1097 | `easy` |
+| easy | greedy structured, epsilon 0.1 | 1411 | [1287, 1554] | 549 | 1163 | `medium` |
+| medium | qnet, tau 1 | 1648 | [1441, 1804] | 237 | 1200 | mining band |
+| n88-t2.66 | network prior, tau 2.66 | 1677 | [1512, 1853] | 29 | 1162 | mining band |
+| hard | ISMCTS-500 | 2311 | [2108, 2523] | 634 | 1243 | `hard` |
+| n88-t1 | network prior, tau 1 | 2754 | [2546, 3010] | 443 | 1238 | mining band |
+| n88 | raw network (the expert) | 3022 | [2779, 3295] | 268 | 1262 | `expert` |
+
+Gaps are differences of the ratings; `medium` and n88-t2.66 (29 apart) overlap completely.
+Order check: the luck-removed ratings put `medium` below n88-t2.66 (the plan expected the reverse), and
+the per-deal fit puts n88-t1 above `hard` (the luck-removed ratings agree); every swap sits inside the ranges.
+
+**Proposed five app levels** (steps 862, 549, 900, 711; near-equal within the noise of the ranges):
+
+| Level | Setting | Rating | Range | Phone ms a move (estimated) |
+|---|---|---|---|---|
+| random | `random` | 0 shown (-750) | fixed | under 1 |
+| easy | network prior, tau 4.34 | 862 | [766, 988] | about 1.4 |
+| medium | greedy structured, epsilon 0.1 | 1411 | [1287, 1554] | under 1 |
+| hard | ISMCTS-500 | 2311 | [2108, 2523] | about 13 |
+| expert | raw hour-88 network | 3022 | [2779, 3295] | about 1 |
+
+Phone ms a move is estimated: native seconds a game seat from `top.json` divided by about 15
+decisions, times 7 (the factor that turns the raw network's 0.15 ms native into the 1 ms of Task 39's
+phone estimate). Task 45's own timing replaces it. `medium` is no longer anchored at 1200 (decision 0008:
+decision-based ratings). Unused rungs stay as mining bands: tau 7.07, qnet `medium`, tau 2.66, tau 1.
