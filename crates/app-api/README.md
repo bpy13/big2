@@ -10,12 +10,56 @@ Every response carries `"api": 0`. Every error is
 The engine returns keys and numbers only, never display text: cards are ids such as `"3d"`,
 combinations are `combo.*`, actions `action.*`, reasons `reason.*`, events `event.*`.
 
-## Optional contract fields not emitted yet
+## Optional contract fields
 
-`quality` (on `Hint` and `ReviewItem`), `interval` (on `ReviewItem` and `Grade`) and the `unclear`
-grade are optional fields of the contract (`docs/engine-interface.md` in hk-games). This crate
-does not emit them yet, so the app treats a missing `quality` or `interval` as "no information"
-and never sees `unclear`. `API_VERSION` (in `shapes.rs`, now `0`) is the `"api"` number in every response.
+`quality` is emitted on `Hint`, `ReviewItem` and `Grade` since plan Task 45 (see "The reference"
+below). `interval` (on `ReviewItem` and `Grade`) and the `unclear` grade are optional fields of the
+contract (`docs/engine-interface.md` in hk-games) that this crate does not emit: the app treats a
+missing `interval` as "no information" and never sees `unclear`; `loss_se` (below) is the error bar
+instead. `API_VERSION` (in `shapes.rs`, now `0`) is the `"api"` number in every response.
+
+## The reference: one search for hint, review and grade (plan Task 45)
+
+Hint, review and grade ask the same reference (`solver::judge`), so they agree (hk-games D139,
+D163; big2 decision 0009):
+
+- **Search.** PUCT at 2,000 simulations on the hour-88 self-play network (the network `expert`
+  plays), `c_puct` 2.5, one thread, no rollouts. Hidden cards: drawn from 2,048 candidate deals
+  weighed by the belief network when the app has loaded it (`load_belief`) and the position has a
+  history; otherwise uniform deals minus those the rules exclude (the rules mask).
+- **Exact endgame.** With at most 12 cards hidden from the player and at most 10 in all hands,
+  every deal of the hidden cards is solved instead (weighed the same way): every move's value with
+  no sampling error (`quality.exact: true`, `loss_se: 0`, `numbers.deals`).
+- **Two searches per graded decision.** A free search finds the best move and values the others;
+  when the move played is another move, a second search with the root fixed to it values that
+  move with the same seed. `loss` = best's expected score minus the played move's, `loss_se` =
+  the two standard errors combined (`hypot`). When the played move is the best, the time kept for
+  its own search goes to a second free search, merged into the first. (Task 42's offline grading
+  ran one search per candidate move; the app keeps it to two.)
+- **Trivial.** `trivial` is `"forced"` (one legal move: no search, grade `best`, `loss` 0),
+  `"flat"` (every legal move was valued and none loses 0.2 points or more outside its 95 % range;
+  Task 42's rule, Task 43's trivial flag) or `null`. A trivial decision keeps its grade word; the
+  app leaves it out of accuracy and scores (Task 43).
+- **Budget.** `budget_ms` is a hard stop for the whole call, belief setup and exact endgame
+  included (the clock is read every 16 simulations and before every deal of the exact endgame).
+  The free search gets half the time when a second search may follow. `0` = no limit (both
+  searches run their 2,000 simulations).
+- **`quality`** = `{"reference": true, "exact": false, "stopped": false, "graded": true}`.
+  `stopped`: the budget cut a search short. `graded: false`: it was cut before its word was
+  trustworthy, so the app shows "not graded" instead of a word. A stopped result is graded only
+  when each search ran at least 200 simulations and the grade word is the same at both ends of the
+  loss's 95 % range (`loss` ± 1.96 `loss_se`); when the played move is the best (or for a hint),
+  when every other valued move's loss range lies above 0. A result that was not stopped is always
+  graded. Same shape as doudizhu Task 45b.
+- **Run it in the background.** A full reference grade takes a median 0.22 s natively and 0.73 s in Node per
+  decision (phone 2.2 s median, 6 s p95, estimated; "Measured timings" below). The app reviews a deal one
+  decision at a time (`review_decision`) as the deal goes or right after, and starts a hint at the
+  start of the player's turn; to cancel, it stops asking (or terminates its worker) and keeps the
+  answers it has.
+
+Native and WebAssembly runs draw different random numbers (`SmallRng` differs between 64-bit and
+wasm32), so one position can get a different word near a line on the two builds; that is the
+search's own noise, which `loss_se` understates (it counts only the visits' spread).
 
 ## Build and test
 
@@ -26,6 +70,13 @@ cargo clippy -p big2-app-api --all-targets -- -D warnings
 wasm-pack build crates/app-api --target web --release                   # -> crates/app-api/pkg (gitignored)
 wasm-pack build crates/app-api --target nodejs --release --out-dir <dir>  # for a Node smoke run
 ```
+
+On this PC the wasm build needs rustup's toolchain first on `PATH` (`$env:Path =
+"$HOME\.cargo\bin;" + $env:Path`): the `big2` conda env's `rustc` has no `wasm32` standard library.
+
+Timing on real decisions (Task 45): `cargo run -p big2-app-api --release --example app_timing --
+positions 300 1001 <file>`, then `run` natively and `experiments/app_timing.mjs` in Node (queue
+script `experiments/app_timing_job.ps1`).
 
 The WebAssembly class is `Big2Api` (`new Big2Api()`); its methods are the calls below with
 the same names. Strings in, strings out; `seat`, `budget_ms` and `iterations` are plain
@@ -44,6 +95,8 @@ numbers. Native Rust uses `big2_app_api::Api` with the same methods.
 | `hint(game_id, seat, budget_ms)` | seat must be to move | `Hint` |
 | `hint_with_iterations(game_id, seat, budget_ms, iterations)` | as `hint` | `Hint` with an explicit simulation count (measurements, drills) |
 | `review(game_id, seat, budget_ms)` | — | `{items: [ReviewItem], seat, budget_used_ms}` |
+| `review_decision(game_id, turn, budget_ms)` | `turn` indexes `history` | one `ReviewItem` plus `budget_used_ms`, with the whole budget (`error.bad_turn` past the history) |
+| `load_belief(bytes)` | the bytes of `models/big2-belief.pknn` (a `Uint8Array` in JavaScript) | `{}`, or `error.bad_network`; from then on the reference weighs hidden cards by the history |
 | `grade(position, action, budget_ms)` | `Position`, `Action` | `Grade` |
 | `snapshot(game_id)` | — | `Position` |
 | `restore(position)` | `Position` | `{game_id}` |
@@ -52,9 +105,12 @@ numbers. Native Rust uses `big2_app_api::Api` with the same methods.
 Two shapes differ from the contract's table because every response must be an object with
 `api`: `legal_actions` wraps the list in `{actions}` and `review` wraps it in `{items}`.
 
-`budget_ms` is a ceiling in milliseconds; `0` means no limit. ISMCTS checks the clock every
-64 simulations; the review passes it to PIMC as `PimcConfig.time_limit`, which the engine checks between sampled deals. Every search runs
-with one thread (the engine's `threads = 1` path), so nothing here needs a thread pool.
+`budget_ms` is a ceiling in milliseconds; `0` means no limit. ISMCTS (`hard`) checks the clock
+every 64 simulations; the reference's hard stop is above. Every search runs with one thread (the
+engine's `threads = 1` path), so nothing here needs a thread pool.
+
+The belief network (`models/big2-belief.pknn`, 0.95 MB) is not embedded: the app fetches it
+when it first needs a hint, review or grade and passes it to `load_belief` once per `Big2Api`.
 
 ### Randomness
 
@@ -173,13 +229,16 @@ never an opening position. A bad start or a history that does not replay is
 
 ### Hint
 
-Top 3 moves, best first (ISMCTS, up to 20,000 simulations within the budget).
+Top 3 moves, best first (the reference's free search, 2,000 simulations within the budget; most
+visited first). `loss` and `loss_se` compare each move with the first; `trivial` and `quality`
+are the decision's (see "The reference").
 
 ```json
-{ "api": 0, "seat": 0, "simulations": 20000, "budget_used_ms": 258,
+{ "api": 0, "seat": 0, "simulations": 2000, "budget_used_ms": 258,
+  "trivial": null, "quality": { "reference": true, "exact": false, "stopped": false, "graded": true },
   "moves": [
-    { "action": Action, "score": 2.27, "win_rate": 0.293,
-      "numbers": { "cards_left_after": 11, "visits": 19538, "share": 0.977, "score_ci95": 0.15, "win_ci95": 0.006 },
+    { "action": Action, "score": 2.27, "win_rate": 0.293, "loss": 0.0, "loss_se": 0.0,
+      "numbers": { "cards_left_after": 11, "visits": 1938, "share": 0.969, "score_ci95": 0.15, "win_ci95": 0.006 },
       "reasons": [ { "key": "reason.cards_left", "args": { "cards_left": 11 } },
                    { "key": "reason.sheds_weakest", "args": { "card": "3d" } },
                    { "key": "reason.score_margin", "args": { "points": 4.89 } } ] } ] }
@@ -195,33 +254,40 @@ One per decision the seat has made so far (the review may run before the deal en
 
 ```json
 { "turn": 3, "player": 0, "played": Action, "best": Action,
-  "loss": 1.2, "grade": "inaccuracy",
+  "loss": 1.2, "loss_se": 0.31, "grade": "inaccuracy", "trivial": null,
+  "quality": { "reference": true, "exact": false, "stopped": false, "graded": true },
   "reasons": [ "..." ], "best_reasons": [ "..." ],
   "numbers": { "played_score": -6.6, "best_score": -5.4, "played_win_rate": 0.05, "best_win_rate": 0.06,
-               "deals": 300, "simulations": 900 } }
+               "simulations": 2000, "played_simulations": 2000 } }
 ```
 
 `turn` indexes `history`. `reasons` explain the move played (position facts, plus
 `reason.score_loss` and the causes of "Causes and merits" when it lost points);
-`best_reasons` explain the best move (position facts plus its merits). The review
-uses PIMC (up to 300 sampled deals per decision, every legal move played in each), so the
-played move gets as many simulations as the best one. A forced move (one legal action) gets
-`grade: "best"`, `loss: 0`, `reasons: [reason.forced]`, empty `numbers` and no search. The
-budget is shared equally among the decisions still to review.
+`best_reasons` explain the best move (position facts plus its merits). The review uses the
+reference (above): `simulations` is the free search's count, `played_simulations` the played
+move's own search (0 when it was the best), `deals` (exact endgame only) the deals solved. A
+forced move (one legal action) gets `grade: "best"`, `loss: 0`, `trivial: "forced"`,
+`reasons: [reason.forced]`, empty `numbers` and no search. In `review` the budget is shared
+equally among the decisions still to review; `review_decision` gives one decision the whole
+budget.
 
 ### Grade
 
 ```json
-{ "api": 0, "seat": 0, "grade": "good", "loss": 0.4, "best": Action,
+{ "api": 0, "seat": 0, "played": Action, "grade": "good", "loss": 0.4, "loss_se": 0.28, "best": Action,
+  "trivial": null, "quality": { "reference": true, "exact": false, "stopped": false, "graded": true },
   "reasons": [ "..." ], "best_reasons": [ "..." ],
-  "numbers": { "played_score": 1.9, "best_score": 2.3, "played_win_rate": 0.27, "best_win_rate": 0.29, "simulations": 20000 },
+  "numbers": { "played_score": 1.9, "best_score": 2.3, "played_win_rate": 0.27, "best_win_rate": 0.29,
+               "simulations": 2000, "played_simulations": 2000 },
   "budget_used_ms": 310 }
 ```
 
-`grade` runs the hint search (ISMCTS, 20,000 simulations within the budget) on the position
-and compares `action` with the solver's first choice; `reasons` and `best_reasons` carry the
-causes and merits as in the review. An illegal `action` is
-`error.illegal_action`. The position is not registered as a game.
+`grade` asks the reference (above) about the position and compares `action` with its best
+move, the same fields as a review item; `reasons` and `best_reasons` carry the causes and
+merits as in the review. A position with a history (a snapshot of a game) weighs the hidden
+cards by it once the belief network is loaded; a drill position without history uses the
+rules mask. An illegal `action` is `error.illegal_action`. The position is not registered as a
+game.
 
 ## Grade thresholds
 
@@ -246,17 +312,25 @@ may be noise.
 
 ## Bot levels
 
-| Level | What it plays |
-|---|---|
-| `random` | a uniformly random legal move |
-| `easy` | `StructuredGreedy` (greedy play that keeps the hand's best decomposition into combinations), with 10% random moves (`epsilon = 0.1`) |
-| `medium` | `QNetPolicy`, temperature 1.0: the trained network `models/big2-qnet-duty.pknn` (1.16 MB), embedded with `include_bytes!` and parsed once on the first `medium` move; no search |
-| `hard` | ISMCTS, 500 simulations (so `expert` is clearly stronger: +1.02 ± 0.40 points per deal) |
-| `expert` | ISMCTS, 10,000 simulations |
+Plan Task 41's option (a), from the final ladder (job 961, today's rules, luck-removed
+ratings; `docs/study-results/elo-ladder.md` §6); Brian, 2026-12-07: "big2 (a) is fine". The table
+is `solver::LEVELS`, one line per level.
 
-`hard` and `expert` use one thread, the greedy rollout policy with 10% noise, and stop early at
-`budget_ms`. `easy` and `medium` ignore `budget_ms` (they answer in well under a millisecond). All levels draw their
-randomness from the decision seed, so a snapshot restored later continues identically.
+| Level | Rating | What it plays |
+|---|---|---|
+| `random` | 0 | a uniformly random legal move |
+| `easy` | 862 | the self-play network's prior raised to 1 / 4.34 and sampled (temperature 4.34), no search |
+| `medium` | 1411 | `StructuredGreedy` (greedy play that keeps the hand's best decomposition into combinations), with 10% random moves (`epsilon = 0.1`); the old `easy` |
+| `hard` | 2311 | ISMCTS, 500 simulations, one thread, greedy rollouts with 10% noise; stops early at `budget_ms` |
+| `expert` | 3022 | the self-play network's top move, no search (Task 39's verdict: search below 2,000 simulations gains nothing measurable) |
+
+The network is `models/big2-selfplay.pknn`: the hour-88 network of the 包-rules self-play run
+(`runs/selfplay_bao2/hour_88.pt`, Brian 2026-12-05), exported with `big2 rl export` (int8
+weights with f16 scales, 1,173,982 bytes), embedded with `include_bytes!` and parsed once on
+first use. It replaced the Q-network of the old `medium` (`models/big2-qnet-duty.pknn`, no longer
+embedded). Only `hard` reads `budget_ms`; the others answer in about a millisecond or less. All
+levels draw their randomness from the decision seed, so a snapshot restored later continues
+identically.
 
 ## Reason keys
 
@@ -328,11 +402,42 @@ call on the 200 graded drill decisions took 3.9 ms (release build), well inside 
 | `error.game_over` | acting, hinting or asking a bot after the deal ended |
 | `error.not_your_turn` | `hint` for a seat that is not to move |
 | `error.bad_position` | a `Position` that cannot be rebuilt |
+| `error.bad_turn` | `review_decision` for a turn past the history |
+| `error.bad_network` | `load_belief` with bytes that are not a belief network |
 
 ## Measured timings
 
-Release builds, one thread, opening position of seed 100, Windows 11 desktop
-(2026-10-28). WebAssembly: `wasm-pack --release` with `wasm-opt -O`, Node 22.
+**Plan Task 45 (2026-12-06), the current engine.** 300 real decisions with a choice: one per
+game from games of `expert`, `hard`, `medium` and `easy` seats (positions seed 1001), the move
+played there graded with the belief network loaded. Release builds, one thread, Windows 11
+desktop beside other queue jobs (queue job 980); Node 20 WebAssembly from `wasm-pack --release`.
+Phone = 3 x Node, assumed (Task 39; no phone timing yet). Raw rows: `runs/p6_app45/` (not committed);
+summary: `python experiments/app_timing_report.py runs/p6_app45`.
+
+| Call | Native | Node | Phone (estimated) |
+|---|---|---|---|
+| `bot_action` `expert`, median / p95 | 0.12 / 0.23 ms | 0.31 / 0.71 ms | 0.9 / 2.1 ms |
+| full `grade` (no budget), median / p95 / mean, per non-trivial decision | 222 / 564 / 257 ms | 728 / 2,004 / 848 ms | 2.2 / 6.0 / 2.5 s |
+
+A deal's review for one seat is about 15 s on the phone (estimated: mean 2.5 s for each of
+about 6 decisions with a choice; Task 42 found 46 % of decisions forced).
+
+`grade` under a budget (Node; the time as a multiple of the budget; graded = share of the
+non-trivial decisions whose word was shown; "differs" = graded words unlike the same build's
+full grade):
+
+| Node budget | Phone budget | wall median / p99 / max | stopped | graded | differs |
+|---|---|---|---|---|---|
+| 200 ms | 600 ms | 1.01 / 1.08 / 1.11 | 87 % | 47 % | 3 of 131 |
+| 500 ms | 1,500 ms | 1.00 / 1.02 / 1.13 | 75 % | 56 % | 4 of 156 |
+| 1,000 ms | 3,000 ms | 0.78 / 1.01 / 1.01 | 36 % | 77 % | 0 of 213 |
+
+Of the 300 decisions, 22 were flat and 11 were answered exactly (Node build).
+
+The `.wasm` is 1,719,985 bytes (1.7 MB) before gzip (2026-12-06). It was 1,572,286 bytes with the Q-network embedded for the old `medium`.
+
+**Earlier timings (2026-10-28 and 10-30, the ISMCTS hint and PIMC review that Task 45 replaced).**
+Opening position of seed 100, Node 22.
 
 | Call | Native | WebAssembly (Node) |
 |---|---|---|
@@ -340,8 +445,6 @@ Release builds, one thread, opening position of seed 100, Windows 11 desktop
 | `hint`, 20,000 simulations | 318 ms | 258 ms |
 | `bot_action` expert (10,000) | 152 ms | 113 ms |
 | `review`, 300 deals per decision | 16 decisions: 141 ms | 11 decisions: 25 ms |
-
-The `.wasm` of the web target is 1,572,286 bytes (1.5 MB) before gzip (2026-10-30). It was 350,977 bytes (343 KB) before the 1.16 MB network was embedded for `medium`.
 
 Per-move time of the new levels in WebAssembly (Node 22, one 25-move and one 22-move game, seed 11, 2026-10-30): `easy` mean 0.10 ms, first move 2.1 ms; `medium` mean 0.54 ms, first move 7.9 ms (the first move parses the network).
 

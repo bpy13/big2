@@ -37,6 +37,10 @@ web/playwright-report/
 !/models/big2-distilled-duty.pt
 # The distilled duty-on network exported for the Rust engine (big2 rl export; ladder level "medium")
 !/models/big2-qnet-duty.pknn
+# The app's networks (crates/app-api, plan Task 45): the hour-88 self-play network (embedded;
+# expert, hint, review, grade) and the belief network (loaded by the app on demand)
+!/models/big2-selfplay.pknn
+!/models/big2-belief.pknn
 
 # Frozen code snapshots that long training jobs run from
 /.worktrees/

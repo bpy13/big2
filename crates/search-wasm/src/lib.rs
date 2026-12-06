@@ -256,6 +256,7 @@ impl Harness {
                     threshold: number(&words, 1)?,
                     max_cards: number(&words, 2)?,
                     max_nodes: number(&words, 3)?,
+                    deadline: None,
                 };
                 vec![endgame_row(&parse_position(&words[4..])?, &cfg)]
             }
@@ -379,6 +380,7 @@ impl Harness {
                 threshold,
                 max_cards: 10,
                 max_nodes: 1_000_000,
+                deadline: None,
             };
             let w = Mutex::new(fresh);
             let offset = w.lock().unwrap().log_lik(state);
@@ -499,6 +501,7 @@ impl Harness {
             threshold,
             max_cards: 10,
             max_nodes: 1_000_000,
+            deadline: None,
         };
         let t = Instant::now();
         let w = Mutex::new(today);

@@ -906,6 +906,7 @@ fn analyze<'py>(
                 threshold,
                 max_cards: infoset_max_cards,
                 max_nodes: infoset_max_nodes,
+                deadline: None,
             };
             let r = py.detach(|| match (&rules_mask, &net_prior) {
                 _ if history.is_some() => {

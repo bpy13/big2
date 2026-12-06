@@ -11,42 +11,30 @@ use crate::shapes::{
     CurrentPlayJson, Event, GameConfig, PositionJson, Reason, StartJson, TurnJson, API_VERSION,
 };
 use crate::solver::{
-    bot_iterations, grade_for, ismcts_analysis, pimc_budgeted, HINT_ITERATIONS, REVIEW_DEALS,
+    bot_move, grade_for, judge, loss_of, Judgement, LEVELS, REFERENCE_SIMULATIONS,
 };
-use big2_big2::bots::StructuredGreedy;
-use big2_big2::qnet::{QNet, QNetPolicy};
-use big2_big2::{Action, RuleSet, State, NUM_PLAYERS};
-use big2_games::{Game, Policy};
-use big2_search::{Analysis, MoveStats};
-use rand::{Rng, SeedableRng};
+use big2_big2::belief_net::BeliefNet;
+use big2_big2::{Action, RuleSet, Scoring, State, NUM_PLAYERS};
+use big2_games::Game;
+use big2_search::MoveStats;
+use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 use std::time::Duration;
 use web_time::Instant;
 
-/// Bot levels, weakest first (`GameMeta.bot_levels`).
-pub const BOT_LEVELS: [&str; 5] = ["random", "easy", "medium", "hard", "expert"];
-
-/// The `easy` bot is the structured greedy policy with this much random play.
-const EASY_EPSILON: f64 = 0.1;
-
-/// Softmax temperature of the `medium` bot's network policy.
-const MEDIUM_TEMPERATURE: f64 = 1.0;
-
-/// The `medium` network, embedded because WebAssembly has no file I/O.
-static QNET_BYTES: &[u8] = include_bytes!("../../../models/big2-qnet-duty.pknn");
-
-/// The network is parsed once, on the first `medium` move, and shared by all games.
-fn qnet() -> Arc<QNet> {
-    static NET: OnceLock<Arc<QNet>> = OnceLock::new();
-    NET.get_or_init(|| {
-        Arc::new(QNet::from_bytes(QNET_BYTES).expect("the embedded network is valid"))
-    })
-    .clone()
-}
+/// Bot levels, weakest first (`GameMeta.bot_levels`); what each plays is
+/// [`crate::solver::LEVELS`].
+pub const BOT_LEVELS: [&str; 5] = [
+    LEVELS[0].0,
+    LEVELS[1].0,
+    LEVELS[2].0,
+    LEVELS[3].0,
+    LEVELS[4].0,
+];
 
 /// Where a game started: a full deal, or a mid-game position (a drill).
 #[derive(Clone, Debug)]
@@ -144,13 +132,9 @@ impl GameEntry {
         Ok(out)
     }
 
-    /// A seeded generator for the decision at this point of the game: the same
-    /// position always draws the same numbers, so a restored game continues
-    /// exactly as the original would have.
-    fn rng(&self, salt: u64) -> ChaCha8Rng {
-        ChaCha8Rng::seed_from_u64(self.decision_seed(salt))
-    }
-
+    /// A seed for the decision at this point of the game: the same position always
+    /// draws the same numbers, so a restored game continues exactly as the original
+    /// would have.
     fn decision_seed(&self, salt: u64) -> u64 {
         self.seed
             .wrapping_mul(0x9E37_79B9_7F4A_7C15)
@@ -165,6 +149,8 @@ impl GameEntry {
 pub struct Api {
     games: HashMap<String, GameEntry>,
     next_id: u64,
+    /// The belief network once the app has loaded it ([`Api::load_belief`]).
+    belief: Option<Arc<BeliefNet>>,
 }
 
 /// Serializes a successful result with `"api": 0`, or the error.
@@ -193,6 +179,10 @@ fn check_seat(seat: usize) -> ApiResult<()> {
 
 fn budget(ms: u32) -> Option<Duration> {
     (ms > 0).then(|| Duration::from_millis(u64::from(ms)))
+}
+
+fn deadline(start: Instant, ms: u32) -> Option<Instant> {
+    budget(ms).map(|b| start + b)
 }
 
 fn elapsed_ms(start: Instant) -> u64 {
@@ -324,44 +314,51 @@ impl Api {
         if legal.is_empty() {
             return Err(ApiError::new("error.game_over", "the deal is already over"));
         }
-        let level_index = BOT_LEVELS.iter().position(|l| *l == level).ok_or_else(|| {
+        let unknown = || {
             ApiError::new(
                 "error.unknown_level",
                 format!("unknown bot level {level:?}"),
             )
-        })? as u64;
-        let start = Instant::now();
-        let action = match level {
-            "random" => legal[g.rng(level_index).gen_range(0..legal.len() as u32) as usize],
-            "easy" => StructuredGreedy {
-                epsilon: EASY_EPSILON,
-                ..StructuredGreedy::default()
-            }
-            .choose(&g.state, &legal, &mut g.rng(level_index)),
-            "medium" => QNetPolicy {
-                net: qnet(),
-                temperature: MEDIUM_TEMPERATURE,
-            }
-            .choose(&g.state, &legal, &mut g.rng(level_index)),
-            _ => {
-                let iterations = bot_iterations(level).expect("a search level");
-                ismcts_analysis(
-                    &g.state,
-                    iterations,
-                    budget(budget_ms),
-                    g.decision_seed(level_index),
-                )
-                .best()
-            }
         };
+        let what = crate::solver::level(level).ok_or_else(unknown)?;
+        let level_index = BOT_LEVELS
+            .iter()
+            .position(|l| *l == level)
+            .ok_or_else(unknown)? as u64;
+        let start = Instant::now();
+        let action = bot_move(
+            &g.state,
+            &legal,
+            what,
+            budget(budget_ms),
+            g.decision_seed(level_index),
+        );
         let mut v = to_value(&action_to_json(action));
         v["budget_used_ms"] = json!(elapsed_ms(start));
         Ok(v)
     }
 
+    /// Loads the belief network (`models/big2-belief.pknn`, the bytes of the file) so
+    /// hint, review and grade weigh the hidden cards by the play history. Until then
+    /// they use the rules alone. Returns `{}` or `error.bad_network`.
+    pub fn load_belief(&mut self, bytes: &[u8]) -> String {
+        respond(match BeliefNet::from_bytes(bytes) {
+            Ok(net) => {
+                self.belief = Some(Arc::new(net));
+                Ok(json!({}))
+            }
+            Err(e) => Err(ApiError::new("error.bad_network", e)),
+        })
+    }
+
+    /// Whether [`Api::load_belief`] has succeeded.
+    pub fn has_belief(&self) -> bool {
+        self.belief.is_some()
+    }
+
     /// `Hint` (§5) for `seat`, who must be the player to act.
     pub fn hint(&self, game_id: &str, seat: usize, budget_ms: u32) -> String {
-        respond(self.hint_inner(game_id, seat, budget_ms, HINT_ITERATIONS))
+        respond(self.hint_inner(game_id, seat, budget_ms, REFERENCE_SIMULATIONS))
     }
 
     /// [`Api::hint`] with an explicit simulation count (for measurements).
@@ -386,24 +383,77 @@ impl Api {
         let g = self.game(game_id)?;
         must_be_to_move(&g.state, seat)?;
         let start = Instant::now();
-        let analysis = ismcts_analysis(
+        let j = judge(
             &g.state,
+            None,
             iterations,
-            budget(budget_ms),
+            deadline(start, budget_ms),
             g.decision_seed(0xA1),
+            self.belief.as_deref(),
         );
         let legal = g.state.legal_actions_vec();
-        let moves: Vec<Value> = analysis
-            .top(3)
+        let moves: Vec<Value> = j
+            .analysis
+            .moves
             .iter()
-            .map(|m| move_json(&g.state, &legal, m, &analysis))
+            .take(3)
+            .map(|m| move_json(&g.state, &legal, m, &j))
             .collect();
         Ok(json!({
             "seat": seat,
             "moves": moves,
-            "simulations": analysis.simulations,
+            "simulations": j.analysis.simulations,
+            "trivial": j.trivial,
+            "quality": quality(&j),
             "budget_used_ms": elapsed_ms(start),
         }))
+    }
+
+    /// One `ReviewItem` (§5): the decision at history index `turn`, with the whole
+    /// `budget_ms`. The app reviews a deal one decision at a time with this call (in
+    /// the background, as the deal goes), so it can stop between decisions.
+    pub fn review_decision(&self, game_id: &str, turn: usize, budget_ms: u32) -> String {
+        respond((|| {
+            let g = self.game(game_id)?;
+            let start = Instant::now();
+            let mut s = g.start.state(*g.state.rules())?;
+            let history = g.state.history();
+            let Some(t) = history.get(turn) else {
+                return Err(ApiError::new(
+                    "error.bad_turn",
+                    format!("no turn {turn}: the history has {} actions", history.len()),
+                ));
+            };
+            for h in &history[..turn] {
+                s.apply(h.action);
+            }
+            let mut item = self.review_item(g, turn, &s, t.action, deadline(start, budget_ms));
+            item["budget_used_ms"] = json!(elapsed_ms(start));
+            Ok(item)
+        })())
+    }
+
+    /// The review of one decision: the state before it and the move played.
+    fn review_item(
+        &self,
+        g: &GameEntry,
+        turn: usize,
+        state: &State,
+        played: Action,
+        deadline: Option<Instant>,
+    ) -> Value {
+        let j = judge(
+            state,
+            Some(played),
+            REFERENCE_SIMULATIONS,
+            deadline,
+            g.seed.wrapping_add(turn as u64),
+            self.belief.as_deref(),
+        );
+        let mut item = judgement_json(state, played, &j);
+        item["turn"] = json!(turn);
+        item["player"] = json!(state.current_player());
+        item
     }
 
     /// `{items: [ReviewItem]}` (§5): one item per decision `seat` has made so far,
@@ -422,68 +472,18 @@ impl Api {
             .iter()
             .filter(|(_, s, _)| s.legal_actions_vec().len() > 1)
             .count() as u32;
-        let scoring = g.state.rules().scoring;
         let mut items = Vec::with_capacity(decisions.len());
         for (turn, state, played) in &decisions {
-            let legal = state.legal_actions_vec();
-            if legal.len() == 1 {
-                let played_json = to_value(&action_to_json(*played));
-                items.push(json!({
-                    "turn": turn,
-                    "player": seat,
-                    "played": played_json,
-                    "best": played_json,
-                    "loss": 0.0,
-                    "grade": "best",
-                    "reasons": [Reason::new("reason.forced")],
-                    "numbers": {},
-                }));
-                continue;
-            }
             // Share the remaining time equally among the decisions still to review.
-            let item_deadline = deadline.map(|d| {
+            let forced = state.legal_actions_vec().len() == 1;
+            let item_deadline = deadline.filter(|_| !forced).map(|d| {
                 let left = d.saturating_duration_since(Instant::now());
                 Instant::now() + left / open.max(1)
             });
-            open -= 1;
-            let analysis = pimc_budgeted(
-                state,
-                REVIEW_DEALS,
-                item_deadline,
-                g.seed.wrapping_add(*turn as u64),
-            );
-            let best = &analysis.moves[0];
-            let mine = analysis
-                .moves
-                .iter()
-                .find(|m| m.action == *played)
-                .expect("the played move was legal");
-            let loss = (best.mean_score - mine.mean_score).max(0.0);
-            let is_best = best.action == *played;
-            let (causes, merits) = contrast_reasons(state, *played, best.action);
-            let mut reasons = position_reasons(state, *played, &legal);
-            reasons.extend(solver_reasons(mine, best, analysis.moves.get(1)));
-            reasons.extend(causes);
-            let mut best_reasons = position_reasons(state, best.action, &legal);
-            best_reasons.extend(merits);
-            items.push(json!({
-                "turn": turn,
-                "player": seat,
-                "played": action_to_json(*played),
-                "best": action_to_json(best.action),
-                "loss": round2(loss),
-                "grade": grade_for(is_best, loss, scoring),
-                "reasons": reasons,
-                "best_reasons": best_reasons,
-                "numbers": {
-                    "played_score": round2(mine.mean_score),
-                    "best_score": round2(best.mean_score),
-                    "played_win_rate": round3(mine.win_rate),
-                    "best_win_rate": round3(best.win_rate),
-                    "deals": mine.visits,
-                    "simulations": analysis.simulations,
-                },
-            }));
+            if !forced {
+                open -= 1;
+            }
+            items.push(self.review_item(g, *turn, state, *played, item_deadline));
         }
         Ok(json!({
             "seat": seat,
@@ -495,7 +495,12 @@ impl Api {
     /// `Grade` (§6): how `action` compares with the solver's best move in
     /// `position`, for the player to act there.
     pub fn grade(&self, position: &str, action: &str, budget_ms: u32) -> String {
-        respond(grade_inner(position, action, budget_ms))
+        respond(grade_inner(
+            position,
+            action,
+            budget_ms,
+            self.belief.as_deref(),
+        ))
     }
 
     /// `Position`: the whole hidden state, enough to `restore` an identical game.
@@ -544,21 +549,20 @@ fn round3(x: f64) -> f64 {
 }
 
 /// One hint move with its numbers and reasons.
-fn move_json(
-    state: &State,
-    legal: &[Action],
-    m: &MoveStats<Action>,
-    analysis: &Analysis<Action>,
-) -> Value {
+fn move_json(state: &State, legal: &[Action], m: &MoveStats<Action>, j: &Judgement) -> Value {
+    let analysis = &j.analysis;
     let best = &analysis.moves[0];
     let mut reasons = position_reasons(state, m.action, legal);
     reasons.extend(solver_reasons(m, best, analysis.moves.get(1)));
     reasons.extend(contrast_reasons(state, m.action, best.action).0);
     let hand = state.hand(analysis.player);
+    let (loss, loss_se) = loss_of(best, m);
     json!({
         "action": action_to_json(m.action),
         "score": round2(m.mean_score),
         "win_rate": round3(m.win_rate),
+        "loss": round2(loss),
+        "loss_se": round2(loss_se),
         "numbers": {
             "cards_left_after": hand.count_ones() - m.action.cards().count_ones(),
             "visits": m.visits,
@@ -740,7 +744,13 @@ fn entry_from_position(position: &str) -> ApiResult<GameEntry> {
     Ok(entry)
 }
 
-fn grade_inner(position: &str, action: &str, budget_ms: u32) -> ApiResult<Value> {
+fn grade_inner(
+    position: &str,
+    action: &str,
+    budget_ms: u32,
+    belief: Option<&BeliefNet>,
+) -> ApiResult<Value> {
+    let start = Instant::now();
     let g = entry_from_position(position)?;
     let a: ActionJson = parse_json("action", action)?;
     let seat = g
@@ -748,54 +758,76 @@ fn grade_inner(position: &str, action: &str, budget_ms: u32) -> ApiResult<Value>
         .current_player()
         .ok_or_else(|| ApiError::new("error.game_over", "the position is a finished deal"))?;
     let played = action_from_json(&g.state, &a)?;
-    let start = Instant::now();
-    let legal = g.state.legal_actions_vec();
-    let scoring = g.state.rules().scoring;
-    if legal.len() == 1 {
-        return Ok(json!({
-            "seat": seat,
-            "grade": "best",
+    let j = judge(
+        &g.state,
+        Some(played),
+        REFERENCE_SIMULATIONS,
+        deadline(start, budget_ms),
+        g.decision_seed(0xA1),
+        belief,
+    );
+    let mut v = judgement_json(&g.state, played, &j);
+    v["seat"] = json!(seat);
+    v["budget_used_ms"] = json!(elapsed_ms(start));
+    Ok(v)
+}
+
+/// `quality` of a hint, review item or grade: the reference answered (`exact`: by the
+/// exact endgame), the budget cut it (`stopped`), and whether its word can be shown
+/// (`graded: false` = show "not graded").
+fn quality(j: &Judgement) -> Value {
+    json!({ "reference": true, "exact": j.exact, "stopped": j.stopped, "graded": j.graded })
+}
+
+/// The fields a review item and a grade share: the move played against the best,
+/// the grade word, the loss with its standard error, the trivial flag and the reasons.
+fn judgement_json(state: &State, played: Action, j: &Judgement) -> Value {
+    let scoring: Scoring = state.rules().scoring;
+    let legal = state.legal_actions_vec();
+    if j.trivial == Some("forced") {
+        let played_json = to_value(&action_to_json(played));
+        return json!({
+            "played": played_json,
+            "best": played_json,
             "loss": 0.0,
-            "best": action_to_json(played),
+            "loss_se": 0.0,
+            "grade": "best",
+            "trivial": "forced",
+            "quality": quality(j),
             "reasons": [Reason::new("reason.forced")],
             "numbers": {},
-            "budget_used_ms": elapsed_ms(start),
-        }));
+        });
     }
-    let analysis = ismcts_analysis(
-        &g.state,
-        HINT_ITERATIONS,
-        budget(budget_ms),
-        g.decision_seed(0xA1),
-    );
-    let best = &analysis.moves[0];
-    let mine = analysis
-        .moves
-        .iter()
-        .find(|m| m.action == played)
-        .expect("the action was validated as legal");
-    let is_best = best.action == played;
-    let loss = (best.mean_score - mine.mean_score).max(0.0);
-    let (causes, merits) = contrast_reasons(&g.state, played, best.action);
-    let mut reasons = position_reasons(&g.state, played, &legal);
-    reasons.extend(solver_reasons(mine, best, analysis.moves.get(1)));
+    let best = j.best();
+    let mine = j.mine();
+    let (causes, merits) = contrast_reasons(state, played, best.action);
+    let mut reasons = position_reasons(state, played, &legal);
+    reasons.extend(solver_reasons(mine, best, j.analysis.moves.get(1)));
     reasons.extend(causes);
-    let mut best_reasons = position_reasons(&g.state, best.action, &legal);
+    let mut best_reasons = position_reasons(state, best.action, &legal);
     best_reasons.extend(merits);
-    Ok(json!({
-        "seat": seat,
-        "grade": grade_for(is_best, loss, scoring),
-        "loss": round2(loss),
+    let mut numbers = json!({
+        "played_score": round2(mine.mean_score),
+        "best_score": round2(best.mean_score),
+        "played_win_rate": round3(mine.win_rate),
+        "best_win_rate": round3(best.win_rate),
+        "simulations": j.analysis.simulations,
+        "played_simulations": j.played_simulations,
+    });
+    if j.exact {
+        // The exact endgame: every possible deal of the hidden cards was solved.
+        numbers["deals"] = json!(best.visits);
+    }
+    json!({
+        "played": action_to_json(played),
         "best": action_to_json(best.action),
+        "loss": round2(j.loss),
+        "loss_se": round2(j.loss_se),
+        "grade": grade_for(j.is_best(), j.loss, scoring),
+        "trivial": j.trivial,
+        "quality": quality(j),
         "reasons": reasons,
         "best_reasons": best_reasons,
-        "numbers": {
-            "played_score": round2(mine.mean_score),
-            "best_score": round2(best.mean_score),
-            "played_win_rate": round3(mine.win_rate),
-            "best_win_rate": round3(best.win_rate),
-            "simulations": analysis.simulations,
-        },
-        "budget_used_ms": elapsed_ms(start),
-    }))
+        "numbers": numbers,
+    })
 }

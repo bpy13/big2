@@ -93,6 +93,21 @@ pub mod python {
             py.detach(|| self.inner.review(game_id, seat, budget_ms))
         }
 
+        pub fn review_decision(
+            &self,
+            py: Python<'_>,
+            game_id: &str,
+            turn: usize,
+            budget_ms: u32,
+        ) -> String {
+            py.detach(|| self.inner.review_decision(game_id, turn, budget_ms))
+        }
+
+        /// The belief network's file as bytes (`models/big2-belief.pknn`).
+        pub fn load_belief(&mut self, bytes: &[u8]) -> String {
+            self.inner.load_belief(bytes)
+        }
+
         pub fn grade(
             &self,
             py: Python<'_>,
@@ -198,6 +213,16 @@ pub mod wasm {
 
         pub fn review(&self, game_id: &str, seat: usize, budget_ms: u32) -> String {
             self.inner.review(game_id, seat, budget_ms)
+        }
+
+        pub fn review_decision(&self, game_id: &str, turn: usize, budget_ms: u32) -> String {
+            self.inner.review_decision(game_id, turn, budget_ms)
+        }
+
+        /// The belief network's file (`models/big2-belief.pknn`) as a `Uint8Array`,
+        /// fetched by the app when it first needs it.
+        pub fn load_belief(&mut self, bytes: &[u8]) -> String {
+            self.inner.load_belief(bytes)
         }
 
         pub fn grade(&self, position: &str, action: &str, budget_ms: u32) -> String {

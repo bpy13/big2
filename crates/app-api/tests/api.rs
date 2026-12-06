@@ -102,7 +102,7 @@ fn four_greedy_bots_finish_a_deal() {
 fn search_bots_answer_within_budget() {
     let mut api = Api::new();
     let id = new_game(&mut api, 3);
-    for level in ["medium", "hard", "expert"] {
+    for level in ["easy", "medium", "hard", "expert"] {
         let a = ok(&api.bot_action(&id, level, 150));
         assert!(a["type"].as_str().unwrap().starts_with("action."));
         assert!(
@@ -419,24 +419,125 @@ fn variants_round_trip_through_config_and_snapshot() {
 /// Timings for the README: `cargo test -p big2-app-api --release -- --ignored --nocapture timing`.
 #[test]
 #[ignore]
-fn timing_of_hint_at_5000_and_20000_iterations() {
+fn timing_of_hint_bot_and_review() {
     let mut api = Api::new();
     let id = new_game(&mut api, 100);
     let opener = ok(&api.view(&id, 0))["current_player"].as_u64().unwrap() as usize;
-    for iterations in [5_000u64, 20_000] {
+    for iterations in [200u64, 2_000] {
         let h = ok(&api.hint_with_iterations(&id, opener, 0, iterations));
         println!(
-            "hint {iterations} iterations: {} ms ({} simulations)",
+            "hint, {iterations} simulations: {} ms ({} run)",
             h["budget_used_ms"], h["simulations"]
         );
     }
     let a = ok(&api.bot_action(&id, "expert", 0));
-    println!("expert bot (10,000 iterations): {} ms", a["budget_used_ms"]);
+    println!(
+        "expert bot (the network's top move): {} ms",
+        a["budget_used_ms"]
+    );
     play_out(&mut api, &id, "easy");
     let r = ok(&api.review(&id, 0, 0));
     println!(
-        "review of seat 0, {} items, 300 deals each: {} ms",
+        "review of seat 0, {} items, the reference with no budget: {} ms",
         r["items"].as_array().unwrap().len(),
         r["budget_used_ms"]
+    );
+}
+
+/// A drill position where seat 0 can only pass: it holds 3d 4c and must beat a 2s.
+const FORCED_PASS: &str = r#"{"game":"big2","seed":0,"start":{"hands":[["3d","4c"],["4d","5d","6d"],["7d","8d","9c"],["9d","Td","Jc"]],"current_player":0,"current_play":{"player":3,"cards":["2s"]}},"history":[]}"#;
+
+#[test]
+fn a_one_legal_move_decision_is_forced_and_best() {
+    let api = Api::new();
+    let g = ok(&api.grade(FORCED_PASS, r#"{"type":"action.pass"}"#, 200));
+    assert_eq!(g["trivial"], "forced", "{g}");
+    assert_eq!(g["grade"], "best");
+    assert_eq!(g["loss"], 0.0);
+    assert_eq!(g["loss_se"], 0.0);
+    assert_eq!(g["quality"]["graded"], true);
+    assert_eq!(g["reasons"][0]["key"], "reason.forced");
+}
+
+#[test]
+fn few_hidden_cards_are_solved_exactly() {
+    // 6 cards hidden from seat 0: the exact endgame answers every move, no error bar.
+    let pos = r#"{"game":"big2","seed":0,"start":{"hands":[["3d","5c","9h"],["4d","6d"],["7d","8d"],["Td","Jc"]],"current_player":0,"current_play":null},"history":[]}"#;
+    let api = Api::new();
+    let g = ok(&api.grade(pos, r#"{"cards":["3d"]}"#, 0));
+    assert_eq!(g["quality"]["exact"], true, "{g}");
+    assert_eq!(g["quality"]["graded"], true);
+    assert_eq!(g["loss_se"], 0.0);
+    assert!(g["numbers"]["deals"].as_u64().unwrap() > 0);
+}
+
+#[test]
+fn grade_and_review_carry_loss_se_trivial_and_quality() {
+    let mut api = Api::new();
+    let id = new_game(&mut api, 21);
+    let snap = ok(&api.snapshot(&id)).to_string();
+    let legal = ok(&api.legal_actions(&id));
+    let a = legal["actions"][0].to_string();
+    let g = ok(&api.grade(&snap, &a, 0));
+    assert!(g["loss_se"].as_f64().unwrap() >= 0.0, "{g}");
+    assert!(g.get("trivial").is_some());
+    assert_eq!(g["quality"]["reference"], true);
+    assert_eq!(g["quality"]["stopped"], false);
+    assert_eq!(g["quality"]["graded"], true);
+    assert_eq!(g["numbers"]["simulations"], 2000);
+    let applied = ok(&api.apply(&id, &a));
+    assert_eq!(applied["events"][0]["player"], g["seat"]);
+    let item = ok(&api.review_decision(&id, 0, 0));
+    assert_eq!(item["turn"], 0);
+    assert_eq!(item["played"], g["played"]);
+    assert_eq!(item["best"], g["best"]);
+    assert!(item.get("loss_se").is_some() && item.get("quality").is_some());
+    assert_eq!(
+        error_code(&api.review_decision(&id, 5, 0)),
+        "error.bad_turn"
+    );
+}
+
+#[test]
+fn a_short_budget_is_a_hard_stop_and_says_not_graded() {
+    let mut api = Api::new();
+    let id = new_game(&mut api, 22);
+    let snap = ok(&api.snapshot(&id)).to_string();
+    let a = ok(&api.legal_actions(&id))["actions"][0].to_string();
+    let g = ok(&api.grade(&snap, &a, 5));
+    // The clock is read every 16 simulations: a few ms in a release build, far more in
+    // an unoptimized one (the test suite's `cargo test` without `--release`).
+    let limit = if cfg!(debug_assertions) { 2_000 } else { 50 };
+    assert!(g["budget_used_ms"].as_u64().unwrap() <= limit, "{g}");
+    assert_eq!(g["quality"]["stopped"], true);
+    assert_eq!(g["quality"]["graded"], false);
+}
+
+#[test]
+fn the_belief_network_loads_from_bytes() {
+    let mut api = Api::new();
+    assert_eq!(
+        error_code(&api.load_belief(b"not a network")),
+        "error.bad_network"
+    );
+    assert!(!api.has_belief());
+    let bytes = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../models/big2-belief.pknn"
+    ))
+    .unwrap();
+    ok(&api.load_belief(&bytes));
+    assert!(api.has_belief());
+    // With a history, the review weighs the hidden cards by it.
+    let id = new_game(&mut api, 23);
+    for _ in 0..6 {
+        let a = ok(&api.bot_action(&id, "expert", 0));
+        ok(&api.apply(&id, &a.to_string()));
+    }
+    let item = ok(&api.review_decision(&id, 5, 400));
+    assert!(
+        ["best", "good", "inaccuracy", "mistake", "blunder"]
+            .contains(&item["grade"].as_str().unwrap()),
+        "{item}"
     );
 }

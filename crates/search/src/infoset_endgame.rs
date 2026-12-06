@@ -40,6 +40,10 @@ pub struct InfosetConfig {
     pub max_cards: usize,
     /// Positions the max^n search may expand, over all deals together.
     pub max_nodes: u64,
+    /// Wall-clock stop, checked before each deal is solved: once passed, the result
+    /// says `exact: false`, as when `max_nodes` runs out (the app's hard time budget,
+    /// plan Task 45). `None` never stops on time.
+    pub deadline: Option<Instant>,
 }
 
 impl Default for InfosetConfig {
@@ -48,6 +52,7 @@ impl Default for InfosetConfig {
             threshold: 12,
             max_cards: 10,
             max_nodes: 1_000_000,
+            deadline: None,
         }
     }
 }
@@ -126,6 +131,10 @@ where
         deals += 1;
         if !exact {
             return; // the budget ran out: nothing more is solved
+        }
+        if cfg.deadline.is_some_and(|t| Instant::now() >= t) {
+            exact = false;
+            return;
         }
         let w = sampler.weight(d);
         if w <= 0.0 {
@@ -395,6 +404,7 @@ mod tests {
             threshold: 12,
             max_cards: 52,
             max_nodes: 10,
+            deadline: None,
         };
         let r = infoset_endgame(&s, me, &cfg, Objective::Score, &UniformSampler).unwrap();
         assert!(!r.exact);
@@ -489,6 +499,7 @@ mod tests {
                 threshold: 12,
                 max_cards: 52,
                 max_nodes: 2_000_000,
+                deadline: None,
             };
             let r = infoset_endgame(&s, me, &cfg, Objective::Score, &RulesMask::default()).unwrap();
             if !r.exact {

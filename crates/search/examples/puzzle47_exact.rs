@@ -193,6 +193,7 @@ fn main() {
         threshold: 12,
         max_cards: 52,
         max_nodes: u64::MAX,
+        deadline: None,
     };
     let r = infoset_endgame(&root, 0, &cfg, Objective::Score, &UniformSampler).unwrap();
     println!(
