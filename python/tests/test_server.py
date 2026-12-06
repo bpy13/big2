@@ -7,6 +7,8 @@ from typing import Any
 
 import big2.server.app as server
 import pytest
+from big2.games.big2 import Rules
+from big2.server import models
 from fastapi.testclient import TestClient
 
 
@@ -35,6 +37,12 @@ def test_config_lists_difficulties_and_rules(client: TestClient) -> None:
     c = client.get("/api/config").json()
     assert "hard" in c["difficulties"]
     assert "no_twos" in c["rules"]["straights"]
+
+
+def test_models_list_the_rules_they_stand_in_for() -> None:
+    # The web UI's `fits` reads `also`: without it no network fits today's defaults.
+    d = models.describe(models.CATALOG[0])
+    assert Rules().kwargs() in d["also"]
 
 
 def test_view_hides_other_hands_until_the_end(client: TestClient) -> None:

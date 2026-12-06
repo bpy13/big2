@@ -76,7 +76,9 @@ def select_seats(labels: Path, bands: list[str], suffix: str = "") -> list[dict[
     out = []
     for b in bands:
         seats: dict[tuple[int, int], dict[str, Any]] = {}
-        for raw in (labels / f"decisions-{b}{suffix}.jsonl").read_text(encoding="utf-8").splitlines():
+        for raw in (
+            (labels / f"decisions-{b}{suffix}.jsonl").read_text(encoding="utf-8").splitlines()
+        ):
             r = json.loads(raw)
             s = seats.setdefault(
                 (r["deal_id"], r["seat"]),
@@ -401,7 +403,9 @@ def jobs_for(
     deals: dict[tuple[str, int], list[dict[str, Any]]] = defaultdict(list)
     for b in want:
         ids = {d for d, _ in want[b]}
-        for raw in (labels / f"decisions-{b}{suffix}.jsonl").read_text(encoding="utf-8").splitlines():
+        for raw in (
+            (labels / f"decisions-{b}{suffix}.jsonl").read_text(encoding="utf-8").splitlines()
+        ):
             r = json.loads(raw)
             if r["deal_id"] in ids:
                 deals[(b, r["deal_id"])].append(r)

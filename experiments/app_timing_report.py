@@ -32,16 +32,25 @@ def main() -> None:
         real = [r for r in rows if not r["trivial"]]
         ex = [r["expert_ms"] for r in rows]
         g = [r["grade_ms"] for r in real]
-        print(f"## {name}: {len(rows)} decisions, {len(trivial)} trivial "
-              f"({sum(r['trivial'] == 'flat' for r in rows)} flat), "
-              f"{sum(bool(r['quality']['exact']) for r in rows)} exact")
+        print(
+            f"## {name}: {len(rows)} decisions, {len(trivial)} trivial "
+            f"({sum(r['trivial'] == 'flat' for r in rows)} flat), "
+            f"{sum(bool(r['quality']['exact']) for r in rows)} exact"
+        )
         print(f"expert bot ms: median {pct(ex, 50):.2f}, p95 {pct(ex, 95):.2f}, max {max(ex):.2f}")
-        print(f"full grade ms (non-trivial): median {pct(g, 50):.0f}, p95 {pct(g, 95):.0f}, "
-              f"max {max(g):.0f}, mean {np.mean(g):.0f}")
+        print(
+            f"full grade ms (non-trivial): median {pct(g, 50):.0f}, p95 {pct(g, 95):.0f}, "
+            f"max {max(g):.0f}, mean {np.mean(g):.0f}"
+        )
         if name == "node":
-            print(f"phone estimate per decision: median {PHONE_PER_NODE * pct(g, 50) / 1e3:.1f} s, "
-                  f"p95 {PHONE_PER_NODE * pct(g, 95) / 1e3:.1f} s")
-        print("| budget ms | phone ms | wall median / p99 / max (x budget) | CPU p99 / max | stopped | graded (non-trivial) | graded word differs from full |")
+            print(
+                f"phone estimate per decision: median {PHONE_PER_NODE * pct(g, 50) / 1e3:.1f} s, "
+                f"p95 {PHONE_PER_NODE * pct(g, 95) / 1e3:.1f} s"
+            )
+        print(
+            "| budget ms | phone ms | wall median / p99 / max (x budget) | CPU p99 / max"
+            " | stopped | graded (non-trivial) | graded word differs from full |"
+        )
         print("|---|---|---|---|---|---|---|")
         budgets = [b["budget"] for b in rows[0]["budgets"]]
         for i, b in enumerate(budgets):
@@ -50,12 +59,17 @@ def main() -> None:
             cpu = [c.get("cpu_ms", c["ms"]) / b for c in cut]
             stopped = np.mean([bool(c["quality"]["stopped"]) for c in cut])
             graded_real = [r["budgets"][i]["quality"]["graded"] for r in real]
-            differs = [r["budgets"][i]["grade"] != r["grade"]
-                       for r in real if r["budgets"][i]["quality"]["graded"]]
+            differs = [
+                r["budgets"][i]["grade"] != r["grade"]
+                for r in real
+                if r["budgets"][i]["quality"]["graded"]
+            ]
             phone = f"{PHONE_PER_NODE * b:.0f}" if name == "node" else "-"
-            print(f"| {b} | {phone} | {pct(wall, 50):.2f} / {pct(wall, 99):.2f} / {max(wall):.2f} | "
-                  f"{pct(cpu, 99):.2f} / {max(cpu):.2f} | {100 * stopped:.0f} % | "
-                  f"{100 * np.mean(graded_real):.0f} % | {sum(differs)} of {len(differs)} |")
+            print(
+                f"| {b} | {phone} | {pct(wall, 50):.2f} / {pct(wall, 99):.2f} / {max(wall):.2f} | "
+                f"{pct(cpu, 99):.2f} / {max(cpu):.2f} | {100 * stopped:.0f} % | "
+                f"{100 * np.mean(graded_real):.0f} % | {sum(differs)} of {len(differs)} |"
+            )
         print()
 
 

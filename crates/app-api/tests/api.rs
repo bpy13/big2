@@ -491,7 +491,11 @@ fn grade_and_review_carry_loss_se_trivial_and_quality() {
     assert_eq!(item["turn"], 0);
     assert_eq!(item["played"], g["played"]);
     assert_eq!(item["best"], g["best"]);
-    assert!(item.get("loss_se").is_some() && item.get("quality").is_some());
+    // Same reference, same seed: review and grade judge the decision alike.
+    assert_eq!(item["grade"], g["grade"]);
+    assert_eq!(item["loss"], g["loss"]);
+    assert_eq!(item["loss_se"], g["loss_se"]);
+    assert!(item.get("quality").is_some());
     assert_eq!(
         error_code(&api.review_decision(&id, 5, 0)),
         "error.bad_turn"

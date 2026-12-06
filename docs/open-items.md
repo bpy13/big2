@@ -3,6 +3,58 @@
 Pending work and questions for Brian. Newest first. The plan is
 `docs/plans/2026-10-29-big2-bot-build.md`; results are in `docs/study-results/`.
 
+## 2026-12-06 · Phase 6 end review (Task 46)
+
+**Where things stand.** Phase 6 is built: the app engine plays the hour-88 network as `expert`
+and judges hint, review and grade with PUCT-2,000 (Task 45, levels from Task 41). This
+replaces the 2026-11-01 note below that ISMCTS ships as `expert`. Puzzles ship as
+`drills/big2-deals-v2.json.gz` (1,823 deal puzzles) and `drills/big2-puzzles-v3.json`
+(3,259 spot puzzles) (Task 66). Open questions on Tasks 41-68 are in `docs/inbox.md`.
+
+**Fixed by the review:** review used a different seed from hint and grade, so a decision near a
+grade line could get two different words (`crates/app-api/src/api.rs`, test added); the local
+web UI found no network for today's default rules (the server now sends `also`) and could not
+choose the 包 rule; clippy, ruff and nine mypy errors from this phase.
+
+**Questions (non-blocking; defaults apply):**
+
+**Should the spot-puzzle notes say that 992 of the 3,259 puzzles start mid-deal?**
+- What it is: `docs/study-results/mistakes.md` §8 says every spot puzzle carries the deal's
+  start (13 cards a seat) and its history. Only the 2,267 newly mined ones do. The 992 kept
+  from the old pool start mid-deal with an empty history.
+- Example: a kept puzzle starts with 8 / 13 / 13 / 13 cards and `history: []`.
+- Why it matters: hk-games code that expects a full deal start (E16) fails on those 992 rows.
+- Options: (a) correct §8 and tell hk-games, so it handles both shapes (default); (b) drop the
+  992 old-pool puzzles; (c) re-mine them with their full deal.
+
+**Should puzzle ratings use the same scale as the app's bot levels?**
+- What it is: puzzle ratings (`python/big2/teach/puzzle_elo.py`) use Task 44's ladder. The
+  app's levels (`crates/app-api` `solver::LEVELS`) use the final ladder of Task 41.
+- Example: the same bot (`easy`, network at temperature 4.34) is 1,096 for puzzles and 862 for
+  the app's levels. Shipped puzzles run 787 to 1,542.
+- Why it matters: if the app matches a player's rating against puzzle ratings, puzzles come
+  out about 230 points too hard or too easy.
+- Options: (a) re-anchor puzzle ratings to the Task 41 ladder (estimated an hour; no new games)
+  (default); (b) keep both and state that the scales differ.
+
+**Should the local web UI offer the old straight order for new games?**
+- What it is: the server's new-game rules list offers `with_low_twos_old`. The rules spec says
+  it exists only to replay old deals.
+- Example: a player can start a new game where 2-3-4-5-6 is the highest straight.
+- Why it matters: it shows a rule the app does not use.
+- Options: (a) keep it, labelled "(old order)" as now (default); (b) remove it from new games.
+
+**Should the local web UI warn before a move that would make the player owe 包?**
+- What it is: the server sends `liability_risk` per legal move and `liable` at the end. The web
+  UI shows neither.
+- Example: the next player holds one card and you are about to pass while holding a bigger single.
+- Why it matters: only the local study UI is affected; the phone app is hk-games' code.
+- Options: (a) leave the local UI as it is (default); (b) add the warning and the result line.
+
+**Not fixed (outside this phase):** `mypy python/big2` reports 11 errors in
+`agents/external/charlesworth.py`, `agents/external/safe_pickle.py` and `rl/belief.py`. These
+files have not changed since 2026-11-10; the errors come from newer numpy and torch type stubs.
+
 ## 2026-11-01 · Round 3 done; WebAssembly timing done; Tasks 22–24 run as one job
 
 **Where things stand.**

@@ -738,8 +738,7 @@ mod tests {
         assert_ne!(fingerprint(&a.analysis), fingerprint(&d.analysis));
     }
 
-    /// (b) The search never depends on the true hidden cards: two states that
-    /// differ only in cards the observer cannot see give the same analysis.
+    /// `puct_from_move` puts every simulation under the given move, reproducibly.
     #[test]
     fn puct_from_move_spends_the_whole_budget_on_that_move() {
         let net = tiny_net();
@@ -762,6 +761,8 @@ mod tests {
         assert_eq!(fingerprint(&a.analysis), fingerprint(&b.analysis));
     }
 
+    /// (b) The search never depends on the true hidden cards: two states that
+    /// differ only in cards the observer cannot see give the same analysis.
     #[test]
     fn puct_never_depends_on_hidden_cards() {
         let net = tiny_net();

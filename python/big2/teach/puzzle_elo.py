@@ -32,7 +32,7 @@ def good_probability(options: Sequence[Mapping[str, Any]], rung: str) -> float:
     if rung == "net":  # temperature 0: the highest-prior move, first on ties
         top = max(range(len(options)), key=lambda i: (options[i]["prior"], -i))
         return 1.0 if options[top]["grade"] in GOOD else 0.0
-    return sum(o["rung_probs"][rung] for o in options if o["grade"] in GOOD)
+    return float(sum(o["rung_probs"][rung] for o in options if o["grade"] in GOOD))
 
 
 def logit(p: float) -> float:

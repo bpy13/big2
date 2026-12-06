@@ -426,6 +426,8 @@ impl PyState {
     /// Shuffles and deals a new game.
     #[staticmethod]
     #[pyo3(signature = (seed=None, *, straights=None, flush_order=None, pass_rule=None, scoring=None, last_card_duty=None, four_card_plays=None, liability=None))]
+    // Python keyword arguments need the flat signature.
+    #[allow(clippy::too_many_arguments)]
     fn new_deal(
         seed: Option<u64>,
         straights: Option<&str>,
@@ -453,6 +455,8 @@ impl PyState {
     /// Starts a game from four 13-card hands (masks) covering the deck.
     #[staticmethod]
     #[pyo3(signature = (hands, *, straights=None, flush_order=None, pass_rule=None, scoring=None, last_card_duty=None, four_card_plays=None, liability=None))]
+    // Python keyword arguments need the flat signature.
+    #[allow(clippy::too_many_arguments)]
     fn from_hands(
         hands: [u64; 4],
         straights: Option<&str>,

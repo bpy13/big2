@@ -193,8 +193,10 @@ class RefGame:
         highest = max(self.hands[p])
         if mask == 0:
             # A pass facing a single that the highest card beats.
-            return self.current_play is not None and self.current_play.size == 1 and (
-                highest > max(cards_from_mask(self.current_play_mask))
+            return (
+                self.current_play is not None
+                and self.current_play.size == 1
+                and (highest > max(cards_from_mask(self.current_play_mask)))
             )
         cards = cards_from_mask(mask)
         if len(cards) != 1:
@@ -214,7 +216,9 @@ class RefGame:
     def apply(self, mask: int) -> None:
         assert mask in self.legal_actions(), "illegal action for the reference engine"
         p = self.current
-        owed_by = self.fault_by if self.fault_by is not None and (self.fault_by + 1) % 4 == p else None
+        owed_by = (
+            self.fault_by if self.fault_by is not None and (self.fault_by + 1) % 4 == p else None
+        )
         self.fault_by = p if self._is_fault(mask) else None
         if mask == 0:
             assert self.holder is not None

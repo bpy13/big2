@@ -49,7 +49,7 @@ def keep_top_seats(
     by: dict[tuple[Any, Any], list[Mapping[str, Any]]] = {}
     for s in seats:
         by.setdefault((s["band"], s["deal_id"]), []).append(s)
-    keep = set()
+    keep: set[int] = set()
     for group in by.values():
         group.sort(key=lambda s: (-s["sharp"], -s.get("sharp_total", 0.0), s["seat"]))
         keep.update(id(s) for s in group[:per_deal])

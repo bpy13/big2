@@ -152,7 +152,7 @@ RATING_MAX = 1400
 
 def _share(candidate: dict[str, Any]) -> float:
     wrong = candidate["wrong"]
-    return sum(wrong.values()) / len(wrong)
+    return float(sum(wrong.values()) / len(wrong))
 
 
 def band_ratings(candidates: list[dict[str, Any]]) -> list[int]:
@@ -208,7 +208,7 @@ def build_drills(raw: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Drills from the miner's candidate lines, by rating."""
     cands = [c for c in raw if c.get("type") == "candidate"]
     ratings = band_ratings(cands) if RATING_FORMULA == "bands" else [None] * len(cands)
-    drills = [to_drill(c, r) for c, r in zip(cands, ratings)]
+    drills = [to_drill(c, r) for c, r in zip(cands, ratings, strict=True)]
     drills.sort(key=lambda d: (d["rating"], d["id"]))
     return drills
 

@@ -45,8 +45,13 @@ def verify() -> None:
     rows = load()
     for r in rows:
         p = r["position"]
-        pos = {"game": "big2", "seed": p["seed"], "initial_hands": p["initial_hands"],
-               "human_seats": [r["seat"]], "history": []}
+        pos = {
+            "game": "big2",
+            "seed": p["seed"],
+            "initial_hands": p["initial_hands"],
+            "human_seats": [r["seat"]],
+            "history": [],
+        }
         gid = json.loads(api.restore(json.dumps(pos)))["game_id"]
         err = None
         for i, m in enumerate(r["main_line"]):
@@ -54,7 +59,9 @@ def verify() -> None:
             if legal.get("seat") != m["player"]:
                 err = f"main_line {i}: seat {legal.get('seat')} is to act, not {m['player']}"
                 break
-            res = json.loads(api.apply(gid, json.dumps({k: v for k, v in m["action"].items() if k != "api"})))
+            res = json.loads(
+                api.apply(gid, json.dumps({k: v for k, v in m["action"].items() if k != "api"}))
+            )
             if "error" in res:
                 err = f"main_line {i}: {res['error']}"
                 break

@@ -214,9 +214,11 @@ def fit_with_luck_weight(
     pairs: dict[tuple[str, str], PairDiffs] = {}
     for _ in range(rounds):
         r = ratings
-        pairs = pair_diffs(
-            games, luck, lambda ps, r=r: weight(sum(r.get(n, 1500.0) for n in ps) / len(ps))
-        )
+
+        def beta(ps: Sequence[str], r: dict[str, float] = r) -> float:
+            return weight(sum(r.get(n, 1500.0) for n in ps) / len(ps))
+
+        pairs = pair_diffs(games, luck, beta)
         ratings = fit_ratings(pairs, zero, session)
     return ratings, pairs
 
@@ -242,7 +244,7 @@ def bootstrap(
     samples: dict[str, list[float]] = {}
     for _ in range(resamples):
         pick = rng.integers(0, len(deals), len(deals))
-        gs = []
+        gs: list[Game] = []
         for n, k in enumerate(pick):
             # a deal drawn twice gets a fresh id so its copies count as two deals
             gs.extend({**g, "deal": (deals[k], n)} for g in by_deal[deals[k]])

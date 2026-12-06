@@ -418,7 +418,9 @@ def test_v2_payoff_reproduces_the_rules_settlement() -> None:
     rng = np.random.default_rng(5)
     for scoring in ("tiered", "original", "win_loss"):
         for seed in range(20):
-            s = Rules(scoring=scoring, liability="off").new_deal(seed=seed)  # no 包: cards left only
+            s = Rules(scoring=scoring, liability="off").new_deal(
+                seed=seed
+            )  # no 包: cards left only
             while not s.is_terminal:
                 legal = s.legal_actions()
                 s.apply(legal[int(rng.integers(len(legal)))])

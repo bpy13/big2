@@ -10,13 +10,24 @@ from big2.teach.grading import losses as L
 
 
 def rec(band: str, loss: float, *, forced: bool = False, flat: bool = False, **kw: object) -> dict:
-    return {"band": band, "rung_elo": 1000.0, "deal_id": 1, "forced": forced, "flat": flat,
-            "loss": loss, **kw}
+    return {
+        "band": band,
+        "rung_elo": 1000.0,
+        "deal_id": 1,
+        "forced": forced,
+        "flat": flat,
+        "loss": loss,
+        **kw,
+    }
 
 
 def test_words_and_percentiles() -> None:
     assert [L.word(x) for x in (0.0, 0.5, 2.0, 5.0, 9.0)] == [
-        "great", "good", "inaccuracy", "mistake", "blunder"
+        "great",
+        "good",
+        "inaccuracy",
+        "mistake",
+        "blunder",
     ]
     xs = [float(i) for i in range(101)]
     assert L.percentile(xs, 50) == 50 and L.percentile(xs, 99) == 99

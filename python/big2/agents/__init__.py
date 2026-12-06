@@ -35,7 +35,7 @@ import random
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Protocol
 
-from big2._core import Big2State, analyze, net_search
+from big2._core import Big2State, NetSearchResult, analyze, net_search
 from big2.agents.patwa import PatwaGreedy, PatwaSmart
 
 if TYPE_CHECKING:
@@ -158,7 +158,7 @@ class NetSearchAgent:
             depth = "full" if self.depth is None else self.depth
             self.name = f"netsearch:k={self.k},n={self.n},depth={depth}"
 
-    def search(self, state: Big2State) -> dict[str, Any]:
+    def search(self, state: Big2State) -> NetSearchResult:
         """Full search output for the player to act."""
         self._calls += 1
         return net_search(

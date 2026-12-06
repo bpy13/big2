@@ -26,6 +26,7 @@ const RULE_LABELS: Record<keyof Rules, string> = {
   pass_rule: 'After passing',
   scoring: 'Scoring',
   last_card_duty: 'Last-card duty',
+  liability: '包 (liability)',
 }
 
 const OPTION_LABELS: Record<string, string> = {
@@ -39,6 +40,9 @@ const OPTION_LABELS: Record<string, string> = {
   tiered: 'Tiered (×1/×2/×3/×4)',
   original: 'Original (×1/×2/×3)',
   win_loss: 'Win/loss only',
+  duty: 'Not blocking a one-card player',
+  off: 'None',
+  duty_and_lead: 'Not blocking, or leading a single when a longer lead is possible',
   true: 'On',
   false: 'Off',
 }

@@ -1,4 +1,4 @@
-"""Mistake mining: same-rung games, every decision labelled by network + search (plan Tasks 42a, 42).
+"""Mistake mining: same-rung games, each decision labelled by network + search (Tasks 42a, 42).
 
     python experiments/mine_mistakes.py label  --out runs/p6_mistakes_pilot --deals 100
     python experiments/mine_mistakes.py puzzles --out runs/p6_mistakes_pilot --count 60
@@ -52,7 +52,7 @@ ALL_LEGAL = 1_000_000
 
 def word(loss: float, lines: tuple[float, ...] = LINES) -> str:
     """The grade word of a loss under ``lines`` (upper limit of each word)."""
-    for limit, w in zip(lines, WORDS):
+    for limit, w in zip(lines, WORDS, strict=False):
         if loss <= limit:
             return w
     return WORDS[-1]
@@ -349,9 +349,7 @@ def stage_puzzles(out: Path, count: int) -> list[dict[str, Any]]:
     quota = count // len(BANDS)
     for b in BANDS:
         chosen += per_band[b][:quota]
-    rest = sorted(
-        (d for b in BANDS for d in per_band[b][quota:]), key=lambda d: -d["bot_loss"]
-    )
+    rest = sorted((d for b in BANDS for d in per_band[b][quota:]), key=lambda d: -d["bot_loss"])
     chosen += rest[: count - len(chosen)]
     chosen.sort(key=lambda d: (BANDS.index(d["band"]), -d["bot_loss"]))
     (out / "candidates.json").write_text(json.dumps(chosen, indent=1), encoding="utf-8")
@@ -368,8 +366,18 @@ def summarize(out: Path) -> dict[str, Any]:
     for r in read_decisions(out / "decisions.jsonl"):
         s = rows.setdefault(
             r["band"],
-            dict(decisions=0, forced=0, flat=0, scored=0, agree=0, knee_loss=0.0,
-                 ref_s=0.0, knee_s=0.0, losses=[], deals=set()),
+            dict(
+                decisions=0,
+                forced=0,
+                flat=0,
+                scored=0,
+                agree=0,
+                knee_loss=0.0,
+                ref_s=0.0,
+                knee_s=0.0,
+                losses=[],
+                deals=set(),
+            ),
         )
         s["decisions"] += 1
         s["deals"].add(r["deal"])
@@ -423,7 +431,10 @@ BELIEF_NET = "runs/p6_mistakes/belief-r1.pknn"
 #: candidates, not the default 256: at 256 the loss of B3-02's Qh varied by 2.6 points (SD)
 #: between seeds, at 2,048 by 1.2 (decision 0011).
 PUCT_REF = {
-    "iterations": 2000, "c_puct": 2.5, "belief": "net", "infoset_endgame": 12,
+    "iterations": 2000,
+    "c_puct": 2.5,
+    "belief": "net",
+    "infoset_endgame": 12,
     "belief_candidates": 2048,
 }
 TOP_K = 8
@@ -585,8 +596,14 @@ def play_deal42(band: str, spec: str, elo: float, ds: int) -> list[dict[str, Any
         action = int(agents[seat].act(state))
         seed = ds * 1000 + turn * 2
         rec: dict[str, Any] = {
-            "game": "big2", "deal_id": ds, "turn": turn, "seat": seat, "band": band,
-            "rung_elo": round(elo, 1), "played": _cards(action), "seed": seed,
+            "game": "big2",
+            "deal_id": ds,
+            "turn": turn,
+            "seat": seat,
+            "band": band,
+            "rung_elo": round(elo, 1),
+            "played": _cards(action),
+            "seed": seed,
             "position": position(state),
         }
         rec.update(label_puct(state, action, seed))
@@ -646,8 +663,18 @@ def stage_label42(out: Path, deals: int, threads: int, bands: list[str]) -> None
     log(f"label42 done in {time.perf_counter() - t0:.0f} s")
 
 
-SHAPE_KEYS = ("game", "deal_id", "seat", "band", "rung_elo", "position", "legal_count",
-              "played", "forced", "seed")
+SHAPE_KEYS = (
+    "game",
+    "deal_id",
+    "seat",
+    "band",
+    "rung_elo",
+    "position",
+    "legal_count",
+    "played",
+    "forced",
+    "seed",
+)
 
 
 def validate42(r: dict[str, Any]) -> list[str]:
@@ -675,8 +702,7 @@ def validate42(r: dict[str, Any]) -> list[str]:
 # -- the 36 review puzzles (hk-games review 2026-11-27) ------------------------------------
 
 REVIEW = (
-    Path(__file__).resolve().parents[3]
-    / "hk-games/docs/reviews/2026-11-27-big2-puzzle-review.html"
+    Path(__file__).resolve().parents[3] / "hk-games/docs/reviews/2026-11-27-big2-puzzle-review.html"
 )
 PILOT_CANDIDATES = "runs/p6_mistakes_pilot/candidates.json"
 
@@ -728,31 +754,45 @@ def stage_review36(out: Path, review: Path) -> list[dict[str, Any]]:
         options = []
         for a_old, x in zip(c["answers"], answers, strict=True):
             to_best = round(new[x]["loss"] - base, 4)
-            options.append({
-                "move": x,
-                "old_loss": a_old["loss"], "old_word": a_old["grade"],
-                "new_loss": to_best, "new_loss_se": new[x]["loss_se"],
-                "new_word": grade_word(ranked.index(x), to_best),
-                "new_ev": new[x]["ev"],
-            })
-        res.append({
-            "id": rid, "source": cid, "band": c["band"], "seat": c["seat"], "turn": turn,
-            "history": [_cards(a) for _, a in state.history],
-            "bot_move": c["bot_move"],
-            "old_best": answers[0], "new_best": ranked[0],
-            "best_changed": ranked[0] != answers[0],
-            "best_outside_answers": lab["best"] if lab["best"] not in answers else None,
-            "bot_old_loss": c["bot_loss"],
-            "bot_new_loss": round(new[c["bot_move"]]["loss"] - base, 4),
-            "exact": lab["exact"], "flat": lab["flat"],
-            "options": options, "reference": lab["reference"],
-        })
-        log(f"{rid}: best {answers[0]} -> {ranked[0]}; bot {c['bot_move']} "
-            f"{c['bot_loss']:.1f} -> {res[-1]['bot_new_loss']:.1f}")
+            options.append(
+                {
+                    "move": x,
+                    "old_loss": a_old["loss"],
+                    "old_word": a_old["grade"],
+                    "new_loss": to_best,
+                    "new_loss_se": new[x]["loss_se"],
+                    "new_word": grade_word(ranked.index(x), to_best),
+                    "new_ev": new[x]["ev"],
+                }
+            )
+        res.append(
+            {
+                "id": rid,
+                "source": cid,
+                "band": c["band"],
+                "seat": c["seat"],
+                "turn": turn,
+                "history": [_cards(a) for _, a in state.history],
+                "bot_move": c["bot_move"],
+                "old_best": answers[0],
+                "new_best": ranked[0],
+                "best_changed": ranked[0] != answers[0],
+                "best_outside_answers": lab["best"] if lab["best"] not in answers else None,
+                "bot_old_loss": c["bot_loss"],
+                "bot_new_loss": round(new[c["bot_move"]]["loss"] - base, 4),
+                "exact": lab["exact"],
+                "flat": lab["flat"],
+                "options": options,
+                "reference": lab["reference"],
+            }
+        )
+        log(
+            f"{rid}: best {answers[0]} -> {ranked[0]}; bot {c['bot_move']} "
+            f"{c['bot_loss']:.1f} -> {res[-1]['bot_new_loss']:.1f}"
+        )
     out.mkdir(parents=True, exist_ok=True)
     (out / "review36-regraded.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
     return res
-
 
 
 # -- Task 42 report: per-band table and a histogram per band ---------------------------------
@@ -785,8 +825,10 @@ def stage_report42(out: Path, bands: list[str]) -> str:
         rows.append(
             f"| {b} ({t['rung_elo']:.0f}) | {t['deals']} | {t['decisions']:,} | "
             f"{pct(t['forced_share'])} | {pct(t['flat_share'])} | {t['graded']:,} | "
-            f"{num(t['mean'])} / " + " / ".join(num(p[k]) for k in ("50", "75", "90", "97", "99"))
-            + " | " + " / ".join(pct(t["share_above"][str(x)]) for x in LINES)
+            f"{num(t['mean'])} / "
+            + " / ".join(num(p[k]) for k in ("50", "75", "90", "97", "99"))
+            + " | "
+            + " / ".join(pct(t["share_above"][str(x)]) for x in LINES)
             + f" | {pct(t['repeat_same_word'])} ({t['repeat_checked']}) / "
             f"{pct(t['rules_same_word'])} ({t['rules_checked']}) |"
         )
@@ -813,9 +855,8 @@ def stage_report42(out: Path, bands: list[str]) -> str:
 def _histograms(out: Path, bands: list[str], decisions: list[dict[str, Any]]) -> None:
     """One chart per band, same axes: share of graded decisions by loss bin (bins split at
     the D102 lines), as ``hist-<band>.svg`` and ``.png`` (Playwright, as Task 39's curve)."""
-    from expert_search_budget import svg_to_png
-
     from big2.teach.grading import losses as L
+    from expert_search_budget import svg_to_png
 
     ink, muted, bar, grid, bg = "#0b0b0b", "#52514e", "#2a78d6", "#c9c8c3", "#fcfcfb"
     pairs = zip(HIST_EDGES, HIST_EDGES[1:], strict=False)

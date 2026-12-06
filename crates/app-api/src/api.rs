@@ -36,6 +36,9 @@ pub const BOT_LEVELS: [&str; 5] = [
     LEVELS[4].0,
 ];
 
+/// Seed salt shared by hint, review and grade, so they judge a decision alike.
+const REFERENCE_SALT: u64 = 0xA1;
+
 /// Where a game started: a full deal, or a mid-game position (a drill).
 #[derive(Clone, Debug)]
 enum Start {
@@ -136,9 +139,15 @@ impl GameEntry {
     /// draws the same numbers, so a restored game continues exactly as the original
     /// would have.
     fn decision_seed(&self, salt: u64) -> u64 {
+        self.decision_seed_at(self.state.history().len(), salt)
+    }
+
+    /// `decision_seed` for the decision at history index `turn` (review uses it,
+    /// so a reviewed decision and a hint or grade at that point draw the same numbers).
+    fn decision_seed_at(&self, turn: usize, salt: u64) -> u64 {
         self.seed
             .wrapping_mul(0x9E37_79B9_7F4A_7C15)
-            .wrapping_add(self.state.history().len() as u64)
+            .wrapping_add(turn as u64)
             .wrapping_mul(0xD1B5_4A32_D192_ED03)
             .wrapping_add(salt)
     }
@@ -388,7 +397,7 @@ impl Api {
             None,
             iterations,
             deadline(start, budget_ms),
-            g.decision_seed(0xA1),
+            g.decision_seed(REFERENCE_SALT),
             self.belief.as_deref(),
         );
         let legal = g.state.legal_actions_vec();
@@ -447,7 +456,7 @@ impl Api {
             Some(played),
             REFERENCE_SIMULATIONS,
             deadline,
-            g.seed.wrapping_add(turn as u64),
+            g.decision_seed_at(turn, REFERENCE_SALT),
             self.belief.as_deref(),
         );
         let mut item = judgement_json(state, played, &j);
@@ -763,7 +772,7 @@ fn grade_inner(
         Some(played),
         REFERENCE_SIMULATIONS,
         deadline(start, budget_ms),
-        g.decision_seed(0xA1),
+        g.decision_seed(REFERENCE_SALT),
         belief,
     );
     let mut v = judgement_json(&g.state, played, &j);

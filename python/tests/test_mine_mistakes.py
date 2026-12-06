@@ -9,7 +9,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location("mine_mistakes", ROOT / "experiments/mine_mistakes.py")
+spec = importlib.util.spec_from_file_location(
+    "mine_mistakes", ROOT / "experiments/mine_mistakes.py"
+)
 mm = importlib.util.module_from_spec(spec)
 sys.modules["mine_mistakes"] = mm
 spec.loader.exec_module(mm)  # type: ignore[union-attr]
@@ -19,16 +21,31 @@ needs_net = pytest.mark.skipif(not (ROOT / mm.NET).exists(), reason="network fil
 
 def test_word_lines() -> None:
     assert [mm.word(x) for x in (0.0, 0.2, 0.5, 2.0, 5.0, 7.0)] == [
-        "great", "great", "good", "inaccuracy", "mistake", "blunder"
+        "great",
+        "great",
+        "good",
+        "inaccuracy",
+        "mistake",
+        "blunder",
     ]
 
 
 def decision(**over: object) -> dict:
     hands = [["3d"], ["4d"], ["5d"], ["6d"]]
     d = {
-        "band": "b", "deal": 1, "turn": 0, "seat": 0, "played": "pass", "legal": 2,
-        "forced": False, "flat": False, "best": "3d", "played_loss": 3.5,
-        "played_loss_se": 0.4, "knee_best": "3d", "knee_loss": 0.0,
+        "band": "b",
+        "deal": 1,
+        "turn": 0,
+        "seat": 0,
+        "played": "pass",
+        "legal": 2,
+        "forced": False,
+        "flat": False,
+        "best": "3d",
+        "played_loss": 3.5,
+        "played_loss_se": 0.4,
+        "knee_best": "3d",
+        "knee_loss": 0.0,
         "position": {"hands": hands, "current_player": 0, "current_play": None},
         "ref": [
             {"cards": "3d", "prior": 0.7, "mean": 1.0, "se": 0.1, "loss": 0.0, "loss_se": 0.0},
@@ -66,9 +83,13 @@ def test_candidate_needs_clear_best() -> None:
     from big2.teach import drills
 
     elo = 1100.0
-    clear = decision(position={
-        "hands": [["3d", "4d"], ["5d"], ["6d"], ["7d"]], "current_player": 0,
-        "current_play": None})
+    clear = decision(
+        position={
+            "hands": [["3d", "4d"], ["5d"], ["6d"], ["7d"]],
+            "current_player": 0,
+            "current_play": None,
+        }
+    )
     clear["ref"][1]["loss"] = 3.5
     d = mm.candidate(clear, elo)
     assert d is not None and drills.validate_drill(d) == []
@@ -112,11 +133,26 @@ def test_rung_probs() -> None:
 
 def decision42(**over: object) -> dict:
     d = {
-        "game": "big2", "deal_id": 1, "turn": 0, "seat": 0, "band": "b", "rung_elo": 1200.0,
-        "position": {"hands": [["3d"], ["4d"], ["5d"], ["6d"]], "current_player": 0,
-                     "current_play": None},
-        "legal_count": 2, "played": "pass", "forced": False, "flat": False, "seed": 7,
-        "loss": 3.5, "loss_se": 0.4, "reference": "puct", "best": "3d",
+        "game": "big2",
+        "deal_id": 1,
+        "turn": 0,
+        "seat": 0,
+        "band": "b",
+        "rung_elo": 1200.0,
+        "position": {
+            "hands": [["3d"], ["4d"], ["5d"], ["6d"]],
+            "current_player": 0,
+            "current_play": None,
+        },
+        "legal_count": 2,
+        "played": "pass",
+        "forced": False,
+        "flat": False,
+        "seed": 7,
+        "loss": 3.5,
+        "loss_se": 0.4,
+        "reference": "puct",
+        "best": "3d",
         "moves": [
             {"action": "3d", "ev": 1.0, "se": 0.1, "prior": 0.7, "loss": 0.0, "loss_se": 0.0},
             {"action": "pass", "ev": -2.5, "se": 0.1, "prior": 0.3, "loss": 3.5, "loss_se": 0.4},

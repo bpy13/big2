@@ -56,8 +56,16 @@ def band_table(
     for r in decisions:
         a = acc.setdefault(
             r["band"],
-            {"rung_elo": r.get("rung_elo"), "deals": set(), "decisions": 0, "forced": 0,
-             "flat": 0, "losses": [], "repeat": [0, 0], "rules": [0, 0]},
+            {
+                "rung_elo": r.get("rung_elo"),
+                "deals": set(),
+                "decisions": 0,
+                "forced": 0,
+                "flat": 0,
+                "losses": [],
+                "repeat": [0, 0],
+                "rules": [0, 0],
+            },
         )
         a["decisions"] += 1
         a["deals"].add(r.get("deal_id"))
@@ -85,8 +93,9 @@ def band_table(
             "graded": len(ls),
             "mean": sum(ls) / len(ls) if ls else None,
             "percentiles": {str(p): percentile(ls, p) for p in PERCENTILES},
-            "share_above": {str(x): (sum(v > x for v in ls) / len(ls) if ls else None)
-                            for x in lines},
+            "share_above": {
+                str(x): (sum(v > x for v in ls) / len(ls) if ls else None) for x in lines
+            },
             "repeat_checked": a["repeat"][0],
             "repeat_same_word": a["repeat"][1] / a["repeat"][0] if a["repeat"][0] else None,
             "rules_checked": a["rules"][0],
@@ -101,7 +110,7 @@ def overall_share(table: dict[str, dict[str, Any]], key: str) -> float | None:
     n = sum(t[checked] for t in table.values())
     if not n:
         return None
-    return sum(t[key] * t[checked] for t in table.values() if t[key] is not None) / n
+    return float(sum(t[key] * t[checked] for t in table.values() if t[key] is not None) / n)
 
 
 def histogram(losses: Sequence[float], edges: Sequence[float]) -> list[int]:
@@ -114,6 +123,13 @@ def histogram(losses: Sequence[float], edges: Sequence[float]) -> list[int]:
 
 
 __all__ = [
-    "D102_LINES", "PERCENTILES", "WORDS", "band_table", "histogram", "overall_share",
-    "percentile", "read_decisions", "word",
+    "D102_LINES",
+    "PERCENTILES",
+    "WORDS",
+    "band_table",
+    "histogram",
+    "overall_share",
+    "percentile",
+    "read_decisions",
+    "word",
 ]

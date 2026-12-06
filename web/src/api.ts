@@ -9,6 +9,7 @@ export interface Rules {
   pass_rule: string
   scoring: string
   last_card_duty: boolean
+  liability: string
 }
 
 export interface ActionView {
@@ -67,12 +68,15 @@ export interface ModelInfo {
   loaded: boolean
   /** The rules it was trained under (null: any rules). */
   rules: Rules | null
+  /** Other rules it may stand in for (not trained under them). */
+  also: Rules[]
 }
 
 /** True if `m` can be used for a game under `rules`. */
 export function fits(m: ModelInfo, rules: Rules): boolean {
   if (!m.rules) return true
-  return (Object.keys(m.rules) as (keyof Rules)[]).every((k) => m.rules![k] === rules[k])
+  const same = (r: Rules) => (Object.keys(r) as (keyof Rules)[]).every((k) => r[k] === rules[k])
+  return same(m.rules) || m.also.some(same)
 }
 
 export interface NetworkMove {

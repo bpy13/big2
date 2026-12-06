@@ -170,4 +170,5 @@ def describe(m: ModelInfo) -> dict[str, Any]:
         "kind": m.kind,
         "loaded": is_loaded(m),
         "rules": None if m.rules is None else m.rules.kwargs(),
+        "also": [r.kwargs() for r in m.also],
     }

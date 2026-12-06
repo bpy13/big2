@@ -118,7 +118,7 @@ def connected(games_matrix: np.ndarray) -> bool:
             if int(j) not in seen:
                 seen.add(int(j))
                 stack.append(int(j))
-    return len(seen) == k
+    return bool(len(seen) == k)
 
 
 def fit_strengths(

@@ -71,7 +71,8 @@ EVAL_SEED = 7
 LINEUPS = ("1+3", "ABAB")
 HOURS = (0, 4, 8, 12, 16, 20, 24)
 STOP_HOUR = 8
-#: Task 59 (Brian, 2026-11-29): training goes on past hour 24 (to hour 72) once mahjong ends; Task 69 (Brian, 2026-12-02) raises it to 96.
+#: Task 59 (Brian, 2026-11-29): training goes on past hour 24 (to hour 72) once mahjong ends;
+#: Task 69 (Brian, 2026-12-02) raises it to 96.
 MAX_HOURS = 96
 #: Baseline name -> ``oracle_weight``.
 BASELINES = {"duplicate": 0.0, "oracle": 1.0, "mix": 0.5}
@@ -570,7 +571,8 @@ def main() -> None:
         "--lineups",
         nargs="+",
         choices=LINEUPS,
-        help="play only these lineups (default: both); results go to results_<deals>_<lineups>.json",
+        help="play only these lineups (default: both); "
+        "results go to results_<deals>_<lineups>.json",
     )
     for name in ("nodup-train", "nodup-eval"):
         n = sub.add_parser(name)
