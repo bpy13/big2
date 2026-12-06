@@ -30,8 +30,8 @@
 //! size* `(Σw)² / Σw²` at least `min_ess` × `candidates`. `τ = 1` is exact Bayes
 //! under the model; `τ = 0` is the uniform sampler.
 
+use big2_games::PortableRng;
 use big2_games::{ActionModel, Game, Player, Policy, Rewind};
-use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -39,7 +39,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 /// place of the hidden information.
 pub trait Sampler<G: Game>: Sync {
     /// A full state the observer cannot tell apart from `root`.
-    fn sample(&self, root: &G, observer: Player, rng: &mut SmallRng) -> G;
+    fn sample(&self, root: &G, observer: Player, rng: &mut PortableRng) -> G;
 
     /// The weight this sampler gives `deal` relative to a uniform draw, for the
     /// exact information-set endgame ([`crate::infoset_endgame`]), which lists every
@@ -55,7 +55,7 @@ pub trait Sampler<G: Game>: Sync {
 pub struct UniformSampler;
 
 impl<G: Game> Sampler<G> for UniformSampler {
-    fn sample(&self, root: &G, observer: Player, rng: &mut SmallRng) -> G {
+    fn sample(&self, root: &G, observer: Player, rng: &mut PortableRng) -> G {
         root.determinize(observer, rng)
     }
 }
@@ -67,7 +67,7 @@ impl<G: Game> Sampler<G> for UniformSampler {
 pub struct OracleSampler;
 
 impl<G: Game> Sampler<G> for OracleSampler {
-    fn sample(&self, root: &G, _observer: Player, _rng: &mut SmallRng) -> G {
+    fn sample(&self, root: &G, _observer: Player, _rng: &mut PortableRng) -> G {
         root.clone()
     }
 }
@@ -148,7 +148,7 @@ impl RulesMask {
 }
 
 impl<G: Rewind> Sampler<G> for RulesMask {
-    fn sample(&self, root: &G, observer: Player, rng: &mut SmallRng) -> G {
+    fn sample(&self, root: &G, observer: Player, rng: &mut PortableRng) -> G {
         let mut tries = 0u32;
         loop {
             let d = root.determinize(observer, rng);
@@ -208,7 +208,7 @@ pub struct PolicyModel<P> {
 impl<G: Game, P: Policy<G>> ActionModel<G> for PolicyModel<P> {
     fn log_prob(&self, state: &G, legal: &[G::Action], action: G::Action) -> f64 {
         // The policy must not depend on the rng (only epsilon-exploration would).
-        let mut rng = SmallRng::seed_from_u64(0);
+        let mut rng = PortableRng::seed_from_u64(0);
         let chosen = self.policy.choose(state, legal, &mut rng);
         let uniform = self.epsilon / legal.len() as f64;
         let p = if chosen == action {
@@ -242,7 +242,7 @@ impl<G: Rewind> Belief<G> {
         observer: Player,
         model: &M,
         cfg: &BeliefConfig,
-        rng: &mut SmallRng,
+        rng: &mut PortableRng,
     ) -> Option<Belief<G>> {
         root.rewind()?;
         let n = cfg.candidates.max(1);
@@ -286,7 +286,7 @@ impl<G> Belief<G> {
 
 impl<G: Game> Belief<G> {
     /// Draws one of the weighted deals.
-    pub fn draw(&self, rng: &mut SmallRng) -> &G {
+    pub fn draw(&self, rng: &mut PortableRng) -> &G {
         let u: f64 = rng.gen();
         let i = self.cumulative.partition_point(|&c| c < u);
         &self.deals[i.min(self.deals.len() - 1)]
@@ -294,7 +294,7 @@ impl<G: Game> Belief<G> {
 }
 
 impl<G: Game> Sampler<G> for Belief<G> {
-    fn sample(&self, _root: &G, _observer: Player, rng: &mut SmallRng) -> G {
+    fn sample(&self, _root: &G, _observer: Player, rng: &mut PortableRng) -> G {
         self.draw(rng).clone()
     }
 }
@@ -322,7 +322,7 @@ impl<G: Rewind> NetSampler<G> {
         observer: Player,
         prior: &P,
         cfg: &BeliefConfig,
-        rng: &mut SmallRng,
+        rng: &mut PortableRng,
     ) -> Option<NetSampler<G>> {
         let n = cfg.candidates.max(1);
         let deals: Vec<G> = (0..n).map(|_| root.determinize(observer, rng)).collect();
@@ -348,7 +348,7 @@ impl<G: Rewind> NetSampler<G> {
 }
 
 impl<G: Game> Sampler<G> for NetSampler<G> {
-    fn sample(&self, _root: &G, _observer: Player, rng: &mut SmallRng) -> G {
+    fn sample(&self, _root: &G, _observer: Player, rng: &mut PortableRng) -> G {
         self.0.draw(rng).clone()
     }
 }
@@ -448,7 +448,7 @@ mod tests {
     /// state, that single's card and the moves played. Found by seeded random play.
     fn duty_history() -> (State, u64) {
         for seed in 0..10_000u64 {
-            let mut rng = SmallRng::seed_from_u64(seed);
+            let mut rng = PortableRng::seed_from_u64(seed);
             let mut s = State::new_deal(RuleSet::forced_duty(), &mut rng);
             let mut legal = Vec::new();
             let mut constrained = None;
@@ -494,7 +494,7 @@ mod tests {
         let (s, x) = duty_history();
         assert!(s.history_consistent(), "the true deal is always possible");
         let above_x = !((x << 1) - 1);
-        let mut rng = SmallRng::seed_from_u64(3);
+        let mut rng = PortableRng::seed_from_u64(3);
         let (mut rejected, mut accepted, mut with_higher) = (0, 0, 0);
         for _ in 0..2_000 {
             let d = s.determinize(0, &mut rng);
@@ -540,7 +540,7 @@ mod tests {
     /// random determinizations of random games (with and without the duty rule).
     #[test]
     fn rules_mask_fast_check_matches_the_replay() {
-        let mut rng = SmallRng::seed_from_u64(11);
+        let mut rng = PortableRng::seed_from_u64(11);
         let mut disagreements = 0;
         let mut rejected = 0;
         for game in 0..300 {
@@ -577,7 +577,7 @@ mod tests {
     fn rules_mask_falls_back_and_is_reproducible() {
         let (s, _) = duty_history();
         let one = RulesMask::new(1);
-        let mut rng = SmallRng::seed_from_u64(5);
+        let mut rng = PortableRng::seed_from_u64(5);
         for _ in 0..300 {
             one.sample(&s, 0, &mut rng);
         }
@@ -586,13 +586,13 @@ mod tests {
         assert_eq!(st.fallbacks, st.rejections);
         assert!(st.fallbacks > 0);
         let a: Vec<_> = {
-            let mut r = SmallRng::seed_from_u64(9);
+            let mut r = PortableRng::seed_from_u64(9);
             (0..50)
                 .map(|_| RulesMask::default().sample(&s, 0, &mut r).hands())
                 .collect()
         };
         let b: Vec<_> = {
-            let mut r = SmallRng::seed_from_u64(9);
+            let mut r = PortableRng::seed_from_u64(9);
             (0..50)
                 .map(|_| RulesMask::default().sample(&s, 0, &mut r).hands())
                 .collect()

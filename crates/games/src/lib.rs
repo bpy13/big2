@@ -10,6 +10,9 @@
 
 use rand::Rng;
 use std::fmt::Debug;
+
+mod rng;
+pub use rng::{random_index, PortableRng};
 use std::hash::Hash;
 
 /// Index of a seat at the table, `0..num_players()`.
@@ -119,7 +122,7 @@ pub struct UniformRandom;
 
 impl<G: Game> Policy<G> for UniformRandom {
     fn choose<R: Rng + ?Sized>(&self, _state: &G, legal: &[G::Action], rng: &mut R) -> G::Action {
-        legal[rng.gen_range(0..legal.len())]
+        legal[random_index(rng, legal.len())]
     }
 }
 

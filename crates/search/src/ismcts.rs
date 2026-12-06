@@ -37,9 +37,9 @@ use crate::analysis::{Analysis, MoveStats, Objective, Sums};
 use crate::belief::{Sampler, UniformSampler};
 use crate::endgame::Endgame;
 use crate::infoset_endgame::{infoset_endgame, InfosetConfig};
+use big2_games::PortableRng;
 use big2_games::{play_out, Estimate, Evaluator, Game, Outcome, Player, Policy, Transposable};
-use rand::rngs::SmallRng;
-use rand::{Rng, SeedableRng};
+use rand::SeedableRng;
 use rayon::prelude::*;
 use std::time::Duration;
 use web_time::Instant;
@@ -202,7 +202,7 @@ where
     let one_tree = |t: usize| -> TreeResult<G::Action> {
         let iters = cfg.iterations / threads as u64
             + u64::from((t as u64) < cfg.iterations % threads as u64);
-        let mut rng = SmallRng::seed_from_u64(
+        let mut rng = PortableRng::seed_from_u64(
             cfg.seed
                 .wrapping_add((t as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)),
         );
@@ -270,7 +270,7 @@ fn search_tree<G, P, S, E>(
     ctx: &Ctx<'_, '_, P, S, E>,
     iterations: u64,
     deadline: Option<Instant>,
-    rng: &mut SmallRng,
+    rng: &mut PortableRng,
 ) -> TreeResult<G::Action>
 where
     G: Transposable,
@@ -314,7 +314,7 @@ where
                 tree[c].avail += 1;
             }
             if !untried.is_empty() {
-                let a = untried[rng.gen_range(0..untried.len())];
+                let a = untried[big2_games::random_index(rng, untried.len())];
                 let child = tree.len();
                 let mut n = Node::new(Some(a), to_move);
                 n.avail = 1;
@@ -368,7 +368,7 @@ fn evaluate_leaf<G, P, S, E>(
     s: &mut G,
     ctx: &Ctx<'_, '_, P, S, E>,
     endgame: &mut Endgame<G>,
-    rng: &mut SmallRng,
+    rng: &mut PortableRng,
 ) -> Estimate
 where
     G: Transposable,
@@ -405,7 +405,7 @@ pub(crate) fn simulate<G, P>(
     cfg: &IsmctsConfig,
     rollout: &P,
     endgame: &mut Endgame<G>,
-    rng: &mut SmallRng,
+    rng: &mut PortableRng,
 ) -> Outcome
 where
     G: Transposable,
@@ -462,7 +462,7 @@ mod tests {
     /// re-recorded for the straight order of 2026-12-01).
     #[test]
     fn single_thread_ismcts_matches_the_recorded_result() {
-        let mut rng = SmallRng::seed_from_u64(7);
+        let mut rng = PortableRng::seed_from_u64(7);
         let s = State::new_deal(RuleSet::forced_duty(), &mut rng);
         let p = s.current_player().unwrap();
         let cfg = IsmctsConfig {

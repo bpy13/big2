@@ -2,16 +2,17 @@
 
 use big2_big2::bots::Greedy;
 use big2_big2::{RuleSet, State};
+use big2_games::PortableRng;
 use big2_games::{Estimate, Evaluator, Game, Policy, Rewind};
 use big2_search::belief::log_likelihood;
 use big2_search::{
     ismcts, ismcts_with, Belief, BeliefConfig, IsmctsConfig, Leaf, PolicyModel, UniformSampler,
 };
-use rand::{rngs::SmallRng, SeedableRng};
+use rand::SeedableRng;
 
 /// A deal played `moves` actions deep by greedy bots.
 fn greedy_game(seed: u64, moves: usize) -> State {
-    let mut rng = SmallRng::seed_from_u64(seed);
+    let mut rng = PortableRng::seed_from_u64(seed);
     let mut s = State::new_deal(RuleSet::forced_duty(), &mut rng);
     let mut legal = Vec::new();
     for _ in 0..moves {
@@ -58,7 +59,7 @@ fn the_true_deal_explains_greedy_play_well() {
             continue;
         };
         let truth = log_likelihood(&s, observer, &model);
-        let mut rng = SmallRng::seed_from_u64(seed);
+        let mut rng = PortableRng::seed_from_u64(seed);
         let samples: Vec<f64> = (0..200)
             .map(|_| log_likelihood(&s.determinize(observer, &mut rng), observer, &model))
             .collect();
@@ -81,11 +82,18 @@ fn belief_concentrates_on_consistent_deals() {
         candidates: 300,
         min_ess: 0.25,
     };
-    let b = Belief::new(&s, observer, &model, &cfg, &mut SmallRng::seed_from_u64(1)).unwrap();
+    let b = Belief::new(
+        &s,
+        observer,
+        &model,
+        &cfg,
+        &mut PortableRng::seed_from_u64(1),
+    )
+    .unwrap();
     assert!(b.ess >= 0.25 * 300.0 - 1.0, "ess {}", b.ess);
     assert!(b.tempering > 0.0 && b.tempering <= 1.0);
     // Deals drawn from the belief explain the history better than uniform ones.
-    let mut rng = SmallRng::seed_from_u64(2);
+    let mut rng = PortableRng::seed_from_u64(2);
     let mean = |v: Vec<f64>| v.iter().sum::<f64>() / v.len() as f64;
     let weighted = mean(
         (0..300)
@@ -218,7 +226,7 @@ fn net_sampler_draws_deals_the_observer_cannot_tell_apart_from_the_root() {
     let s = greedy_game(7, 14);
     let me = s.current_player().unwrap();
     let net = NetPrior(BeliefNet::new(synthetic_graph(16, 4)).unwrap());
-    let mut rng = SmallRng::seed_from_u64(1);
+    let mut rng = PortableRng::seed_from_u64(1);
     let ns = NetSampler::new(&s, me, &net, &BeliefConfig::default(), &mut rng).unwrap();
     assert!(ns.tempering() >= 0.0 && ns.tempering() <= 1.0);
     for _ in 0..50 {
@@ -238,7 +246,7 @@ fn net_sampler_follows_a_strong_prior() {
         candidates: 400,
         min_ess: 0.001,
     };
-    let mut rng = SmallRng::seed_from_u64(2);
+    let mut rng = PortableRng::seed_from_u64(2);
     let ns = NetSampler::new(&s, me, &LikesNextSeat, &cfg, &mut rng).unwrap();
     let unseen = big2_big2::card::FULL_DECK & !s.hand(me) & !s.played();
     let top = 63 - unseen.leading_zeros();

@@ -41,7 +41,7 @@ impl Default for Greedy {
 impl Policy<State> for Greedy {
     fn choose<R: Rng + ?Sized>(&self, state: &State, legal: &[Action], rng: &mut R) -> Action {
         if self.epsilon > 0.0 && rng.gen::<f64>() < self.epsilon {
-            return legal[rng.gen_range(0..legal.len())];
+            return legal[big2_games::random_index(rng, legal.len())];
         }
         let plays = legal.iter().filter_map(|a| match a {
             Action::Play(c) => Some(c),

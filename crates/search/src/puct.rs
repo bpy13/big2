@@ -46,8 +46,8 @@ use crate::analysis::{Analysis, MoveStats, Objective, Sums};
 use crate::belief::{Sampler, UniformSampler};
 use crate::endgame::Endgame;
 use crate::infoset_endgame::{infoset_endgame, InfosetConfig};
+use big2_games::PortableRng;
 use big2_games::{Estimate, Game, Player, Policy, PriorValue, Transposable};
-use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
 use rayon::prelude::*;
 use std::time::Duration;
@@ -318,7 +318,7 @@ where
     let one_tree = |t: usize| -> TreeResult<G::Action> {
         let sims = cfg.simulations / threads as u64
             + u64::from((t as u64) < cfg.simulations % threads as u64);
-        let mut rng = SmallRng::seed_from_u64(
+        let mut rng = PortableRng::seed_from_u64(
             cfg.seed
                 .wrapping_add((t as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)),
         );
@@ -402,7 +402,7 @@ fn search_tree<G, N, S, P>(
     simulations: u64,
     deadline: Option<Instant>,
     anytime: Option<Instant>,
-    rng: &mut SmallRng,
+    rng: &mut PortableRng,
 ) -> TreeResult<G::Action>
 where
     G: Transposable,
@@ -575,7 +575,7 @@ fn evaluate_leaf<G, N, S, P>(
     ctx: &Ctx<'_, G::Action, N, S, P>,
     root: &G,
     endgame: &mut Endgame<G>,
-    rng: &mut SmallRng,
+    rng: &mut PortableRng,
 ) -> Estimate
 where
     G: Transposable,
@@ -625,7 +625,7 @@ fn short_rollout<G, N, P>(
     max_moves: u32,
     rollout: &P,
     net: &N,
-    rng: &mut SmallRng,
+    rng: &mut PortableRng,
 ) -> Estimate
 where
     G: Game,
@@ -700,7 +700,7 @@ mod tests {
     }
 
     fn mid_game(seed: u64, moves: usize) -> State {
-        let mut rng = SmallRng::seed_from_u64(seed);
+        let mut rng = PortableRng::seed_from_u64(seed);
         let mut s = State::new_deal(RuleSet::forced_duty(), &mut rng);
         for _ in 0..moves {
             let legal = s.legal_actions_vec();
@@ -766,7 +766,7 @@ mod tests {
     #[test]
     fn puct_never_depends_on_hidden_cards() {
         let net = tiny_net();
-        let mut rng = SmallRng::seed_from_u64(4);
+        let mut rng = PortableRng::seed_from_u64(4);
         let s = mid_game(4, 17);
         let me = s.current_player().unwrap();
         let d = s.determinize(me, &mut rng);
@@ -981,7 +981,7 @@ mod tests {
             cfg: cfg(30),
         };
         let greedy = Greedy { epsilon: 0.0 };
-        let mut rng = SmallRng::seed_from_u64(1);
+        let mut rng = PortableRng::seed_from_u64(1);
         let mut s = State::new_deal(RuleSet::forced_duty(), &mut rng);
         let mut legal = Vec::new();
         while let Some(p) = s.current_player() {
@@ -1021,7 +1021,7 @@ mod tests {
             cfg: cfg(sims),
         };
         let greedy = Greedy { epsilon: 0.0 };
-        let mut rng = SmallRng::seed_from_u64(2026);
+        let mut rng = PortableRng::seed_from_u64(2026);
         let (mut total, mut sq, mut wins, mut moves, mut secs) = (0.0, 0.0, 0u64, 0u64, 0.0);
         let mut legal = Vec::new();
         for _ in 0..deals {

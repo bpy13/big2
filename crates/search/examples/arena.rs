@@ -8,9 +8,10 @@
 
 use big2_big2::bots::Greedy;
 use big2_big2::{RuleSet, State};
+use big2_games::PortableRng;
 use big2_games::{Game, Policy};
 use big2_search::{ismcts, IsmctsConfig};
-use rand::{rngs::SmallRng, SeedableRng};
+use rand::SeedableRng;
 use web_time::Instant;
 
 fn main() {
@@ -22,7 +23,7 @@ fn main() {
     let endgame_max_nodes: u64 = args.get(5).map_or(20_000, |s| s.parse().unwrap());
     let rollout = Greedy { epsilon: 0.1 };
     let greedy = Greedy::default();
-    let mut rng = SmallRng::seed_from_u64(2026);
+    let mut rng = PortableRng::seed_from_u64(2026);
     let (mut sum, mut sum_sq, mut wins, mut n) = (0.0, 0.0, 0.0, 0.0);
     let start = Instant::now();
     for d in 0..deals {

@@ -248,7 +248,7 @@ mod tests {
     use big2_big2::card::parse_mask;
     use big2_big2::{Action, RuleSet, State};
     use big2_games::Game;
-    use rand::rngs::SmallRng;
+    use big2_games::PortableRng;
     use rand::{Rng, SeedableRng};
     use std::collections::HashSet;
 
@@ -390,7 +390,7 @@ mod tests {
     /// A tiny node budget is not enough: the result says it is not exact.
     #[test]
     fn infoset_reports_inexact_when_the_budget_runs_out() {
-        let mut rng = SmallRng::seed_from_u64(3);
+        let mut rng = PortableRng::seed_from_u64(3);
         let mut s = State::new_deal(RuleSet::forced_duty(), &mut rng);
         while s.hidden_count(s.current_player().unwrap()).unwrap() > 9 {
             let legal = s.legal_actions_vec();
@@ -470,7 +470,7 @@ mod tests {
         // enough to solve in a debug build) and some deal excluded by a last-card
         // duty single.
         for seed in 0..2_000u64 {
-            let mut rng = SmallRng::seed_from_u64(seed);
+            let mut rng = PortableRng::seed_from_u64(seed);
             let mut s = State::new_deal(RuleSet::forced_duty(), &mut rng);
             while s.current_player().is_some() {
                 if s.endgame_size() <= 9 {

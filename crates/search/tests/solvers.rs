@@ -3,11 +3,12 @@
 use big2_big2::bots::Greedy;
 use big2_big2::card::parse_mask;
 use big2_big2::{Action, RuleSet, State};
+use big2_games::PortableRng;
 use big2_games::{Game, Transposable};
 use big2_search::endgame::{solve_naive, Endgame};
 use big2_search::{ismcts, pimc, IsmctsConfig, Objective, PimcConfig};
 use rand::seq::SliceRandom;
-use rand::{rngs::SmallRng, Rng, SeedableRng};
+use rand::{Rng, SeedableRng};
 
 fn hands(h: [&str; 4]) -> [u64; 4] {
     h.map(|x| parse_mask(x).unwrap())
@@ -15,7 +16,7 @@ fn hands(h: [&str; 4]) -> [u64; 4] {
 
 /// Random small position: each player holds 1–`max_cards` cards; nobody has played yet
 /// in the current trick.
-fn random_small_position(rng: &mut SmallRng, max_cards: usize) -> State {
+fn random_small_position(rng: &mut PortableRng, max_cards: usize) -> State {
     let mut deck: Vec<u8> = (0..52).collect();
     deck.shuffle(rng);
     let mut it = deck.into_iter();
@@ -28,7 +29,7 @@ fn random_small_position(rng: &mut SmallRng, max_cards: usize) -> State {
 
 #[test]
 fn endgame_with_table_matches_naive_maxn() {
-    let mut rng = SmallRng::seed_from_u64(11);
+    let mut rng = PortableRng::seed_from_u64(11);
     let mut solver = Endgame::<State>::new(Objective::Score);
     for _ in 0..200 {
         let s = random_small_position(&mut rng, 3);
@@ -41,7 +42,7 @@ fn endgame_with_table_matches_naive_maxn() {
 
 #[test]
 fn endgame_respects_the_node_budget() {
-    let mut rng = SmallRng::seed_from_u64(5);
+    let mut rng = PortableRng::seed_from_u64(5);
     let s = State::new_deal(RuleSet::forced_duty(), &mut rng);
     let mut solver = Endgame::<State>::new(Objective::Score);
     assert!(
@@ -108,7 +109,7 @@ fn pimc_takes_an_immediate_win() {
 
 #[test]
 fn ismcts_is_reproducible_with_a_fixed_seed() {
-    let mut rng = SmallRng::seed_from_u64(9);
+    let mut rng = PortableRng::seed_from_u64(9);
     let s = State::new_deal(RuleSet::forced_duty(), &mut rng);
     let p = s.current_player().unwrap();
     let cfg = IsmctsConfig {
@@ -132,7 +133,7 @@ fn ismcts_is_reproducible_with_a_fixed_seed() {
 fn ismcts_never_peeks_at_hidden_cards() {
     // Two states that look identical to P0 (same P0 hand, same public info, different
     // hidden hands) must get identical analyses with the same seed.
-    let mut rng = SmallRng::seed_from_u64(1);
+    let mut rng = PortableRng::seed_from_u64(1);
     let s1 = State::new_deal(RuleSet::forced_duty(), &mut rng);
     let p = s1.current_player().unwrap();
     let s2 = s1.determinize(p, &mut rng);

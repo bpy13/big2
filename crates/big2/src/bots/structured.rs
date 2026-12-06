@@ -73,7 +73,7 @@ impl StructuredGreedy {
 impl Policy<State> for StructuredGreedy {
     fn choose<R: Rng + ?Sized>(&self, state: &State, legal: &[Action], rng: &mut R) -> Action {
         if self.epsilon > 0.0 && rng.gen::<f64>() < self.epsilon {
-            return legal[rng.gen_range(0..legal.len())];
+            return legal[big2_games::random_index(rng, legal.len())];
         }
         let mut greedy = || Greedy { epsilon: 0.0 }.choose(state, legal, rng);
         if self.plan_depth == 0 {

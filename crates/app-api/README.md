@@ -57,14 +57,20 @@ D163; big2 decision 0009):
   start of the player's turn; to cancel, it stops asking (or terminates its worker) and keeps the
   answers it has.
 
-Native and WebAssembly runs draw different random numbers (`SmallRng` differs between 64-bit and
-wasm32), so one position can get a different word near a line on the two builds; that is the
-search's own noise, which `loss_se` understates (it counts only the visits' spread).
+Native and WebAssembly runs draw the same random numbers (Task 72): every draw on the bots' and
+the searches' path uses `big2_games::PortableRng` (`SmallRng`'s 64-bit generator on every target)
+and `random_index` (64-bit index draws). So a seed gives the same bot moves on a phone and on the
+server, which replays rated deals; `tests/cross_platform.rs` checks every level (budget 0). Hint,
+review and grade were not compared across builds; with a budget, the clock decides where a search
+stops, so those results (and a `hard` bot with a budget) can still differ.
+
+A search's word near a line is its own noise, which `loss_se` understates (it counts only the
+visits' spread).
 
 ## Build and test
 
 ```powershell
-cargo test -p big2-app-api                       # the JSON calls end to end
+cargo test -p big2-app-api                       # the JSON calls end to end, and native vs wasm bot moves
 cargo test -p big2-app-api --release -- --ignored --nocapture timing   # the timings below
 cargo clippy -p big2-app-api --all-targets -- -D warnings
 wasm-pack build crates/app-api --target web --release                   # -> crates/app-api/pkg (gitignored)

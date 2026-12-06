@@ -15,7 +15,7 @@ use big2_app_api::solver::{bot_move, Level};
 use big2_big2::belief_net::BeliefNet;
 use big2_big2::{RuleSet, State};
 use big2_games::Game;
-use rand::rngs::SmallRng;
+use big2_games::PortableRng;
 use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
 
@@ -33,7 +33,7 @@ fn gains(net: &BeliefNet, rules: RuleSet, games: u64) -> (f64, usize) {
     for g in 0..games {
         let mut deal_rng = ChaCha8Rng::seed_from_u64(g);
         let mut s = State::new_deal(rules, &mut deal_rng);
-        let mut rng = SmallRng::seed_from_u64(g);
+        let mut rng = PortableRng::seed_from_u64(g);
         while let Some(seat) = s.current_player() {
             if !s.history().is_empty() && s.hidden_count(seat).unwrap_or(0) > 0 {
                 let lp = net.card_log_probs(&s);

@@ -21,12 +21,12 @@ use big2_big2::belief_net::{BeliefNet, CardLogProbs};
 use big2_big2::bots::{Greedy, StructuredGreedy};
 use big2_big2::pvnet::PvNet;
 use big2_big2::{Action, Scoring, State};
+use big2_games::PortableRng;
 use big2_games::{Game, Policy, PriorValue};
 use big2_search::{
     infoset_endgame, ismcts, puct_from_move, puct_with, Analysis, BeliefConfig, DealPrior,
     InfosetConfig, IsmctsConfig, MoveStats, NetSampler, Objective, PuctConfig, RulesMask, Sampler,
 };
-use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
@@ -211,7 +211,7 @@ enum Hidden {
 }
 
 impl Sampler<State> for Hidden {
-    fn sample(&self, root: &State, observer: usize, rng: &mut SmallRng) -> State {
+    fn sample(&self, root: &State, observer: usize, rng: &mut PortableRng) -> State {
         match self {
             Hidden::NetWeight { .. } => root.determinize(observer, rng),
             Hidden::NetDraw(s) => s.sample(root, observer, rng),
@@ -375,7 +375,7 @@ pub fn judge(
     }
 
     // (3) The free search.
-    let mut rng = SmallRng::seed_from_u64(seed ^ 0xB3_11EF);
+    let mut rng = PortableRng::seed_from_u64(seed ^ 0xB3_11EF);
     let hidden = use_belief
         .filter(|_| !past(deadline))
         .and_then(|net| {

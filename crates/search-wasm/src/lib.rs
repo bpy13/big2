@@ -44,12 +44,12 @@ use big2_big2::bots::Greedy;
 use big2_big2::history::{ess, HistoryDeals, HistoryWeights, Resample};
 use big2_big2::pvnet::PvNet;
 use big2_big2::{RuleSet, State};
+use big2_games::PortableRng;
 use big2_games::{Game, Policy, PriorValue, Rewind};
 use big2_search::{
     infoset_endgame, ismcts, net_search, puct_with_rollout, Belief, Depth, InfosetConfig,
     IsmctsConfig, NetSearch, Objective, PuctConfig, RulesMask, Sampler, UniformSampler,
 };
-use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 use std::sync::{Arc, Mutex};
@@ -650,7 +650,7 @@ struct Weighed<'a> {
 }
 
 impl Sampler<State> for Weighed<'_> {
-    fn sample(&self, root: &State, observer: usize, rng: &mut SmallRng) -> State {
+    fn sample(&self, root: &State, observer: usize, rng: &mut PortableRng) -> State {
         root.determinize(observer, rng)
     }
 

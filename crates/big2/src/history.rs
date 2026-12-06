@@ -641,9 +641,9 @@ fn vary<R: Rng + ?Sized>(
         if seats.len() < 2 {
             break;
         }
-        let a = seats[rng.gen_range(0..seats.len())];
+        let a = seats[big2_games::random_index(rng, seats.len())];
         let b = loop {
-            let b = seats[rng.gen_range(0..seats.len())];
+            let b = seats[big2_games::random_index(rng, seats.len())];
             if b != a {
                 break b;
             }

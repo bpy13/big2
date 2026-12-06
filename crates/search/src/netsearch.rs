@@ -28,8 +28,8 @@
 
 use crate::analysis::{Analysis, MoveStats};
 use crate::belief::Sampler;
+use big2_games::PortableRng;
 use big2_games::{Game, Player, PriorValue};
-use rand::rngs::SmallRng;
 use rand::SeedableRng;
 use rayon::prelude::*;
 use std::time::Duration;
@@ -219,12 +219,12 @@ fn play_out<G: Game, N: PriorValue<G>>(
 type Row = Vec<(f64, f64)>;
 
 /// The generator of deal `j`.
-fn deal_rng(seed: u64, j: u64) -> SmallRng {
+fn deal_rng(seed: u64, j: u64) -> PortableRng {
     // SplitMix64 of (seed, j): independent streams per deal.
     let mut z = seed ^ j.wrapping_add(1).wrapping_mul(0x9E37_79B9_7F4A_7C15);
     z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
     z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    SmallRng::seed_from_u64(z ^ (z >> 31))
+    PortableRng::seed_from_u64(z ^ (z >> 31))
 }
 
 /// Analyzes `state` for the player to move, who must be `observer`: the network's
@@ -398,7 +398,7 @@ mod tests {
     }
 
     fn mid_game(seed: u64, moves: usize) -> State {
-        let mut rng = SmallRng::seed_from_u64(seed);
+        let mut rng = PortableRng::seed_from_u64(seed);
         let mut s = State::new_deal(RuleSet::forced_duty(), &mut rng);
         for _ in 0..moves {
             let legal = s.legal_actions_vec();

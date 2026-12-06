@@ -16,11 +16,11 @@ use big2_big2::features::{
     encode_action, encode_full as encode_full_state, encode_state, ACTION_LEN, FULL_LEN, STATE_LEN,
 };
 use big2_big2::{Action, RuleSet, State};
+use big2_games::PortableRng;
 use big2_games::{Game, Policy};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
-use rand::rngs::SmallRng;
 use rand::{RngCore, SeedableRng};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -48,7 +48,7 @@ pub struct VecEnv {
     mode: Mode,
     auto_reset: bool,
     bot: Greedy,
-    rng: SmallRng,
+    rng: PortableRng,
     envs: Vec<State>,
     done: Vec<bool>,
     legal: Vec<Vec<Action>>,
@@ -137,7 +137,7 @@ impl VecEnv {
             None,
             liability,
         )?;
-        let mut rng = SmallRng::seed_from_u64(seed);
+        let mut rng = PortableRng::seed_from_u64(seed);
         let placeholder = State::new_deal(rules, &mut rng);
         let mut env = VecEnv {
             rules,
@@ -171,7 +171,7 @@ impl VecEnv {
             mode: Mode::SelfPlay,
             auto_reset: false,
             bot: Greedy::default(),
-            rng: SmallRng::seed_from_u64(0),
+            rng: PortableRng::seed_from_u64(0),
             done: envs.iter().map(|s| s.is_terminal()).collect(),
             envs,
             legal: vec![Vec::new(); n],
@@ -293,7 +293,8 @@ impl VecEnv {
                 ));
                 if self.auto_reset {
                     let seed = self.rng.next_u64();
-                    self.envs[i] = State::new_deal(self.rules, &mut SmallRng::seed_from_u64(seed));
+                    self.envs[i] =
+                        State::new_deal(self.rules, &mut PortableRng::seed_from_u64(seed));
                     self.advance_bots(i);
                 } else {
                     self.done[i] = true;

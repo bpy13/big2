@@ -152,7 +152,7 @@ impl LadderBot {
         rng: &mut R,
     ) -> (Action, Option<Mistake>) {
         match self {
-            LadderBot::Random => (legal[rng.gen_range(0..legal.len())], None),
+            LadderBot::Random => (legal[big2_games::random_index(rng, legal.len())], None),
             LadderBot::Easy(m) => m.choose_explained(state, legal, rng),
             LadderBot::Medium(m) => m.choose_explained(state, legal, rng),
             LadderBot::Search(s) => (s.choose(state, legal, rng), None),

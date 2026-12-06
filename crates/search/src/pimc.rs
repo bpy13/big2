@@ -12,8 +12,8 @@
 use crate::analysis::{Analysis, MoveStats, Objective, Sums};
 use crate::endgame::Endgame;
 use crate::ismcts::{simulate, IsmctsConfig};
+use big2_games::PortableRng;
 use big2_games::{Player, Policy, Transposable};
-use rand::rngs::SmallRng;
 use rand::SeedableRng;
 use rayon::prelude::*;
 use std::time::Duration;
@@ -80,8 +80,9 @@ where
     let threads = cfg.threads.max(1) as u64;
     // One worker's share of the deals; `t` picks its seed and share.
     let worker = |t: u64| -> Vec<Sums> {
-        let mut rng =
-            SmallRng::seed_from_u64(cfg.seed.wrapping_add(t.wrapping_mul(0x9E37_79B9_7F4A_7C15)));
+        let mut rng = PortableRng::seed_from_u64(
+            cfg.seed.wrapping_add(t.wrapping_mul(0x9E37_79B9_7F4A_7C15)),
+        );
         let mut endgame = Endgame::<G>::new(cfg.objective);
         let mut sums = vec![Sums::default(); legal.len()];
         let n = cfg.determinizations / threads + u64::from(t < cfg.determinizations % threads);
@@ -141,7 +142,7 @@ mod tests {
     use big2_games::Game;
 
     fn seed7_deal() -> State {
-        let mut rng = SmallRng::seed_from_u64(7);
+        let mut rng = PortableRng::seed_from_u64(7);
         State::new_deal(RuleSet::forced_duty(), &mut rng)
     }
 

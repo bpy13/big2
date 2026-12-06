@@ -19,6 +19,7 @@ use big2_big2::plan;
 use big2_big2::pvnet::PvNet;
 use big2_big2::value::ValueNet;
 use big2_big2::{classify, Action, RuleSet, State};
+use big2_games::PortableRng;
 use big2_games::{Game, Policy, Rewind};
 use big2_search::{
     ismcts_with, pimc, puct_from_move, puct_with_rollout, Analysis, Belief, BeliefConfig,
@@ -28,7 +29,6 @@ use big2_search::{
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
-use rand::rngs::SmallRng;
 use rand::{RngCore, SeedableRng};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -105,7 +105,7 @@ impl NetWeight {
 }
 
 impl Sampler<State> for NetWeight {
-    fn sample(&self, root: &State, observer: usize, rng: &mut SmallRng) -> State {
+    fn sample(&self, root: &State, observer: usize, rng: &mut PortableRng) -> State {
         root.determinize(observer, rng)
     }
 
@@ -125,7 +125,7 @@ struct HistoryWeight<'a> {
 }
 
 impl Sampler<State> for HistoryWeight<'_> {
-    fn sample(&self, root: &State, observer: usize, rng: &mut SmallRng) -> State {
+    fn sample(&self, root: &State, observer: usize, rng: &mut PortableRng) -> State {
         root.determinize(observer, rng)
     }
 
@@ -207,7 +207,7 @@ impl PyHistoryWeights {
     ) -> u64 {
         let s = state.inner.clone();
         py.detach(|| {
-            let mut rng = SmallRng::seed_from_u64(seed);
+            let mut rng = PortableRng::seed_from_u64(seed);
             self.inner
                 .lock()
                 .unwrap()
@@ -259,10 +259,10 @@ fn load_belief_net(path: &str) -> PyResult<NetPrior> {
     Ok(NetPrior(net))
 }
 
-fn rng_from(seed: Option<u64>) -> SmallRng {
+fn rng_from(seed: Option<u64>) -> PortableRng {
     match seed {
-        Some(s) => SmallRng::seed_from_u64(s),
-        None => SmallRng::from_entropy(),
+        Some(s) => PortableRng::seed_from_u64(s),
+        None => PortableRng::from_entropy(),
     }
 }
 
@@ -966,7 +966,7 @@ fn analyze<'py>(
                     rollout_weight: value_rollout_weight,
                 });
                 let (analysis, ess) = py.detach(|| {
-                    let mut rng = SmallRng::seed_from_u64(seed ^ 0xB3_11EF);
+                    let mut rng = PortableRng::seed_from_u64(seed ^ 0xB3_11EF);
                     let weighted = model.and_then(|m| Belief::new(&s, player, &m, &bcfg, &mut rng));
                     let netted = net_prior
                         .as_ref()
@@ -1043,7 +1043,7 @@ fn analyze<'py>(
                     min_ess: belief_min_ess,
                 };
                 let (r, ess) = py.detach(|| {
-                    let mut rng = SmallRng::seed_from_u64(seed ^ 0xB3_11EF);
+                    let mut rng = PortableRng::seed_from_u64(seed ^ 0xB3_11EF);
                     let hist = history.and_then(|w| {
                         let h = w.lock().unwrap().deals(
                             &s,
@@ -1277,7 +1277,7 @@ fn sample_deals(
     let player = s
         .current_player()
         .ok_or_else(|| value_error("the deal is over"))?;
-    let mut rng = SmallRng::seed_from_u64(seed);
+    let mut rng = PortableRng::seed_from_u64(seed);
     if belief == Some("rules") {
         let mask = RulesMask::default();
         return Ok((0..n)
