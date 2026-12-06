@@ -441,7 +441,7 @@ noise band), `reference` (settings string), `seed`.
   - Done when: the test passes; `ladder.json` holds every rung's setting, Elo and 95 % range, each adjacent gap's range at most ±25 Elo (or the width reached and why); the rungs order strictly; the old app levels' Elo on the new scale are in the results file.
   - Notes: ~15 CPU-h (network-only rungs cost milliseconds a move; `hard` and today's `expert` dominate). The expert rung comes in Task 41.
 
-- [ ] **Task 41: the expert rung, the final ladder and the app's levels** (sonnet) (checkpoint) (beside earlier phases) (waiting: job 961) needs: Task 39, Task 40 <!-- task id=41 needs=39,40 beside=1 wait=job:961 -->
+- [ ] **Task 41: the expert rung, the final ladder and the app's levels** (sonnet) (checkpoint) (beside earlier phases) needs: Task 39, Task 40 <!-- task id=41 needs=39,40 beside=1 -->
   - ANSWERED (Brian, 2026-12-06): "yes, go ahead": expert = the raw network (hour 88) for the bot move; the 2,000-simulation search (PUCT-2000, history belief) for hints and grades. The top rung is the raw hour-88 network.
   - Brian, 2026-12-05: "let's go with hour 88": the network expert is `runs/selfplay_bao2/hour_88.pt` (the 包-rules run; inbox, Task 69 question).
   - Why: Brian, 2026-11-27: "re-adjust our options for other bots and lower difficulties so they span a reasonable distribution in the elo-space".
