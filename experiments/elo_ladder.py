@@ -5,6 +5,8 @@
     python experiments/elo_ladder.py fit      # step 3: each rung vs the one and two above, sized
     python experiments/elo_ladder.py report   # ladder.json and ladder.md from everything played
     python experiments/elo_ladder.py all      # the four in order (each stage resumes)
+    python experiments/elo_ladder.py top      # Task 41: hour-88 network on top, today's rules,
+                                              # luck-removed ratings -> runs/p6_ladder_top/top.json
     python experiments/elo_ladder.py all --quick   # a 1/25-size run with cheap searches
 
 Every pairing is an ABAB duplicate match (both rungs hold two seats; four rotations per
@@ -616,11 +618,164 @@ def markdown(res: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+# -- Task 41: the final ladder with the hour-88 network on top, under today's rules ------------
+
+TOP_NET = "runs/p6_net/selfplay-bao2-h88.pknn"
+"""The expert network (Brian, 2026-12-05: hour 88 of the 包 run), exported by `big2 rl export`."""
+TOP_ORDER = [
+    "random",
+    "n88-t7.07",
+    "n88-t4.34",
+    "easy",
+    "n88-t2.66",
+    "medium",
+    "hard",
+    "n88-t1",
+    "n88",
+]
+"""Expected order, weakest first (Task 68b's ladder; the per-deal fit below checks it). Each rung
+plays the one and two above it."""
+TOP_DEALS = 250
+TOP_DEALS_SLOW = 150
+TOP_LUCK_M = 8
+"""Sampled self-plays (hour-88 network, tau 1) a deal for the luck term (Task 43 used 16; 8 halves
+the ~9 thread-hours of luck games a full run would cost)."""
+
+
+def top_specs() -> dict[str, str]:
+    specs = {n: OLD_LEVELS[n] for n in ("random", "easy", "medium", "hard")}
+    for t in (7.07, 4.34, 2.66, 1.0, 0.0):
+        name = "n88" if t == 0 else f"n88-t{t:g}"
+        specs[name] = f"netprior:net={TOP_NET},temperature={t:g}"
+    return specs
+
+
+def _top_luck_block(seeds: list[int]) -> list[dict[str, Any]]:
+    """Worker: the hour-88 network plays each deal ``TOP_LUCK_M`` times in all four seats
+    (temperature 1); returns each seat's mean score."""
+    import numpy as np
+    from big2.agents import make_agent
+    from big2.eval.tournament import play_game
+    from big2.games.big2 import Rules
+
+    rules = Rules()
+    out = []
+    for ds in seeds:
+        deal = rules.new_deal(ds)
+        scores = np.zeros((TOP_LUCK_M, 4))
+        for i in range(TOP_LUCK_M):
+            agents = [
+                make_agent(f"netprior:net={TOP_NET},temperature=1", seed=ds * 64 + i * 4 + s)
+                for s in range(4)
+            ]
+            scores[i] = play_game(deal.copy(), agents).scores
+        out.append({"deal": ds, "mean": [round(float(x), 4) for x in scores.mean(0)]})
+    return out
+
+
+def top_luck(lad: Ladder, games: list[dict[str, Any]]) -> dict[int, list[float]]:
+    path = lad.out / "luck-m16.jsonl"
+    have: dict[int, list[float]] = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                r = json.loads(line)
+                have[r["deal"]] = r["mean"]
+    todo = sorted({g["deal"] for g in games} - set(have))
+    log(f"top luck: {len(have)} deals done, {len(todo)} to play")
+    chunk = lad.threads * 25
+    with path.open("a", encoding="utf-8") as f:
+        for lo in range(0, len(todo), chunk):
+            part = todo[lo : lo + chunk]
+            pieces = [p for p in (part[i :: lad.threads] for i in range(lad.threads)) if p]
+            with ProcessPoolExecutor(len(pieces)) as pool:
+                for recs in pool.map(_top_luck_block, pieces):
+                    for r in recs:
+                        have[r["deal"]] = r["mean"]
+                        f.write(json.dumps(r) + "\n")
+            f.flush()
+    return have
+
+
+def stage_top(lad: Ladder) -> dict[str, Any]:
+    """Plays the ladder again under today's rules with the hour-88 network on top, rates it on
+    the shared luck-removed scale (:mod:`big2.teach.grading.chess`, Task 68b's config) and
+    writes ``top.json``; the per-deal Bradley-Terry fit is only the ordering check."""
+    from big2.teach.grading import chess as C
+
+    specs = top_specs()
+    for name, spec in specs.items():
+        lad.rungs[name] = spec
+        lad.kinds[name] = "ladder"
+    lad.save()
+    for i, a in enumerate(TOP_ORDER):
+        for b in TOP_ORDER[i + 1 : i + 3]:
+            slow = "hard" in (a, b)
+            lad.play(a, b, lad.deals(TOP_DEALS_SLOW if slow else TOP_DEALS))
+    games = lad.games()
+    luck = top_luck(lad, games)
+
+    n = C.SESSION_DEALS
+    pairs = C.pair_diffs(games, luck, C.LUCK_WEIGHT)
+    ratings = C.fit_ratings(pairs, "random", n, C.RANDOM_RATING)
+    ci = C.bootstrap(
+        games, luck, "random", n, C.LUCK_WEIGHT, resamples=100, zero_value=C.RANDOM_RATING
+    )
+    per_deal = elo.fit_elo(games, anchor=("medium", 1200.0))
+    order = sorted(ratings, key=ratings.get)
+
+    # five app levels: random, expert = the top rung, three rungs nearest equal steps between
+    rungs_ok = [r for r in order if r not in ("random", "n88")]
+    lo, hi = C.display_rating(ratings["random"]), ratings["n88"]
+    chosen = ["random"]
+    for k in (1, 2, 3):
+        target = lo + (hi - lo) * k / 4
+        chosen.append(
+            min((r for r in rungs_ok if r not in chosen), key=lambda r: abs(ratings[r] - target))
+        )
+    chosen.append("n88")
+
+    secs: dict[str, list[float]] = {}
+    for g in games:
+        for nm, t in zip(g["players"], g["seconds"], strict=True):
+            secs.setdefault(nm, []).append(t)
+    res = {
+        "net": TOP_NET,
+        "session_deals": n,
+        "random_rating": C.RANDOM_RATING,
+        "luck_weight": C.LUCK_WEIGHT,
+        "order_expected": TOP_ORDER,
+        "order_fitted_luck_removed": order,
+        "order_fitted_per_deal": sorted(per_deal, key=per_deal.get),
+        "rungs": {
+            r: {
+                "spec": specs.get(r),
+                "rating": round(ratings[r], 1),
+                "shown": round(C.display_rating(ratings[r]), 1),
+                "range95": [round(x, 1) for x in ci.get(r, (float("nan"),) * 2)],
+                "per_deal_elo": round(per_deal[r], 1),
+                "seconds_per_game_seat_mean": round(sum(secs[r]) / len(secs[r]), 4),
+            }
+            for r in order
+        },
+        "app_levels_proposed": dict(
+            zip(["random", "easy", "medium", "hard", "expert"], chosen, strict=True)
+        ),
+        "pairings": lad.pairings(),
+        "games": len(games),
+        "deals": len({g["deal"] for g in games}),
+    }
+    write_json(lad.out / "top.json", res)
+    log("top: " + json.dumps({r: round(ratings[r]) for r in order}))
+    log("top app levels: " + json.dumps(res["app_levels_proposed"]))
+    return res
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("stage", choices=["span", "rungs", "fit", "report", "all"])
+    ap.add_argument("stage", choices=["span", "rungs", "fit", "report", "all", "top"])
     ap.add_argument(
         "--quick",
         action="store_true",
@@ -630,18 +785,21 @@ def main() -> None:
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
     os.chdir(ROOT)
+    default = "p6_ladder_top" if args.stage == "top" else "p6_ladder"
     out = (
-        Path(args.out)
-        if args.out
-        else ROOT / "runs" / ("p6_ladder_quick" if args.quick else "p6_ladder")
+        Path(args.out) if args.out else ROOT / "runs" / (default + ("_quick" if args.quick else ""))
     )
     lad = Ladder(out, args.quick, args.threads)
     stages = ["span", "rungs", "fit", "report"] if args.stage == "all" else [args.stage]
     for st in stages:
         log(f"== stage {st} ({'quick' if args.quick else 'full'}) -> {out}")
-        {"span": stage_span, "rungs": stage_rungs, "fit": stage_fit, "report": stage_report}[st](
-            lad
-        )
+        {
+            "span": stage_span,
+            "rungs": stage_rungs,
+            "fit": stage_fit,
+            "report": stage_report,
+            "top": stage_top,
+        }[st](lad)
 
 
 if __name__ == "__main__":
