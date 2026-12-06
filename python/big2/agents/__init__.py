@@ -35,11 +35,11 @@ import random
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Protocol
 
-from big2._core import Big2State, NetSearchResult, analyze, net_search
+from big2._core import Big2State, analyze, net_search
 from big2.agents.patwa import PatwaGreedy, PatwaSmart
 
 if TYPE_CHECKING:
-    from big2._core import AnalysisResult
+    from big2._core import AnalysisResult, NetSearchResult
 
 
 class Agent(Protocol):
