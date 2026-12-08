@@ -2,7 +2,7 @@
 # duplicate deals, both lineups, seed 7. -Stage auto plays 200 deals a lineup, sizes the run to
 # a pooled 95 % range of +-0.3 points a deal within 40 thread-hours, plays on, and writes
 # runs\p6_history_h2h\results.json (table in the job log). Resumes from its saved blocks.
-# Add with: powershell -NoProfile -File C:\Users\brian\OneDrive\Documents\workspace\repo\.claude\job-queue\jobq.ps1 add -Lane cpu -Label big2-57-h2h -Script <this file> -ScriptArgs "-Stage auto"
+# Add with: powershell -NoProfile -File $env:USERPROFILE\OneDrive\Documents\workspace\repo\.claude\job-queue\jobq.ps1 add -Lane cpu -Label big2-57-h2h -Script <this file> -ScriptArgs "-Stage auto"
 # One lineup only: -Stage play -Lineup ABAB -Deals 1700 (Task 57 extension), then -Stage report.
 # Against the raw hour-24 network (Task 57's second match, runs\p6_history_h2h_raw, +-0.25 within
 # 25 thread-hours): -Stage auto -Lineup ABAB -Opponent raw.
@@ -19,7 +19,7 @@ Set-Location $repo
 $env:PYTHONPATH = "$repo\python"
 $env:PYTHONIOENCODING = 'utf-8'
 if (-not $env:HKQ_THREADS) { $env:HKQ_THREADS = '8' }
-$py = 'C:\Users\brian\miniconda3\envs\big2\python.exe'
+$py = "$env:USERPROFILE\miniconda3\envs\big2\python.exe"
 if ($Stage -eq 'play') {
     & $py "$repo\experiments\history_h2h.py" play --deals $Deals --lineup $Lineup --opponent $Opponent
 } elseif ($Stage -eq 'auto') {

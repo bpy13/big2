@@ -11,7 +11,7 @@
 #   -Stage nodup-train (gpu lane): Task 36d, 10-minute arms plain and oracle (no duplicate)
 #   -Stage nodup-eval (cpu lane): each arm (and Task 36's smoke network) vs r3 and `expert`
 #   -Threads <T>: worker processes (default HKQ_THREADS); 16 only while no gpu job runs.
-# Add with: powershell -NoProfile -File C:\Users\brian\OneDrive\Documents\workspace\repo\.claude\job-queue\jobq.ps1 add -Lane <lane> -Script <this file> -ScriptArgs "-Stage <stage> -Hours <N>" [-After '<ids>']
+# Add with: powershell -NoProfile -File $env:USERPROFILE\OneDrive\Documents\workspace\repo\.claude\job-queue\jobq.ps1 add -Lane <lane> -Script <this file> -ScriptArgs "-Stage <stage> -Hours <N>" [-After '<ids>']
 # Every stage resumes when added again (training from latest.pt, match blocks are cached).
 # It imports big2 from THIS worktree (PYTHONPATH). Do not rebuild python\big2\_core.pyd here
 # while a stage runs.
@@ -24,12 +24,12 @@ param(
     [int]$Deals = 0,
     [int]$Threads = 0
 )
-$repo = 'C:\Users\brian\OneDrive\Documents\workspace\repo\.worktrees\big2-workers'
+$repo = "$env:USERPROFILE\OneDrive\Documents\workspace\repo\.worktrees\big2-workers"
 Set-Location $repo
-$env:PYTHONPATH = 'C:\Users\brian\OneDrive\Documents\workspace\repo\.worktrees\big2-p6budget\python'  # has net_search in _core.pyd; this worktree's was not rebuilt after Task 38
+$env:PYTHONPATH = "$env:USERPROFILE\OneDrive\Documents\workspace\repo\.worktrees\big2-p6budget\python"  # has net_search in _core.pyd; this worktree's was not rebuilt after Task 38
 if (-not $env:HKQ_THREADS) { $env:HKQ_THREADS = '8' }
 if ($Threads -gt 0) { $env:HKQ_THREADS = "$Threads" }
-$py = 'C:\Users\brian\miniconda3\envs\big2\python.exe'
+$py = "$env:USERPROFILE\miniconda3\envs\big2\python.exe"
 $script = "$repo\experiments\selfplay_luck.py"
 switch ($Stage) {
     'smoke' { & $py $script smoke }

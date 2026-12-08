@@ -6,7 +6,7 @@
 param([Parameter(Mandatory)][string]$Dir)
 $ErrorActionPreference = 'Stop'
 (Get-Process -Id $PID).ProcessorAffinity = [IntPtr]0xFFFF0
-$env:Path = "C:\Users\brian\miniconda3\envs\big2;" + $env:Path
+$env:Path = "$env:USERPROFILE\miniconda3\envs\big2;" + $env:Path
 $repo = Split-Path $PSScriptRoot -Parent
 $belief = Join-Path $repo 'models\big2-belief.pknn'
 # Node budgets 200 / 500 / 1,000 ms = phone 600 / 1,500 / 3,000 ms (phone = 3 x Node, Task 39).

@@ -623,7 +623,7 @@ def markdown(res: dict[str, Any]) -> str:
 # -- Task 41: the final ladder with the hour-88 network on top, under today's rules ------------
 
 TOP_NET = "runs/p6_net/selfplay-bao2-h88.pknn"
-"""The expert network (Brian, 2026-12-05: hour 88 of the 包 run), exported by `big2 rl export`."""
+"""The expert network (the owner, 2026-12-05: hour 88 of the 包 run), exported by `big2 rl export`."""
 TOP_ORDER = [
     "random",
     "n88-t7.07",
@@ -781,7 +781,7 @@ PROBE_TARGETS = [
     (1150.0, 3.5, ("n88-t4.34", "easy")),
     (2000.0, 2.0, ("n88-t2.66", "hard")),
 ]
-"""Brian, 2026-12-08 (hk-games `docs/design/bot-ladder.md` section 4): a level about every 300
+"""The owner, 2026-12-08 (hk-games `docs/design/bot-ladder.md` section 4): a level about every 300
 points; these fill the gaps 245-862, 862-1,411 and 1,677-2,311."""
 PROBE_TOLERANCE = 100.0
 PROBE_TRIES = 4

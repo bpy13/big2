@@ -48,8 +48,8 @@ LABELS = {
     "net": "hour-24 network, top move",
     "puct2000": "network + PUCT-2,000",
 }
-# The two settings put to Brian (plan Task 68b): (a) `medium` near 1500, (b) `easy` near 1500;
-# both with the best bot near 3000. (b) is the config in chess.py (Brian, 2026-12-02).
+# The two settings put to the owner (plan Task 68b): (a) `medium` near 1500, (b) `easy` near 1500;
+# both with the best bot near 3000. (b) is the config in chess.py (the owner, 2026-12-02).
 OPTIONS = {
     "a": {"random": -2000.0, "session": 470, "near_1500": "medium"},
     "b": {"random": C.RANDOM_RATING, "session": C.SESSION_DEALS, "near_1500": "easy"},

@@ -60,7 +60,7 @@ SMOKE = ROOT / "runs" / "selfplay_luck_smoke"
 START = "runs/net_r3/best.pt"
 #: `expert` as the app plays it (crates/app-api solver.rs: ISMCTS-10,000, exploration 0.25,
 #: greedy rollout epsilon 0.1, score objective, one thread, no exact endgame, no network).
-#: The only benchmark opponent since 2026-11-27 (plan Task 36b, Brian).
+#: The only benchmark opponent since 2026-11-27 (plan Task 36b, the owner).
 EXPERT = "ismcts:iterations=10000"
 EXPERT_DEALS = 1000
 FINAL_DEALS = 2000
@@ -71,8 +71,8 @@ EVAL_SEED = 7
 LINEUPS = ("1+3", "ABAB")
 HOURS = (0, 4, 8, 12, 16, 20, 24)
 STOP_HOUR = 8
-#: Task 59 (Brian, 2026-11-29): training goes on past hour 24 (to hour 72) once mahjong ends;
-#: Task 69 (Brian, 2026-12-02) raises it to 96.
+#: Task 59 (the owner, 2026-11-29): training goes on past hour 24 (to hour 72) once mahjong ends;
+#: Task 69 (the owner, 2026-12-02) raises it to 96.
 MAX_HOURS = 96
 #: Baseline name -> ``oracle_weight``.
 BASELINES = {"duplicate": 0.0, "oracle": 1.0, "mix": 0.5}

@@ -579,7 +579,7 @@ impl Game for State {
             }
         };
         if let Some(b) = self.liable {
-            // 包 (rules §7.3, Brian 2026-12-01): the liable seat pays the winner every
+            // 包 (rules §7.3, the owner 2026-12-01): the liable seat pays the winner every
             // loser's share, its own included; nobody else pays or is paid.
             let b = b as usize;
             let total = scores[winner];

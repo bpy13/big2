@@ -10,7 +10,7 @@
 //! seat's score in one deal of expert self-play ([`SIGMA_TIERED`], measured in
 //! Task 6): `good` < 0.025σ, `inaccuracy` < 0.1σ, `mistake` < 0.25σ, `blunder`
 //! from 0.25σ. `best` is the table's best row. The app's current lines (1 / 3 / 9
-//! points) are [`Thresholds::APP`]; open question 3 asks Brian which ships.
+//! points) are [`Thresholds::APP`]; open question 3 asks the owner which ships.
 //!
 //! **Unclear.** When the loss's 95 % interval crosses a line, the grade is
 //! `unclear` and [`Graded::range`] names the two grades it lies between.

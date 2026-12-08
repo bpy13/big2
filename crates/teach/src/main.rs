@@ -18,7 +18,7 @@
 //! ```
 //!
 //! * `audit` — positions from noisy greedy self-play; for each, the paired
-//!   table's best move (the hint) and its reason keys, for Brian's audit (B11).
+//!   table's best move (the hint) and its reason keys, for the owner's audit (B11).
 //! * `regrade` — self-play deals by ISMCTS; every decision graded twice with
 //!   different seeds, a sample against a grader with `ref-mult` times the deals,
 //!   and the luck ledger of every seat (Task 27, A21).
@@ -219,7 +219,7 @@ fn audit(o: &Opts) -> Result<(), String> {
         }));
     }
     let v = json!({
-        "about": "Hints with reason keys for Brian's audit (B11): rate each entry's reasons right / irrelevant / wrong in `rating`.",
+        "about": "Hints with reason keys for the owner's audit (B11): rate each entry's reasons right / irrelevant / wrong in `rating`.",
         "method": format!("paired table: every legal move on the same {deals} sampled deals, greedy rollouts (epsilon {ROLLOUT_EPSILON}); exact endgame for forced results; positions from greedy self-play (epsilon 0.2), one per deal at a random decision"),
         "key_counts": key_counts,
         "seconds": round(start.elapsed().as_secs_f64(), 1),

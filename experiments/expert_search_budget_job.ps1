@@ -14,7 +14,7 @@
 #                                  simulations and c_puct W vs the raw network, 2,000 deals per
 #                                  lineup, into runs/p6_budget/cpuct
 #   -Stage report                  : table, knee, curve (runs\p6_budget\report.md, curve.svg/png)
-# Add with: powershell -NoProfile -File C:\Users\brian\OneDrive\Documents\workspace\repo\.claude\job-queue\jobq.ps1 add -Lane <lane> -Script <this file> -ScriptArgs "-Stage <stage>" [-After '<ids>']
+# Add with: powershell -NoProfile -File $env:USERPROFILE\OneDrive\Documents\workspace\repo\.claude\job-queue\jobq.ps1 add -Lane <lane> -Script <this file> -ScriptArgs "-Stage <stage>" [-After '<ids>']
 # Every stage resumes when added again (matches are cached in 100-deal blocks; timed settings
 # are kept). The `big2` package comes from the frozen snapshot worktree big2-p6budget (its
 # python\big2\_core.pyd has `net_search`; this worktree's must not be rebuilt while Task 36
@@ -26,14 +26,14 @@ param(
     [string[]]$Settings = @('all'),
     [int]$Threads = 0
 )
-$repo = 'C:\Users\brian\OneDrive\Documents\workspace\repo\.worktrees\big2-workers'
-$snapshot = 'C:\Users\brian\OneDrive\Documents\workspace\repo\.worktrees\big2-p6budget'
+$repo = "$env:USERPROFILE\OneDrive\Documents\workspace\repo\.worktrees\big2-workers"
+$snapshot = "$env:USERPROFILE\OneDrive\Documents\workspace\repo\.worktrees\big2-p6budget"
 Set-Location $repo
 $env:PYTHONPATH = "$snapshot\python"
 if (-not $env:HKQ_THREADS) { $env:HKQ_THREADS = '8' }
 if ($Threads -gt 0) { $env:HKQ_THREADS = "$Threads" }
-$env:Path = "C:\Users\brian\miniconda3\envs\big2;C:\Users\brian\miniconda3\envs\big2\Scripts;C:\Users\brian\miniconda3\envs\big2\Library\bin;" + $env:Path
-$py = 'C:\Users\brian\miniconda3\envs\big2\python.exe'
+$env:Path = "$env:USERPROFILE\miniconda3\envs\big2;$env:USERPROFILE\miniconda3\envs\big2\Scripts;$env:USERPROFILE\miniconda3\envs\big2\Library\bin;" + $env:Path
+$py = "$env:USERPROFILE\miniconda3\envs\big2\python.exe"
 $script = "$repo\experiments\expert_search_budget.py"
 switch ($Stage) {
     'screen' { & $py $script screen --settings ($Settings -join ',') }

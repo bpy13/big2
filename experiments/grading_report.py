@@ -30,7 +30,7 @@ BANDS = ["net-t4.34", "easy", "medium", "hard", "net-t1", "expert", "net"]
 TOP_BAND = "net"
 MEDIUM_BAND = "medium"
 ZERO, TOP = "random", "net"
-#: The six bots Brian asked about (plan Task 43, "ALSO 2026-11-28") and the new expert.
+#: The six bots the owner asked about (plan Task 43, "ALSO 2026-11-28") and the new expert.
 BOTS = [
     ("random", "random"),
     ("easy", "greedy (`easy`)"),

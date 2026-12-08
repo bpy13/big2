@@ -1,6 +1,6 @@
 """Plan Task 52: does PUCT's exploration weight ``c_puct`` let the search use its scores?
 
-The position is Brian's hk-games deal 23 (``data/dev.db`` deal_logs id 23, copied read-only to
+The position is the owner's hk-games deal 23 (``data/dev.db`` deal_logs id 23, copied read-only to
 ``experiments/data/hkgames_deal23.json``), seat 0's first decision: after the straights
 3d-7h and 5h-9s, seat 0 holds ``3h 3s 4c 5c 6s 7s 8s 9h Td Tc Js As 2d``. The other hands are
 the cards those seats played in the deal, filled up from the rest of the deck (the search only

@@ -54,7 +54,7 @@ pub enum Scoring {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum Liability {
     /// Liable for passing on a single their highest card beats, or for playing a
-    /// single that is not their highest. The default since 2026-12-01 (Brian).
+    /// single that is not their highest. The default since 2026-12-01 (the owner).
     #[default]
     Duty,
     /// No liability: every loser settles their own penalty.

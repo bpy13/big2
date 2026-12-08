@@ -1,5 +1,5 @@
 # Queue job for plan Task 65: Task 59's self-play, forked at hour 40.5 and trained under
-# Brian's rules of 2026-12-01 (any card legal, 包 "duty" where the offender pays the winner
+# The owner's rules of 2026-12-01 (any card legal, 包 "duty" where the offender pays the winner
 # everything, A-2-3-4-5 the top straight: docs/rules/big2.md §3.1, §5, §7.3), in
 # runs\selfplay_bao2. (runs\selfplay_bao_v1-forced-duty: job 512's 38 minutes under the first
 # spec, cancelled; kept aside, not used.)
@@ -12,7 +12,7 @@
 # Imports big2 from runs\p6_bao\site2: a separate build of commit 028314d (maturin build -o
 # runs\p6_bao\wheel2, unpacked there), so rebuilding this checkout's _core never touches a
 # running job.
-# Add with: powershell -NoProfile -File C:\Users\brian\OneDrive\Documents\workspace\repo\.claude\job-queue\jobq.ps1 add -Lane <lane> -Script <this file> -ScriptArgs "-Stage <stage> -Hours <N>" [-After '<ids>']
+# Add with: powershell -NoProfile -File $env:USERPROFILE\OneDrive\Documents\workspace\repo\.claude\job-queue\jobq.ps1 add -Lane <lane> -Script <this file> -ScriptArgs "-Stage <stage> -Hours <N>" [-After '<ids>']
 param(
     [Parameter(Mandatory = $true)][ValidateSet('train', 'eval', 'h2h')][string]$Stage,
     [int]$Hours = 0,
@@ -31,7 +31,7 @@ $env:BIG2_LUCK_RULES = '{"last_card_duty": false, "liability": "duty"}'
 $env:BIG2_LUCK_BASE_HOUR = '40'
 if (-not $env:HKQ_THREADS) { $env:HKQ_THREADS = '8' }
 if ($Threads -gt 0) { $env:HKQ_THREADS = "$Threads" }
-$py = 'C:\Users\brian\miniconda3\envs\big2\python.exe'
+$py = "$env:USERPROFILE\miniconda3\envs\big2\python.exe"
 $script = "$repo\experiments\selfplay_luck.py"
 switch ($Stage) {
     'train' { & $py $script train --until-hours $Hours }

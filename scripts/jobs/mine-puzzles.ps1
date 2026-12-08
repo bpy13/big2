@@ -15,7 +15,7 @@ try {
   & (Join-Path $root 'target\release\big2-teach.exe') mine --out $run --games $Games --threads $threads --deep-mult $DeepMult
   if ($LASTEXITCODE -ne 0) { throw 'mine failed' }
   # Turn raw.jsonl into the puzzle file (themes, ratings, brilliant answers) and a summary.
-  $py = 'C:\Users\brian\miniconda3\envs\big2\python.exe'
+  $py = "$env:USERPROFILE\miniconda3\envs\big2\python.exe"
   $script = Join-Path $root 'scripts\jobs\write_puzzles.py'
   & $py -I $script (Join-Path $run 'raw.jsonl') (Join-Path $root 'drills\big2-puzzles.json') (Join-Path $run 'summary.json')
   if ($LASTEXITCODE -ne 0) { throw 'write_puzzles failed' }

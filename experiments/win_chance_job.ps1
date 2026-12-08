@@ -5,7 +5,7 @@
 #                 its calibration and .pknn export
 #   -Stage match  (cpu lane): experiments\win_chance.py final habits (10,000 duplicate deals
 #                 vs `expert`, then the 1,000-deal habits pass), runs\win_chance
-# Add with: powershell -NoProfile -File C:\Users\brian\OneDrive\Documents\workspace\repo\.claude\job-queue\jobq.ps1 add -Lane <lane> -Script <this file> -ScriptArgs "-Stage <stage>" [-After '<ids>']
+# Add with: powershell -NoProfile -File $env:USERPROFILE\OneDrive\Documents\workspace\repo\.claude\job-queue\jobq.ps1 add -Lane <lane> -Script <this file> -ScriptArgs "-Stage <stage>" [-After '<ids>']
 # Every stage resumes when added again (shards are counted, training continues from latest.pt,
 # finished rounds are skipped, match blocks are reused).
 # Check: Get-Content runs\round<N>_win\label\progress.json, runs\net_r<N>_win\progress.json,
@@ -14,11 +14,11 @@
 # standalone checkout, which lacks the objective switch. Do not rebuild python\big2\_core.pyd
 # here while a stage runs.
 param([Parameter(Mandatory = $true)][ValidateSet('label', 'train', 'match')][string]$Stage)
-$repo = 'C:\Users\brian\OneDrive\Documents\workspace\repo\.worktrees\big2-workers'
+$repo = "$env:USERPROFILE\OneDrive\Documents\workspace\repo\.worktrees\big2-workers"
 $threads = if ($env:HKQ_THREADS) { [int]$env:HKQ_THREADS } else { 8 }
 Set-Location $repo
 $env:PYTHONPATH = "$repo\python"
-$py = 'C:\Users\brian\miniconda3\envs\big2\python.exe'
+$py = "$env:USERPROFILE\miniconda3\envs\big2\python.exe"
 $ei = "$repo\experiments\expert_iteration.py"
 switch ($Stage) {
     'label' {

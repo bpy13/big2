@@ -5,7 +5,7 @@ One config for every game (Big 2, Dou Dizhu, 13 cards, mahjong):
 * **Adjusted result.** A seat's adjusted score on one deal is its score minus ``beta`` times its
   luck (the deal's expected score for that seat when the game's reference bot plays every
   seat; :mod:`big2.teach.grading.rating`). ``beta`` is the *luck weight*: the config uses
-  ``LUCK_WEIGHT = 1`` (the whole luck term) at every table (Brian, 2026-12-02: "subtract as
+  ``LUCK_WEIGHT = 1`` (the whole luck term) at every table (the owner, 2026-12-02: "subtract as
   much luck as possible. It's fine for weaker tables to be noisier"). Task 68's rule
   :func:`luck_weight` (less weight at weak tables) stays for comparison.
 * **Win.** Seat ``i`` beats seat ``j`` (any two seats of one table) over a *session* of
@@ -50,7 +50,7 @@ POINTS_PER_Z = 400.0 / Z10
 
 SESSION_DEALS = 265
 """Deals in a session (the shared config, Task 68b): with :data:`RANDOM_RATING` it puts Big 2's
-`easy` bot near 1500 and its best bot (network + PUCT-2,000) near 3000 (Brian, 2026-12-02:
+`easy` bot near 1500 and its best bot (network + PUCT-2,000) near 3000 (the owner, 2026-12-02:
 "just pick b for now"; to be checked again once real players have ratings)."""
 
 RANDOM_RATING = -750.0

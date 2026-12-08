@@ -11,7 +11,7 @@ interval above 0) that ``easy`` and ``medium`` get wrong at least half the time 
 * ``rating``: by default ``RATING_FORMULA = "bands"``: drills are ordered by the share of
   levels wrong (random, easy, medium, hard, expert averaged), then, within a share band, by
   the value gap (a smaller gap is harder), and the rank is stretched evenly over
-  ``RATING_MIN``..``RATING_MAX`` (600..1400). The orchestrator's call 2026-11-10 (Brian may
+  ``RATING_MIN``..``RATING_MAX`` (600..1400). The orchestrator's call 2026-11-10 (the owner may
   change it; docs/decisions/0004). Set ``RATING_FORMULA = "seed"`` for the plan's original
   ``1000 + 400 * share - 100 * log2(gap)``, which spread only 548 points (A22 needs 600);
 * ``skill`` (the puzzle theme) from ``skill_for``, following themes.md; ``brilliant_answers``
@@ -244,7 +244,7 @@ def validate_drill(d: dict[str, Any]) -> list[str]:
 
 
 def audit_sample(drills: list[dict[str, Any]], n: int = 50, seed: int = 0) -> list[dict[str, Any]]:
-    """``n`` drills spread over the rating range, for Brian's tag audit (B11): each with
+    """``n`` drills spread over the rating range, for the owner's tag audit (B11): each with
     ``tag_rating`` left empty (right / irrelevant / wrong)."""
     if len(drills) <= n:
         picked = list(drills)

@@ -79,8 +79,8 @@ pub enum Level {
 
 /// The bot levels with what each plays, in the order they were added: a level's place
 /// here salts its random draws, so it never changes (an old rated deal replays the same).
-/// The first five are Task 41's option (a) (Brian, 2026-12-07: "big2 (a) is fine"); the
-/// rest are Task 73's ladder (Brian, 2026-12-08: a level about every 300 points). The
+/// The first five are Task 41's option (a) (the owner, 2026-12-07: "big2 (a) is fine"); the
+/// rest are Task 73's ladder (the owner, 2026-12-08: a level about every 300 points). The
 /// weakest-first list is [`crate::BOT_LEVELS`]; ratings are in the README.
 pub const LEVELS: [(&str, Level); 11] = [
     ("random", Level::Random),
@@ -101,7 +101,7 @@ pub fn level(name: &str) -> Option<Level> {
     LEVELS.iter().find(|(n, _)| *n == name).map(|(_, l)| *l)
 }
 
-/// The hour-88 self-play network (`runs/selfplay_bao2/hour_88.pt`, Brian 2026-12-05),
+/// The hour-88 self-play network (`runs/selfplay_bao2/hour_88.pt`, the owner 2026-12-05),
 /// exported to `.pknn` (int8 weights, f16 scales: 1.17 MB). Embedded because
 /// WebAssembly has no file I/O.
 static NETWORK_BYTES: &[u8] = include_bytes!("../../../models/big2-selfplay.pknn");
@@ -594,7 +594,7 @@ pub fn score_unit(scoring: Scoring) -> f64 {
 /// 0.69, `inaccuracy` under 2.75, `mistake` under 6.86, `blunder` from 6.86.
 /// `best` is the solver's own first choice. The lines are 0.025σ, 0.1σ and
 /// 0.25σ of one deal's score (σ = 27.45 in expert self-play, `big2-teach`'s
-/// `Thresholds::from_sigma`); Brian chose them over ⅓ / 1 / 3 cards on
+/// `Thresholds::from_sigma`); the owner chose them over ⅓ / 1 / 3 cards on
 /// 2026-11-02. Under `win_loss` they shrink by the same 3 : 1 as
 /// [`score_unit`].
 pub const GRADE_THRESHOLDS: [(&str, f64); 3] =

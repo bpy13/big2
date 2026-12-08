@@ -6,7 +6,7 @@
 #   decisions a deal-seat (main line included); -Out <dir> (default runs\p6_branches\pilot)
 # Pilot: -Stage explore -Pilot 100 -Cap 80 -Out runs\p6_branches\pilot
 # Full:  -Stage explore -Cap 40 -Out runs\p6_branches\full
-# Add with: powershell -NoProfile -File C:\Users\brian\OneDrive\Documents\workspace\repo\.claude\job-queue\jobq.ps1 add -Lane cpu -Script <this file> -ScriptArgs "-Stage explore -Pilot 100 -Cap 80"
+# Add with: powershell -NoProfile -File $env:USERPROFILE\OneDrive\Documents\workspace\repo\.claude\job-queue\jobq.ps1 add -Lane cpu -Script <this file> -ScriptArgs "-Stage explore -Pilot 100 -Cap 80"
 # Imports big2 from THIS checkout (PYTHONPATH): do not rebuild python\big2\_core.pyd while it runs.
 # Needs runs\p6_mistakes\decisions-<band>.jsonl (Task 42), runs\p6_mistakes\belief-r1.pknn and
 # runs\p6_net\selfplay-h24.pknn (gitignored).
@@ -23,6 +23,6 @@ $env:PYTHONPATH = "$repo\python"
 $env:PYTHONIOENCODING = 'utf-8'
 if (-not $env:HKQ_THREADS) { $env:HKQ_THREADS = '8' }
 if ($Threads -gt 0) { $env:HKQ_THREADS = "$Threads" }
-$py = 'C:\Users\brian\miniconda3\envs\big2\python.exe'
+$py = "$env:USERPROFILE\miniconda3\envs\big2\python.exe"
 & $py "$repo\experiments\branch_explore.py" $Stage --out $Out --pilot $Pilot --cap $Cap
 exit $LASTEXITCODE

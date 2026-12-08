@@ -11,7 +11,7 @@
 #   -Stage report42 : <Out>\report.md, table.json, hist-<band>.svg/png (seconds)
 #   -Stage review36 : the 36 hk-games review puzzles regraded (<Out>\review36-regraded.json)
 #   -Deals <N>: deals per band (default 100); -Out <dir> (default runs\p6_mistakes_pilot)
-# Add with: powershell -NoProfile -File C:\Users\brian\OneDrive\Documents\workspace\repo\.claude\job-queue\jobq.ps1 add -Lane cpu -Script <this file> -ScriptArgs "-Stage all"
+# Add with: powershell -NoProfile -File $env:USERPROFILE\OneDrive\Documents\workspace\repo\.claude\job-queue\jobq.ps1 add -Lane cpu -Script <this file> -ScriptArgs "-Stage all"
 # Imports big2 from THIS checkout (PYTHONPATH): do not rebuild python\big2\_core.pyd while it runs.
 # Task 42 needs runs\p6_net\selfplay-h24.pknn and runs\p6_mistakes\belief-r1.pknn (gitignored).
 param(
@@ -26,6 +26,6 @@ $env:PYTHONPATH = "$repo\python"
 $env:PYTHONIOENCODING = 'utf-8'
 if (-not $env:HKQ_THREADS) { $env:HKQ_THREADS = '8' }
 if ($Threads -gt 0) { $env:HKQ_THREADS = "$Threads" }
-$py = 'C:\Users\brian\miniconda3\envs\big2\python.exe'
+$py = "$env:USERPROFILE\miniconda3\envs\big2\python.exe"
 & $py "$repo\experiments\mine_mistakes.py" $Stage --out $Out --deals $Deals
 exit $LASTEXITCODE

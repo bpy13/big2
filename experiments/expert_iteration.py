@@ -27,7 +27,7 @@ Round 1 follows the recommendation in docs/open-items.md (2026-10-30) after Task
   (proposal §10 row 2: ISMCTS ships as ``expert``).
 
 Round 2 and later (``round 2``): the same teacher (round 1's network did not beat it, and
-Brian's rule of 2026-10-30 keeps the teacher until a network beats it with the 95 % interval
+The owner's rule of 2026-10-30 keeps the teacher until a network beats it with the 95 % interval
 above 0); new labels into ``runs/round<N>/data``; the network starts from round N-1's
 weights and trains on the labels of rounds 1..N (``--extra-data``; round 0's ISMCTS-1000
 labels are left out); each folder holds out its own every 50th shard, so the calibration on
@@ -41,12 +41,12 @@ actor's cards-left distribution) to the search's win rate. Folders get the suffi
 (``runs/round<N>_win``, ``runs/net_r<N>_win``) and round N starts from ``net_r<N-1>_win``.
 Round 0 exists here too (``round 0 --objective win``): ISMCTS-1000 labels, 2,740,296 decisions,
 a network from fresh weights with round 0's loss weights (Tasks 11 and 12), so no tiered label
-reaches the win network. Orchestrator's call (2026-11-17, Brian may change it): λ = 0.5 and
+reaches the win network. Orchestrator's call (2026-11-17, the owner may change it): λ = 0.5 and
 ``c_puct`` 2.5 fixed, no per-round matches (``match`` and ``teacher`` refuse ``--objective win``);
 ``experiments/win_chance.py`` plays the final match against ``expert``.
 
 ``--stages teacher`` (after ``match``): round N's PUCT-2000 at the chosen λ against the teacher
-itself (ISMCTS-5000), ``--deals`` deals, into ``runs/round<N>/vs_teacher/``, so Brian's rule
+itself (ISMCTS-5000), ``--deals`` deals, into ``runs/round<N>/vs_teacher/``, so the owner's rule
 can be applied to the teacher directly (the network replaces it only if the paired interval is
 above 0 in both lineups).
 
@@ -370,7 +370,7 @@ def match(args: argparse.Namespace, p: dict[str, Path]) -> None:
 
 
 def beats_teacher(reports: dict[str, Any]) -> dict[str, bool]:
-    """Brian's rule (2026-10-30): "use teacher unless distilled model wins significantly",
+    """The owner's rule (2026-10-30): "use teacher unless distilled model wins significantly",
     i.e. the paired 95 % interval against the teacher lies above 0 (per lineup)."""
     return {lu: r["paired_ci95"][0] > 0 for lu, r in reports.items()}
 
@@ -418,7 +418,7 @@ def teacher(args: argparse.Namespace, p: dict[str, Path]) -> None:
             for lu, r in reports.items()
         ),
         "",
-        "Brian's rule (paired interval above 0): "
+        "the owner's rule (paired interval above 0): "
         + ", ".join(f"{lu} {'passes' if ok else 'fails'}" for lu, ok in passes.items())
         + f". Verdict: {verdict}.",
     ]

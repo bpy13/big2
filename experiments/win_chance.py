@@ -19,7 +19,7 @@ last-card duty on, no four-card plays (B22).
 * **final** — duplicate deals (each deal 4×, seats rotated), lineups ``1+3`` and ``ABAB``, the
   same deal seeds as every other match. For each bot: share of deals won (went out first) and
   points per deal, each with a 95 % bootstrap interval over deals, plus the paired differences.
-* **habits** — Brian's expected play (2026-11-11: "It should pass greedily to optimize late game
+* **habits** — the owner's expected play (2026-11-11: "It should pass greedily to optimize late game
   dominance"): 1,000 deals in ``ABAB``, each played twice with the bots' seats swapped, and for
   each bot (a) how often it passes when it holds a legal play (following a trick), (b) at the
   first moment an opponent is down to 3 cards or fewer, how many 2s it still holds and how many

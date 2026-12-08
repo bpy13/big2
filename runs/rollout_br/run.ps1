@@ -2,8 +2,8 @@
 # Runs from the big2-workers worktree. Check: Get-Content runs\rollout_br_full\progress.json ; results: runs\rollout_br_full\results.json
 # Resume: rerun this script (finished deals are in deals.jsonl and are skipped).
 # Pilot (job 47, iterations 100, 40 deals) wrote to runs\rollout_br in the big2-2 worktree.
-$repo = 'C:\Users\brian\OneDrive\Documents\workspace\repo\.worktrees\big2-workers'
-$py = 'C:\Users\brian\miniconda3\envs\big2\python.exe'
+$repo = "$env:USERPROFILE\OneDrive\Documents\workspace\repo\.worktrees\big2-workers"
+$py = "$env:USERPROFILE\miniconda3\envs\big2\python.exe"
 Set-Location $repo
 $env:PYTHONPATH = Join-Path $repo 'python'
 $env:PYTHONUTF8 = '1'

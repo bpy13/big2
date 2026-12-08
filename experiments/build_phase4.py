@@ -14,7 +14,7 @@ Usage::
 
 * ``audit`` (Task 26, A20): 50 positions from noisy greedy self-play; on each, the paired
   move table (every legal move on the same 300 sampled deals), its best move as the hint and
-  the hint's reason keys. Brian rates each entry right / irrelevant / wrong (B11).
+  the hint's reason keys. The owner rates each entry right / irrelevant / wrong (B11).
 * ``regrade`` (Task 27, A21): ``--reviewed`` self-play deals by ISMCTS-300 in every seat;
   every decision with a choice graded twice by the paired grader (300 deals, doubled while the
   grade is ``unclear`` up to ``--max-deals``, two seeds), every
@@ -202,7 +202,7 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     sub = p.add_subparsers(dest="cmd", required=True)
-    a = sub.add_parser("audit", help="Task 26: 50 hints with reason keys for Brian")
+    a = sub.add_parser("audit", help="Task 26: 50 hints with reason keys for the owner")
     a.add_argument("--positions", type=int, default=50)
     a.add_argument("--deals", type=int, default=300)
     a.add_argument("--out", default="p4_audit")

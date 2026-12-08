@@ -97,7 +97,7 @@ pub const NUM_STRAIGHTS: usize = 10;
 
 /// Rank sets (13-bit, bit = Big Two rank) of each straight, weakest first
 /// (rules §3.1): `3-7, 4-8, …, T-A, 2-3-4-5-6, A-2-3-4-5` (A-2-3-4-5 highest, as the
-/// Hong Kong apps play it: Brian, 2026-12-01, "A2345 is top straight").
+/// Hong Kong apps play it: the owner, 2026-12-01, "A2345 is top straight").
 pub const STRAIGHT_RANKS: [u16; NUM_STRAIGHTS] = {
     let mut out = [0u16; NUM_STRAIGHTS];
     let mut k = 0;

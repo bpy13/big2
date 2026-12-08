@@ -8,7 +8,7 @@
 #   -Stage report (cpu lane): runs\p6_ladder\ladder.json and ladder.md
 #   -Stage all    : the four in order (the default)
 #   -Threads <T>: worker processes (default HKQ_THREADS, else 8)
-# Add with: powershell -NoProfile -File C:\Users\brian\OneDrive\Documents\workspace\repo\.claude\job-queue\jobq.ps1 add -Lane cpu -Script <this file> -ScriptArgs "-Stage all" [-After '<ids>']
+# Add with: powershell -NoProfile -File $env:USERPROFILE\OneDrive\Documents\workspace\repo\.claude\job-queue\jobq.ps1 add -Lane cpu -Script <this file> -ScriptArgs "-Stage all" [-After '<ids>']
 # Every stage resumes when added again (played blocks of 50 deals are cached on disk, so
 # progress is saved every few minutes). It imports big2 from THIS checkout (PYTHONPATH):
 # do not rebuild python\big2\_core.pyd here while it runs. Needs runs\p6_net\selfplay-h24.pknn.
@@ -16,11 +16,11 @@ param(
     [ValidateSet('span', 'rungs', 'fit', 'report', 'all')][string]$Stage = 'all',
     [int]$Threads = 0
 )
-$repo = 'C:\Users\brian\OneDrive\Documents\workspace\repo\.worktrees\.worktrees\big2-3'
+$repo = "$env:USERPROFILE\OneDrive\Documents\workspace\repo\.worktrees\.worktrees\big2-3"
 Set-Location $repo
 $env:PYTHONPATH = "$repo\python"
 if (-not $env:HKQ_THREADS) { $env:HKQ_THREADS = '8' }
 if ($Threads -gt 0) { $env:HKQ_THREADS = "$Threads" }
-$py = 'C:\Users\brian\miniconda3\envs\big2\python.exe'
+$py = "$env:USERPROFILE\miniconda3\envs\big2\python.exe"
 & $py "$repo\experiments\elo_ladder.py" $Stage
 exit $LASTEXITCODE
