@@ -5,45 +5,7 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 
 ## Open
 
-**History search beats the raw network by 0.8 points a deal, but not PUCT-2000. Anything to do with it?** (Task 57)
-- What it is: your head-to-head. History search (PUCT-2000, `belief="history"`) vs the raw
-  hour-24 network, ABAB, 1,200 duplicate deals (stopped at the 25 thread-hour cap; ±0.25 would
-  need ~4,100): +0.78 [+0.30, +1.25] points a deal, win rate 25.2 % / 24.8 %. Against PUCT-2000
-  with the belief net (625 deals a lineup, stopped on your call): ABAB -0.19 [-0.62, +0.24],
-  1+3 +0.32 [-0.11, +0.73], no measurable difference.
-- Example: Task 39's plain PUCT-2000 vs the same raw network made +0.41 [+0.07, +0.75] in ABAB;
-  history search's +0.78 is within that range. It costs 0.65 s a move vs 0.0 for the network.
-- Why it matters: the history rule fixes late grading errors (§5) but does not win measurably
-  more in play than today's search. Details: `docs/study-results/endgame-accuracy.md` §6.
-- Options: (a) information only, keep the play bot as is; (b) a longer match vs PUCT-2000 to
-  settle a smaller gap (~±0.25 needs ~85 thread-hours). Default: (a).
-Card sent 2026-11-29, told in chat (information only)
-
-**Training the network's EV toward history search made it no more accurate. Drop the new heads?** (Task 58)
-- What it is: the hour-24 network's cards-left heads were retrained on 200,000 decisions
-  labelled by the history search, move choice frozen. On held-out labels they track the search
-  better (off by 2.63 points instead of 3.51), but against the exact answers on Task 54's 600
-  late positions they are no better: EV off by 0.96 both up to 12 cards, 1.69 vs 1.61 at 13-16.
-  The grader with the new network scores the same to two decimals. Top move identical on all 600.
-- Example: B3-02, network alone: Q♥ -35.2 (old -35.6, exact -39.0); the plays that place A♠ are
-  older than the network's 12-action history, so the heads cannot see them.
-- Why it matters: decides whether `selfplay-h24-evh` replaces anything. Details:
-  `docs/study-results/endgame-accuracy.md` §7.
-- Options: (a) keep the old network everywhere, file the new one as a negative result; (b) use
-  the new heads anyway; (c) a follow-up giving the network a longer history. Default: (a).
-Card sent 2026-11-29, card 1
-
-**Weighing the hidden cards by the history fixes most grading errors late in the deal. Regrade offline with it (research step 2)?** (Task 56)
-Card sent 2026-11-29
-- What it is: the PUCT-2000 grader now has `belief="history"`: each possible split of the
-  hidden cards counts as much as it explains the earlier plays. On Task 54's spots where the
-  split matters, up to 12 cards: right move 80 % → 88 %, loss 0.21 → 0.08 a decision, EV off by
-  0.19 instead of 1.28. At 13-16 cards: 76 % → 81 %, EV off 0.76 instead of 1.64.
-- Example: B3-02: Q♥ now 0.97 ± 0.03 points above J♣ (exact +1.0; before -12.5).
-- Why it matters: grades and puzzles built on today's belief network carry these errors; the
-  cost is about 0.3 s more a decision. Details: `docs/study-results/endgame-accuracy.md` §5.
-- Options: (a) a task for step 2: regrade Task 42's decisions and the puzzles with the history
-  rule (exact answers up to 16 cards), 35-50 thread-hours; (b) not now. Default: (a).
+## Answered
 
 **Grade words, accuracy and the luck-removed rating: do these settings go into the app?** (Task 43)
 - What it is: how the app grades one move, scores one game, and rates a player. (1) A move's loss
@@ -76,26 +38,7 @@ Card sent 2026-11-29
   is 2954, old expert 2670, medium 2270); (c) keep today's lines (0.2 / 0.69 / 2.75 / 6.86) and
   take only the trivial rule, accuracy and rating. Default: (a).
 - Card sent 2026-11-28 (orchestrator).
-
-**B3-02: Q♥ is not a blunder. Drop it from the puzzles, or keep it with J♣ and Q♥ both graded good?** (Task 53)
-- What it is: an exact solve of B3-02 (seat 0 to beat 10♠, holding 3♣ 4♣ 5♣ 6♦ 7♦ 9♠ 10♣ J♣ Q♥).
-  With the real hands: J♣ -40, Q♥ **-39**, pass -46. Over all 4,620 possible deals of the hidden
-  cards, weighted by how likely each makes the earlier plays (the net-t1 policy all seats used):
-  J♣ -40.0, Q♥ **-39.0**, pass -46.0. So Q♥ is 1 point better, not 12.5 worse.
-- Example: why the grade said -12.5. Its belief network puts A♠ with seat 3 only 7 % of the time
-  (uniform would give 18 %). The history makes it certain: seat 1 passed on your A♥ (with A♠ it
-  almost always beats it), and seat 3 led 10♠ with three cards left. With A♠ in seat 1's hand
-  instead, J♣ would be about 30 points better, because Q♥ is needed later to beat seat 3's J♠.
-  The grade's search is fine: with the same belief the exact answer is also about -15.
-  Your club-flush point: the flush is never played in any exact line, because seat 3 goes out
-  within two plays (A♠, then 4♠). Q♥'s edge is only that seat 1 cannot overtake it with J♠
-  (Q♦ is lower), so seat 1 keeps 6 cards. Details: `docs/study-results/b3-02-exact.md`.
-- Why it matters: the puzzle teaches the wrong answer, and other late-deal puzzles where a pass
-  or a low lead gives away the top card may share the flaw.
-- Options: (a) drop B3-02 (J♣ and Q♥ are 1 point apart: no clear answer); (b) keep it with Q♥
-  best and J♣ "good"; (c) as (a), plus a task that reweights the other 35 puzzles by their own
-  history likelihood to find the ones with the same flaw. Default: (c).
-- Card sent 2026-11-29.
+- Closed 2026-12-08 (orchestrator, on Brian's "most questions should be answered by the progress we made over the time, please check accordingly"): rating part overtaken by the chess-style scale (Tasks 68/68b, Brian 2026-12-02 "Just pick b for now"; levels 2026-12-07 "big2 (a) is fine"). Grade words and accuracy: the lab's lines go into the app for now (orchestrator's call, the same answer Brian gave for 13 cards on 2026-12-03 and Dou Dizhu on 2026-12-06, "yes, use them for now"); told Brian, he can change it.
 
 **Late in the deal the bot is mostly right but not exact. Train on exact endgame answers?** (Task 54)
 Card sent 2026-11-29 (with the B3-02 card; Task 56 since tests the history weighting first)
@@ -117,8 +60,71 @@ Card sent 2026-11-29 (with the B3-02 card; Task 56 since tests the history weigh
 - Options: (a) a task that fine-tunes the network on exact labels up to 12 cards (~12 CPU-h,
   plus a few GPU-h) and checks its play against today's network; (b) the same up to 16 cards
   (~400 CPU-h); (c) no training on exact endgames for now. Default: (a).
+- Closed 2026-12-08 (orchestrator, on Brian's "most questions should be answered by the progress we made over the time, please check accordingly"): overtaken: it concerned the hour-24 network; Tasks 55 to 61 took the history-search route instead and decision 0012 records the extra training as not started. Reopen only if Brian asks.
 
-## Answered
+**B3-02: Q♥ is not a blunder. Drop it from the puzzles, or keep it with J♣ and Q♥ both graded good?** (Task 53)
+- What it is: an exact solve of B3-02 (seat 0 to beat 10♠, holding 3♣ 4♣ 5♣ 6♦ 7♦ 9♠ 10♣ J♣ Q♥).
+  With the real hands: J♣ -40, Q♥ **-39**, pass -46. Over all 4,620 possible deals of the hidden
+  cards, weighted by how likely each makes the earlier plays (the net-t1 policy all seats used):
+  J♣ -40.0, Q♥ **-39.0**, pass -46.0. So Q♥ is 1 point better, not 12.5 worse.
+- Example: why the grade said -12.5. Its belief network puts A♠ with seat 3 only 7 % of the time
+  (uniform would give 18 %). The history makes it certain: seat 1 passed on your A♥ (with A♠ it
+  almost always beats it), and seat 3 led 10♠ with three cards left. With A♠ in seat 1's hand
+  instead, J♣ would be about 30 points better, because Q♥ is needed later to beat seat 3's J♠.
+  The grade's search is fine: with the same belief the exact answer is also about -15.
+  Your club-flush point: the flush is never played in any exact line, because seat 3 goes out
+  within two plays (A♠, then 4♠). Q♥'s edge is only that seat 1 cannot overtake it with J♠
+  (Q♦ is lower), so seat 1 keeps 6 cards. Details: `docs/study-results/b3-02-exact.md`.
+- Why it matters: the puzzle teaches the wrong answer, and other late-deal puzzles where a pass
+  or a low lead gives away the top card may share the flaw.
+- Options: (a) drop B3-02 (J♣ and Q♥ are 1 point apart: no clear answer); (b) keep it with Q♥
+  best and J♣ "good"; (c) as (a), plus a task that reweights the other 35 puzzles by their own
+  history likelihood to find the ones with the same flaw. Default: (c).
+- Card sent 2026-11-29.
+- Closed 2026-12-08 (orchestrator, on Brian's "most questions should be answered by the progress we made over the time, please check accordingly"): settled: Task 62 regraded it (Q♥ is best, J♣ loses 0.96) and hk-games no longer uses it as a puzzle.
+
+**Weighing the hidden cards by the history fixes most grading errors late in the deal. Regrade offline with it (research step 2)?** (Task 56)
+Card sent 2026-11-29
+- What it is: the PUCT-2000 grader now has `belief="history"`: each possible split of the
+  hidden cards counts as much as it explains the earlier plays. On Task 54's spots where the
+  split matters, up to 12 cards: right move 80 % → 88 %, loss 0.21 → 0.08 a decision, EV off by
+  0.19 instead of 1.28. At 13-16 cards: 76 % → 81 %, EV off 0.76 instead of 1.64.
+- Example: B3-02: Q♥ now 0.97 ± 0.03 points above J♣ (exact +1.0; before -12.5).
+- Why it matters: grades and puzzles built on today's belief network carry these errors; the
+  cost is about 0.3 s more a decision. Details: `docs/study-results/endgame-accuracy.md` §5.
+- Options: (a) a task for step 2: regrade Task 42's decisions and the puzzles with the history
+  rule (exact answers up to 16 cards), 35-50 thread-hours; (b) not now. Default: (a).
+- Closed 2026-12-08 (orchestrator, on Brian's "most questions should be answered by the progress we made over the time, please check accordingly"): settled: done by Tasks 62, 63, 63b and 66 (Brian 2026-11-30 "Both, then deploy").
+
+**Training the network's EV toward history search made it no more accurate. Drop the new heads?** (Task 58)
+- What it is: the hour-24 network's cards-left heads were retrained on 200,000 decisions
+  labelled by the history search, move choice frozen. On held-out labels they track the search
+  better (off by 2.63 points instead of 3.51), but against the exact answers on Task 54's 600
+  late positions they are no better: EV off by 0.96 both up to 12 cards, 1.69 vs 1.61 at 13-16.
+  The grader with the new network scores the same to two decimals. Top move identical on all 600.
+- Example: B3-02, network alone: Q♥ -35.2 (old -35.6, exact -39.0); the plays that place A♠ are
+  older than the network's 12-action history, so the heads cannot see them.
+- Why it matters: decides whether `selfplay-h24-evh` replaces anything. Details:
+  `docs/study-results/endgame-accuracy.md` §7.
+- Options: (a) keep the old network everywhere, file the new one as a negative result; (b) use
+  the new heads anyway; (c) a follow-up giving the network a longer history. Default: (a).
+Card sent 2026-11-29, card 1
+- Closed 2026-12-08 (orchestrator, on Brian's "most questions should be answered by the progress we made over the time, please check accordingly"): overtaken: it concerned the hour-24 network and its variant; the app's network is now hour 88 (Brian 2026-12-05 "let's go with hour 88") and nothing uses the new heads.
+
+**History search beats the raw network by 0.8 points a deal, but not PUCT-2000. Anything to do with it?** (Task 57)
+- What it is: your head-to-head. History search (PUCT-2000, `belief="history"`) vs the raw
+  hour-24 network, ABAB, 1,200 duplicate deals (stopped at the 25 thread-hour cap; ±0.25 would
+  need ~4,100): +0.78 [+0.30, +1.25] points a deal, win rate 25.2 % / 24.8 %. Against PUCT-2000
+  with the belief net (625 deals a lineup, stopped on your call): ABAB -0.19 [-0.62, +0.24],
+  1+3 +0.32 [-0.11, +0.73], no measurable difference.
+- Example: Task 39's plain PUCT-2000 vs the same raw network made +0.41 [+0.07, +0.75] in ABAB;
+  history search's +0.78 is within that range. It costs 0.65 s a move vs 0.0 for the network.
+- Why it matters: the history rule fixes late grading errors (§5) but does not win measurably
+  more in play than today's search. Details: `docs/study-results/endgame-accuracy.md` §6.
+- Options: (a) information only, keep the play bot as is; (b) a longer match vs PUCT-2000 to
+  settle a smaller gap (~±0.25 needs ~85 thread-hours). Default: (a).
+Card sent 2026-11-29, told in chat (information only)
+- Closed 2026-12-08 (orchestrator, on Brian's "most questions should be answered by the progress we made over the time, please check accordingly"): settled: the expert is the raw hour-88 network (Brian 2026-12-06 "yes, go ahead"), hints and reviews keep today's search (Task 60, Brian 2026-11-30 "c: no switch yet"), history search stays for offline grading (decision 0012).
 
 **Big 2 ladder on the refitted chess-style scale: easy 1489, medium 1882, hard 2050, best bot 2995, random -750 (shown as 0). Keep this as the shared config for now?** (Task 68b, checkpoint)
 - Card sent 2026-12-02 (orchestrator chat). ANSWER: Brian, 2026-12-02: "it doesn't matter, decision is irrelevant without real player data. Just pick b for now" = keep it for now; revisit with real players' ratings.
