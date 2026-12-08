@@ -102,7 +102,7 @@ fn four_greedy_bots_finish_a_deal() {
 fn search_bots_answer_within_budget() {
     let mut api = Api::new();
     let id = new_game(&mut api, 3);
-    for level in ["easy", "medium", "hard", "expert"] {
+    for level in big2_app_api::BOT_LEVELS {
         let a = ok(&api.bot_action(&id, level, 150));
         assert!(a["type"].as_str().unwrap().starts_with("action."));
         assert!(

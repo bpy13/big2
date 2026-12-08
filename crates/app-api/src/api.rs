@@ -26,14 +26,11 @@ use std::sync::Arc;
 use std::time::Duration;
 use web_time::Instant;
 
-/// Bot levels, weakest first (`GameMeta.bot_levels`); what each plays is
+/// Bot levels, weakest first by rating (`GameMeta.bot_levels`); what each plays is
 /// [`crate::solver::LEVELS`].
-pub const BOT_LEVELS: [&str; 5] = [
-    LEVELS[0].0,
-    LEVELS[1].0,
-    LEVELS[2].0,
-    LEVELS[3].0,
-    LEVELS[4].0,
+pub const BOT_LEVELS: [&str; 11] = [
+    "random", "novice", "beginner", "easy", "casual", "medium", "skilled", "strong", "hard",
+    "master", "expert",
 ];
 
 /// Seed salt shared by hint, review and grade, so they judge a decision alike.
@@ -330,9 +327,10 @@ impl Api {
             )
         };
         let what = crate::solver::level(level).ok_or_else(unknown)?;
-        let level_index = BOT_LEVELS
+        // the level's place in LEVELS, not in BOT_LEVELS: it never moves
+        let level_index = LEVELS
             .iter()
-            .position(|l| *l == level)
+            .position(|(l, _)| *l == level)
             .ok_or_else(unknown)? as u64;
         let start = Instant::now();
         let action = bot_move(

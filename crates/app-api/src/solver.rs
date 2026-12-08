@@ -1,8 +1,9 @@
 //! The app's bots and its one reference for hint, review and grade (plan Task 45).
 //!
-//! * **Bots.** The five levels Task 41 proposed ([`LEVELS`]): random, the self-play
-//!   network's prior at temperature 4.34 (`easy`), structured greedy (`medium`),
-//!   ISMCTS-500 (`hard`) and the network's top move (`expert`, Task 39's verdict).
+//! * **Bots.** Random plus ten levels about 300 rating points apart ([`LEVELS`], Task 73):
+//!   the self-play network's prior at seven temperatures (4.34 is `easy`), structured
+//!   greedy (`medium`), ISMCTS-500 (`hard`) and the network's top move (`expert`, Task
+//!   39's verdict).
 //! * **Reference.** Hint, review and grade all ask [`judge`]: PUCT at 2,000
 //!   simulations on the same network (`c_puct` 2.5), hidden cards drawn from the
 //!   belief network when the app has loaded it and the position has a history, else
@@ -76,14 +77,23 @@ pub enum Level {
     NetTop,
 }
 
-/// The bot levels, weakest first (`GameMeta.bot_levels`), with what each plays. Task
-/// 41's option (a), ratings 0 / 862 / 1411 / 2311 / 3022 (Brian, 2026-12-07: "big2 (a) is fine").
-pub const LEVELS: [(&str, Level); 5] = [
+/// The bot levels with what each plays, in the order they were added: a level's place
+/// here salts its random draws, so it never changes (an old rated deal replays the same).
+/// The first five are Task 41's option (a) (Brian, 2026-12-07: "big2 (a) is fine"); the
+/// rest are Task 73's ladder (Brian, 2026-12-08: a level about every 300 points). The
+/// weakest-first list is [`crate::BOT_LEVELS`]; ratings are in the README.
+pub const LEVELS: [(&str, Level); 11] = [
     ("random", Level::Random),
     ("easy", Level::NetPrior(4.34)),
     ("medium", Level::Greedy(0.1)),
     ("hard", Level::Ismcts(500)),
     ("expert", Level::NetTop),
+    ("novice", Level::NetPrior(7.07)),
+    ("beginner", Level::NetPrior(5.5)),
+    ("casual", Level::NetPrior(3.73)),
+    ("skilled", Level::NetPrior(2.66)),
+    ("strong", Level::NetPrior(2.0)),
+    ("master", Level::NetPrior(1.0)),
 ];
 
 /// What `name` plays, or `None` for an unknown level.
@@ -644,6 +654,18 @@ mod tests {
         assert_eq!(level("hard"), Some(Level::Ismcts(500)));
         assert_eq!(level("expert"), Some(Level::NetTop));
         assert_eq!(level("grandmaster"), None);
+    }
+
+    #[test]
+    fn the_old_levels_keep_their_place_and_the_list_names_every_level() {
+        // the place salts the bot's draws: old rated deals replay only if it never moves
+        let old = ["random", "easy", "medium", "hard", "expert"];
+        assert_eq!(LEVELS[..5].iter().map(|(n, _)| *n).collect::<Vec<_>>(), old);
+        let mut listed = crate::BOT_LEVELS.to_vec();
+        let mut table: Vec<&str> = LEVELS.iter().map(|(n, _)| *n).collect();
+        listed.sort_unstable();
+        table.sort_unstable();
+        assert_eq!(listed, table);
     }
 
     #[test]

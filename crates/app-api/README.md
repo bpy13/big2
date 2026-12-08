@@ -134,7 +134,7 @@ search.
   "variants": { "straights": ["with_low_twos", "no_twos"], "flush_order": ["rank_first", "suit_first"],
                 "pass_rule": ["may_reenter", "locked_out"], "scoring": ["tiered", "original", "win_loss"],
                 "last_card_duty": ["on", "off"] },
-  "bot_levels": ["random", "easy", "medium", "hard", "expert"],
+  "bot_levels": ["random", "novice", "beginner", "easy", "casual", "medium", "skilled", "strong", "hard", "master", "expert"],
   "has_hint": true, "has_review": true, "has_grade": true }
 ```
 
@@ -318,17 +318,27 @@ may be noise.
 
 ## Bot levels
 
-Plan Task 41's option (a), from the final ladder (job 961, today's rules, luck-removed
-ratings; `docs/study-results/elo-ladder.md` §6); Brian, 2026-12-07: "big2 (a) is fine". The table
-is `solver::LEVELS`, one line per level.
+Random plus ten levels about 300 rating points apart (plan Task 73; Brian, 2026-12-08). The
+first five are plan Task 41's option (a) (Brian, 2026-12-07: "big2 (a) is fine"), and keep their
+names. Ratings are luck-removed, on the shared chess-style scale (random -750, shown as 0), from
+the final ladder (job 961) and Task 73's probes (job 1211), which held Task 41's numbers fixed;
+`docs/study-results/elo-ladder.md` §6-7. `bot_levels` lists them weakest first. The table is
+`solver::LEVELS`, in the order the levels were added: a level's place there salts its random
+draws, so it never moves and an old rated deal replays the same.
 
-| Level | Rating | What it plays |
+| Level | Rating (95 % range) | What it plays |
 |---|---|---|
 | `random` | 0 | a uniformly random legal move |
-| `easy` | 862 | the self-play network's prior raised to 1 / 4.34 and sampled (temperature 4.34), no search |
-| `medium` | 1411 | `StructuredGreedy` (greedy play that keeps the hand's best decomposition into combinations), with 10% random moves (`epsilon = 0.1`); the old `easy` |
-| `hard` | 2311 | ISMCTS, 500 simulations, one thread, greedy rollouts with 10% noise; stops early at `budget_ms` |
-| `expert` | 3022 | the self-play network's top move, no search (Task 39's verdict: search below 2,000 simulations gains nothing measurable) |
+| `novice` | 245 [152, 379] | the self-play network's prior raised to 1 / 7.07 and sampled (temperature 7.07), no search |
+| `beginner` | 486 [370, 599] | the same at temperature 5.5 |
+| `easy` | 862 [766, 988] | the same at temperature 4.34 |
+| `casual` | 1114 [996, 1206] | the same at temperature 3.73 |
+| `medium` | 1411 [1287, 1554] | `StructuredGreedy` (greedy play that keeps the hand's best decomposition into combinations), with 10% random moves (`epsilon = 0.1`); the old `easy` |
+| `skilled` | 1677 [1512, 1853] | the network's prior at temperature 2.66 |
+| `strong` | 2081 [1866, 2274] | the network's prior at temperature 2 |
+| `hard` | 2311 [2108, 2523] | ISMCTS, 500 simulations, one thread, greedy rollouts with 10% noise; stops early at `budget_ms` |
+| `master` | 2754 [2546, 3010] | the network's prior at temperature 1 |
+| `expert` | 3022 [2779, 3295] | the self-play network's top move, no search (Task 39's verdict: search below 2,000 simulations gains nothing measurable) |
 
 The network is `models/big2-selfplay.pknn`: the hour-88 network of the 包-rules self-play run
 (`runs/selfplay_bao2/hour_88.pt`, Brian 2026-12-05), exported with `big2 rl export` (int8

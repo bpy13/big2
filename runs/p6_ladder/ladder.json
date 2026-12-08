@@ -707,5 +707,426 @@
     ],
     "games": 13400,
     "deals": 3350
+  },
+  "levels": {
+    "net": "runs/p6_net/selfplay-bao2-h88.pknn",
+    "session_deals": 265,
+    "random_rating": -750.0,
+    "luck_weight": 1.0,
+    "tolerance": 100.0,
+    "tries": [
+      {
+        "target": 550.0,
+        "tau": 5.5,
+        "rating": 485.9
+      },
+      {
+        "target": 1150.0,
+        "tau": 3.5,
+        "rating": 1270.3
+      },
+      {
+        "target": 1150.0,
+        "tau": 3.73,
+        "rating": 1113.9
+      },
+      {
+        "target": 2000.0,
+        "tau": 2.0,
+        "rating": 2081.2
+      }
+    ],
+    "levels": {
+      "random": {
+        "spec": "random",
+        "rating": -750.0,
+        "range95": [
+          -750.0,
+          -750.0
+        ],
+        "joint_fit": -750.0,
+        "source": "Task 41"
+      },
+      "n88-t7.07": {
+        "spec": "netprior:net=runs/p6_net/selfplay-bao2-h88.pknn,temperature=7.07",
+        "rating": 244.5,
+        "range95": [
+          152.4,
+          379.3
+        ],
+        "joint_fit": 249.6,
+        "source": "Task 41"
+      },
+      "n88-t5.5": {
+        "spec": "netprior:net=runs/p6_net/selfplay-bao2-h88.pknn,temperature=5.5",
+        "rating": 485.9,
+        "range95": [
+          370.3,
+          598.9
+        ],
+        "joint_fit": 484.3,
+        "source": "Task 73",
+        "target": 550.0
+      },
+      "n88-t4.34": {
+        "spec": "netprior:net=runs/p6_net/selfplay-bao2-h88.pknn,temperature=4.34",
+        "rating": 861.7,
+        "range95": [
+          766.4,
+          987.9
+        ],
+        "joint_fit": 852.2,
+        "source": "Task 41"
+      },
+      "n88-t3.73": {
+        "spec": "netprior:net=runs/p6_net/selfplay-bao2-h88.pknn,temperature=3.73",
+        "rating": 1113.9,
+        "range95": [
+          995.6,
+          1206.1
+        ],
+        "joint_fit": 1089.9,
+        "source": "Task 73",
+        "target": 1150.0
+      },
+      "easy": {
+        "spec": "greedy:structured=1,epsilon=0.1",
+        "rating": 1410.6,
+        "range95": [
+          1287.1,
+          1554.4
+        ],
+        "joint_fit": 1369.1,
+        "source": "Task 41"
+      },
+      "medium": {
+        "spec": "qnet:temperature=1.0",
+        "rating": 1647.6,
+        "range95": [
+          1441.4,
+          1804.1
+        ],
+        "joint_fit": 1615.5,
+        "source": "Task 41"
+      },
+      "n88-t2.66": {
+        "spec": "netprior:net=runs/p6_net/selfplay-bao2-h88.pknn,temperature=2.66",
+        "rating": 1677.4,
+        "range95": [
+          1511.9,
+          1853.1
+        ],
+        "joint_fit": 1648.0,
+        "source": "Task 41"
+      },
+      "n88-t2": {
+        "spec": "netprior:net=runs/p6_net/selfplay-bao2-h88.pknn,temperature=2",
+        "rating": 2081.2,
+        "range95": [
+          1865.9,
+          2274.5
+        ],
+        "joint_fit": 2054.1,
+        "source": "Task 73",
+        "target": 2000.0
+      },
+      "hard": {
+        "spec": "ismcts:iterations=500",
+        "rating": 2311.2,
+        "range95": [
+          2107.5,
+          2522.7
+        ],
+        "joint_fit": 2288.3,
+        "source": "Task 41"
+      },
+      "n88-t1": {
+        "spec": "netprior:net=runs/p6_net/selfplay-bao2-h88.pknn,temperature=1",
+        "rating": 2753.6,
+        "range95": [
+          2545.5,
+          3010.0
+        ],
+        "joint_fit": 2726.4,
+        "source": "Task 41"
+      },
+      "n88": {
+        "spec": "netprior:net=runs/p6_net/selfplay-bao2-h88.pknn,temperature=0",
+        "rating": 3021.9,
+        "range95": [
+          2779.1,
+          3295.4
+        ],
+        "joint_fit": 2995.9,
+        "source": "Task 41"
+      }
+    },
+    "pairings": [
+      {
+        "a": "easy",
+        "b": "medium",
+        "deals": 250,
+        "thread_seconds": 17.1
+      },
+      {
+        "a": "easy",
+        "b": "n88-t2.66",
+        "deals": 250,
+        "thread_seconds": 5.1
+      },
+      {
+        "a": "easy",
+        "b": "n88-t3.5",
+        "deals": 500,
+        "thread_seconds": 12.9
+      },
+      {
+        "a": "easy",
+        "b": "n88-t3.73",
+        "deals": 500,
+        "thread_seconds": 20.4
+      },
+      {
+        "a": "easy",
+        "b": "n88-t4.34",
+        "deals": 250,
+        "thread_seconds": 5.9
+      },
+      {
+        "a": "easy",
+        "b": "n88-t7.07",
+        "deals": 250,
+        "thread_seconds": 5.9
+      },
+      {
+        "a": "hard",
+        "b": "medium",
+        "deals": 150,
+        "thread_seconds": 40.5
+      },
+      {
+        "a": "hard",
+        "b": "n88",
+        "deals": 150,
+        "thread_seconds": 33.9
+      },
+      {
+        "a": "hard",
+        "b": "n88-t1",
+        "deals": 150,
+        "thread_seconds": 34.7
+      },
+      {
+        "a": "hard",
+        "b": "n88-t2",
+        "deals": 300,
+        "thread_seconds": 86.6
+      },
+      {
+        "a": "hard",
+        "b": "n88-t2.66",
+        "deals": 150,
+        "thread_seconds": 38.0
+      },
+      {
+        "a": "medium",
+        "b": "n88-t1",
+        "deals": 250,
+        "thread_seconds": 27.3
+      },
+      {
+        "a": "medium",
+        "b": "n88-t2.66",
+        "deals": 250,
+        "thread_seconds": 27.5
+      },
+      {
+        "a": "n88-t2.66",
+        "b": "n88-t4.34",
+        "deals": 250,
+        "thread_seconds": 11.3
+      },
+      {
+        "a": "n88-t2",
+        "b": "n88-t2.66",
+        "deals": 500,
+        "thread_seconds": 30.1
+      },
+      {
+        "a": "n88-t3.5",
+        "b": "n88-t4.34",
+        "deals": 500,
+        "thread_seconds": 30.3
+      },
+      {
+        "a": "n88-t3.73",
+        "b": "n88-t4.34",
+        "deals": 500,
+        "thread_seconds": 37.8
+      },
+      {
+        "a": "n88-t4.34",
+        "b": "n88-t5.5",
+        "deals": 500,
+        "thread_seconds": 24.7
+      },
+      {
+        "a": "n88-t4.34",
+        "b": "n88-t7.07",
+        "deals": 250,
+        "thread_seconds": 12.8
+      },
+      {
+        "a": "n88-t4.34",
+        "b": "random",
+        "deals": 250,
+        "thread_seconds": 7.2
+      },
+      {
+        "a": "n88-t5.5",
+        "b": "n88-t7.07",
+        "deals": 500,
+        "thread_seconds": 29.7
+      },
+      {
+        "a": "n88-t7.07",
+        "b": "random",
+        "deals": 250,
+        "thread_seconds": 8.9
+      },
+      {
+        "a": "n88",
+        "b": "n88-t1",
+        "deals": 250,
+        "thread_seconds": 7.9
+      }
+    ],
+    "app_levels": {
+      "random": {
+        "rung": "random",
+        "spec": "random",
+        "rating": -750.0,
+        "range95": [
+          -750.0,
+          -750.0
+        ],
+        "joint_fit": -750.0,
+        "source": "Task 41"
+      },
+      "novice": {
+        "rung": "n88-t7.07",
+        "spec": "netprior:net=runs/p6_net/selfplay-bao2-h88.pknn,temperature=7.07",
+        "rating": 244.5,
+        "range95": [
+          152.4,
+          379.3
+        ],
+        "joint_fit": 249.6,
+        "source": "Task 41"
+      },
+      "beginner": {
+        "rung": "n88-t5.5",
+        "spec": "netprior:net=runs/p6_net/selfplay-bao2-h88.pknn,temperature=5.5",
+        "rating": 485.9,
+        "range95": [
+          370.3,
+          598.9
+        ],
+        "joint_fit": 484.3,
+        "source": "Task 73",
+        "target": 550.0
+      },
+      "easy": {
+        "rung": "n88-t4.34",
+        "spec": "netprior:net=runs/p6_net/selfplay-bao2-h88.pknn,temperature=4.34",
+        "rating": 861.7,
+        "range95": [
+          766.4,
+          987.9
+        ],
+        "joint_fit": 852.2,
+        "source": "Task 41"
+      },
+      "casual": {
+        "rung": "n88-t3.73",
+        "spec": "netprior:net=runs/p6_net/selfplay-bao2-h88.pknn,temperature=3.73",
+        "rating": 1113.9,
+        "range95": [
+          995.6,
+          1206.1
+        ],
+        "joint_fit": 1089.9,
+        "source": "Task 73",
+        "target": 1150.0
+      },
+      "medium": {
+        "rung": "easy",
+        "spec": "greedy:structured=1,epsilon=0.1",
+        "rating": 1410.6,
+        "range95": [
+          1287.1,
+          1554.4
+        ],
+        "joint_fit": 1369.1,
+        "source": "Task 41"
+      },
+      "skilled": {
+        "rung": "n88-t2.66",
+        "spec": "netprior:net=runs/p6_net/selfplay-bao2-h88.pknn,temperature=2.66",
+        "rating": 1677.4,
+        "range95": [
+          1511.9,
+          1853.1
+        ],
+        "joint_fit": 1648.0,
+        "source": "Task 41"
+      },
+      "strong": {
+        "rung": "n88-t2",
+        "spec": "netprior:net=runs/p6_net/selfplay-bao2-h88.pknn,temperature=2",
+        "rating": 2081.2,
+        "range95": [
+          1865.9,
+          2274.5
+        ],
+        "joint_fit": 2054.1,
+        "source": "Task 73",
+        "target": 2000.0
+      },
+      "hard": {
+        "rung": "hard",
+        "spec": "ismcts:iterations=500",
+        "rating": 2311.2,
+        "range95": [
+          2107.5,
+          2522.7
+        ],
+        "joint_fit": 2288.3,
+        "source": "Task 41"
+      },
+      "master": {
+        "rung": "n88-t1",
+        "spec": "netprior:net=runs/p6_net/selfplay-bao2-h88.pknn,temperature=1",
+        "rating": 2753.6,
+        "range95": [
+          2545.5,
+          3010.0
+        ],
+        "joint_fit": 2726.4,
+        "source": "Task 41"
+      },
+      "expert": {
+        "rung": "n88",
+        "spec": "netprior:net=runs/p6_net/selfplay-bao2-h88.pknn,temperature=0",
+        "rating": 3021.9,
+        "range95": [
+          2779.1,
+          3295.4
+        ],
+        "joint_fit": 2995.9,
+        "source": "Task 41"
+      }
+    },
+    "task": "Task 73 (job 1211)"
   }
 }

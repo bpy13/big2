@@ -232,3 +232,44 @@ Phone ms a move is estimated: native seconds a game seat from `top.json` divided
 decisions, times 7 (the factor that turns the raw network's 0.15 ms native into the 1 ms of Task 39's
 phone estimate). Task 45's own timing replaces it. `medium` is no longer anchored at 1200 (decision 0008:
 decision-based ratings). Unused rungs stay as mining bands: tau 7.07, qnet `medium`, tau 2.66, tau 1.
+
+## 7. Ten app levels about 300 points apart (Task 73)
+
+Brian, 2026-12-08 (hk-games `docs/design/bot-ladder.md` §4): a level about every 300 points.
+Job 1211 (cpu, `experiments/elo_ladder.py probes`, about 4 minutes on 8 threads) added three
+temperatures of the hour-88 network to section 6's match: same pairs folder, luck games and
+scale. Each probe played the two rated levels around its target (500 deals each, `hard` 300).
+It was rated with those levels held at their section 6 numbers, so no old level moved. A probe
+more than 100 points off its target got a new tau, interpolated in log tau.
+
+| Target | Tau tried | Rating |
+|---|---|---|
+| 550 | 5.5 | 486 |
+| 1,150 | 3.5 | 1,270 |
+| 1,150 | 3.73 | 1,114 |
+| 2,000 | 2 | 2,081 |
+
+The ten levels (plus `random`), weakest first. Result file: `runs/p6_ladder_top/probes.json`,
+copied under `levels` in `runs/p6_ladder/ladder.json`. Engine names are `solver::LEVELS` in
+`crates/app-api`; the five old names keep their settings.
+
+| App level | Rung | Setting | Rating | 95 % range | Joint fit | Rated by |
+|---|---|---|---|---|---|---|
+| `random` | random | `random` | -750 (shows 0) | fixed | -750 | Task 41 |
+| `novice` | n88-t7.07 | network prior, tau 7.07 | 245 | [152, 379] | 250 | Task 41 |
+| `beginner` | n88-t5.5 | network prior, tau 5.5 | 486 | [370, 599] | 484 | Task 73 |
+| `easy` | n88-t4.34 | network prior, tau 4.34 | 862 | [766, 988] | 852 | Task 41 |
+| `casual` | n88-t3.73 | network prior, tau 3.73 | 1114 | [996, 1206] | 1090 | Task 73 |
+| `medium` | easy | greedy structured, epsilon 0.1 | 1411 | [1287, 1554] | 1369 | Task 41 |
+| `skilled` | n88-t2.66 | network prior, tau 2.66 | 1677 | [1512, 1853] | 1648 | Task 41 |
+| `strong` | n88-t2 | network prior, tau 2 | 2081 | [1866, 2274] | 2054 | Task 73 |
+| `hard` | hard | ISMCTS-500 | 2311 | [2108, 2523] | 2288 | Task 41 |
+| `master` | n88-t1 | network prior, tau 1 | 2754 | [2546, 3010] | 2726 | Task 41 |
+| `expert` | n88 | raw hour-88 network | 3022 | [2779, 3295] | 2996 | Task 41 |
+
+Steps: 241, 376, 252, 297, 266, 404, 230, 443, 268. "Joint fit" refits every game of the match
+at once, with nothing held; it moves no level by more than 42 points, inside every range. A new
+probe's 95 % range is the joint bootstrap's (100 resamples over deals), moved to its held rating.
+The tau-3.73 rating is the closer of two tries, so it may sit a little nearer its target than
+the truth (the pick favours a lucky draw). All new levels cost about 1 ms a move on a phone
+(estimated, as tau 4.34).
