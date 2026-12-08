@@ -7,6 +7,8 @@
     python experiments/elo_ladder.py all      # the four in order (each stage resumes)
     python experiments/elo_ladder.py top      # Task 41: hour-88 network on top, today's rules,
                                               # luck-removed ratings -> runs/p6_ladder_top/top.json
+    python experiments/elo_ladder.py probes   # Task 73: three more temperatures in that match,
+                                              # Task 41's levels held -> .../probes.json
     python experiments/elo_ladder.py all --quick   # a 1/25-size run with cheap searches
 
 Every pairing is an ABAB duplicate match (both rungs hold two seats; four rotations per
@@ -771,11 +773,145 @@ def stage_top(lad: Ladder) -> dict[str, Any]:
     return res
 
 
+# -- Task 73: three more temperatures, rated against Task 41's levels held at their numbers -----
+
+PROBE_TARGETS = [
+    # (target rating, first tau, the two rated levels around the target that the probe plays)
+    (550.0, 5.5, ("n88-t7.07", "n88-t4.34")),
+    (1150.0, 3.5, ("n88-t4.34", "easy")),
+    (2000.0, 2.0, ("n88-t2.66", "hard")),
+]
+"""Brian, 2026-12-08 (hk-games `docs/design/bot-ladder.md` section 4): a level about every 300
+points; these fill the gaps 245-862, 862-1,411 and 1,677-2,311."""
+PROBE_TOLERANCE = 100.0
+PROBE_TRIES = 4
+T73_DEALS = (500, 300)
+"""Deals per probe pairing (against ``hard``: the second); network games cost milliseconds."""
+
+
+def fit_fixed(pairs: dict[tuple[str, str], Any], name: str, fixed: dict[str, float]) -> float:
+    """``name``'s rating with every opponent held at its ``fixed`` rating: the inverse-variance
+    weighted mean over its pairings of (opponent + the pairing's gap), as in
+    :func:`big2.teach.grading.chess.fit_ratings`."""
+    from big2.teach.grading import chess as C
+
+    scale = C.POINTS_PER_Z * math.sqrt(C.SESSION_DEALS)
+    num = den = 0.0
+    for (a, b), p in pairs.items():
+        if name not in (a, b) or (b if a == name else a) not in fixed:
+            continue
+        mu, sigma, se = p.stats()
+        gap = scale * mu / sigma if a == name else -scale * mu / sigma
+        w = 1.0 / max(scale * se / sigma, 1e-9) ** 2
+        num += w * (fixed[b if a == name else a] + gap)
+        den += w
+    return num / den
+
+
+def next_tau(known: dict[float, float], target: float) -> float:
+    """The temperature whose rating should be ``target``: linear in log tau between the two
+    measured temperatures around it (rating falls as tau rises), or past the nearest two."""
+    pts = sorted(known.items())  # tau ascending, rating descending
+    steps = list(zip(pts, pts[1:], strict=False))
+    around = [s for s in steps if s[1][1] <= target <= s[0][1]]
+    (t1, r1), (t2, r2) = around[0] if around else steps[0 if target > pts[0][1] else -1]
+    f = (target - r1) / (r2 - r1) if r2 != r1 else 0.5
+    return round(math.exp(math.log(t1) + f * (math.log(t2) - math.log(t1))), 2)
+
+
+def stage_probes(lad: Ladder) -> dict[str, Any]:
+    """Rates three new hour-88 temperatures near 550, 1,150 and 2,000 points in Task 41's match
+    (same pairs folder, luck games and scale). Task 41's ratings stay as they are; each probe
+    plays the two rated levels around its target and is rated with those held fixed, moving its
+    tau until it lands within ``PROBE_TOLERANCE``. Writes ``probes.json``."""
+    from big2.teach.grading import chess as C
+
+    top = json.loads((lad.out / "top.json").read_text(encoding="utf-8"))
+    fixed = {r: v["rating"] for r, v in top["rungs"].items()}
+    known = {
+        float(v["spec"].rsplit("=", 1)[1]): v["rating"]
+        for r, v in top["rungs"].items()
+        if r.startswith("n88-t")
+    }
+    found: dict[float, tuple[float, str]] = {}  # target -> the closest try (tau, name)
+    tries: list[dict[str, Any]] = []
+    for target, tau, around in PROBE_TARGETS:
+        for _ in range(PROBE_TRIES):
+            name = f"n88-t{tau:g}"
+            lad.add(name, f"netprior:net={TOP_NET},temperature={tau:g}", "probe")
+            for b in around:
+                lad.play(name, b, lad.deals(T73_DEALS[b == "hard"]))
+            games = [g for g in lad.games() if name in g["players"]]
+            luck = top_luck(lad, games)
+            rating = fit_fixed(C.pair_diffs(games, luck, C.LUCK_WEIGHT), name, fixed)
+            known[tau] = rating
+            tries.append({"target": target, "tau": tau, "rating": round(rating, 1)})
+            log(f"probe {name}: {rating:.0f} (target {target:.0f})")
+            best = found.get(target)
+            if best is None or abs(rating - target) < abs(known[best[0]] - target):
+                found[target] = (tau, name)
+            if abs(rating - target) <= PROBE_TOLERANCE:
+                break
+            tau = next_tau(known, target)
+            if tau in known:  # already measured (or one of Task 41's levels): nothing new to try
+                break
+
+    # shared-scale 95 % ranges: a bootstrap of the joint fit over every game of the match, each
+    # probe's range moved to its fixed-neighbour rating (the old levels keep Task 41's ranges)
+    games = lad.games()
+    luck = top_luck(lad, games)
+    pairs = C.pair_diffs(games, luck, C.LUCK_WEIGHT)
+    joint = C.fit_ratings(pairs, "random", C.SESSION_DEALS, C.RANDOM_RATING)
+    ci = C.bootstrap(
+        games,
+        luck,
+        "random",
+        C.SESSION_DEALS,
+        C.LUCK_WEIGHT,
+        resamples=100,
+        zero_value=C.RANDOM_RATING,
+    )
+    levels: dict[str, dict[str, Any]] = {}
+    for r, v in top["rungs"].items():
+        levels[r] = {
+            "spec": v["spec"],
+            "rating": v["rating"],
+            "range95": v["range95"],
+            "joint_fit": round(joint[r], 1),
+            "source": "Task 41",
+        }
+    for target, (_, name) in found.items():
+        rating = fit_fixed(pairs, name, fixed)
+        shift = rating - joint[name]
+        levels[name] = {
+            "spec": lad.rungs[name],
+            "rating": round(rating, 1),
+            "range95": [round(x + shift, 1) for x in ci[name]],
+            "joint_fit": round(joint[name], 1),
+            "source": "Task 73",
+            "target": target,
+        }
+    order = sorted(levels, key=lambda r: levels[r]["rating"])
+    res = {
+        "net": TOP_NET,
+        "session_deals": C.SESSION_DEALS,
+        "random_rating": C.RANDOM_RATING,
+        "luck_weight": C.LUCK_WEIGHT,
+        "tolerance": PROBE_TOLERANCE,
+        "tries": tries,
+        "levels": {r: levels[r] for r in order},
+        "pairings": lad.pairings(),
+    }
+    write_json(lad.out / "probes.json", res)
+    log("probes: " + json.dumps({r: levels[r]["rating"] for r in order}))
+    return res
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("stage", choices=["span", "rungs", "fit", "report", "all", "top"])
+    ap.add_argument("stage", choices=["span", "rungs", "fit", "report", "all", "top", "probes"])
     ap.add_argument(
         "--quick",
         action="store_true",
@@ -785,7 +921,7 @@ def main() -> None:
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
     os.chdir(ROOT)
-    default = "p6_ladder_top" if args.stage == "top" else "p6_ladder"
+    default = "p6_ladder_top" if args.stage in ("top", "probes") else "p6_ladder"
     out = (
         Path(args.out) if args.out else ROOT / "runs" / (default + ("_quick" if args.quick else ""))
     )
@@ -799,6 +935,7 @@ def main() -> None:
             "fit": stage_fit,
             "report": stage_report,
             "top": stage_top,
+            "probes": stage_probes,
         }[st](lad)
 
 
