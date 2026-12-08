@@ -5,57 +5,6 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 
 ## Open
 
-**Big 2 ladder on the refitted chess-style scale: easy 1489, medium 1882, hard 2050, best bot 2995, random -750 (shown as 0). Keep this as the shared config for now?** (Task 68b, checkpoint)
-- Card sent 2026-12-02 (orchestrator chat). ANSWER: Brian, 2026-12-02: "it doesn't matter, decision is irrelevant without real player data. Just pick b for now" = keep it for now; revisit with real players' ratings.
-- What it is: the refit with your answers: the whole luck term at every table, random fixed at -750 in all four games, a win = more luck-adjusted points over a 265-deal session (400 points = 10 : 1 over a session, 53 % on one deal, 84 % over 150 deals), best bot not pinned, the app shows max(0, rating). Option (b) as you picked; (a) (random -2000, 470 deals) puts `medium` at 1506 and `easy` at 981 instead. Table, ranges and graph: `docs/study-results/grading-template.md` §7, `docs/img/chess-rating/ladder.png`; decision 0016.
-- Example: probe τ 7.07 434, τ 4.34 965, `easy` 1489 [1409, 1564], `medium` 1882 [1800, 1949], `hard` 2050 [1929, 2191], old `expert` 2440 [2376, 2526], raw network 2888 [2805, 2984], network + PUCT-2,000 2995 [2870, 3114].
-- Why it matters: Dou Dizhu, 13 cards, mahjong and hk-games E22 copy these settings. Where players sit is a guess until real players have ratings; then histogram them and move the anchor and session length together if the median is far from 1500 (§7.2 says how). The games behind these numbers are under the old rules (before 2026-12-01): replay the ladder under the new rules before the app uses them (about 4 thread-h).
-- Options: (a) keep this config for now, re-check with real players (default). (b) switch to the (a) setting (`medium` near 1500). (c) replay the ladder under the new rules now and refit before anything ships.
-- Default: (a).
-
-**Chess-style Big 2 ratings: random 0, best bot 3045, but easy lands at 1916, so players would bunch near 2000, not 1500. Keep it, or let one of the three fixed points give?** (Task 68)
-- What it is: rating = chess Elo on a luck-adjusted win chance. A seat's adjusted score = score
-  minus (a share of) its luck; two players' win = higher summed adjusted score over a 150-deal
-  session; 400 points = wins 10 times in 11, 200 = 75 %. One config for all four games; 150 deals
-  is the length that puts Big 2's best bot near 3000 (ratings scale with the square root of the
-  session length). Ladder: random 0, `easy` 1916, `medium` 2218, `hard` 2347, old `expert` 2629,
-  raw network 2965, network + PUCT-2,000 3045 (95 % ranges ±50-90). Table and graph:
-  `docs/study-results/grading-template.md` §7, `docs/img/chess-rating/ladder.png`.
-- Example: a player as good as `easy` would read 1916, like a strong club chess player. Random
-  play is so bad in Big 2 (throws 2s, breaks five-card hands) that it takes 2 / 3 of the scale
-  below `easy`. There are no real players to histogram yet (5 rated deals from 2 players in the
-  dev database).
-- Why it matters: hk-games E22 (rated play) and the other three games copy this config. With
-  random = 0, chess odds and best near 3000 all fixed, nothing else can move the bell.
-- Options: (a) keep as is (random 0, 400 = 10 : 1 over 150 deals, best ~3000); players will
-  likely centre near 2000-2300; revisit once real players have ratings. (b) shorter session (50
-  deals): best bot ~1760, `easy` 1106, `medium` 1280, players likely near 1100-1400; chess odds
-  and random 0 kept, best bot not 3000. (c) anchor `easy` (or a beginner-like bot) at 1000
-  instead of random at 0, best still ~3000 by stretching the top: chess odds would then hold only
-  above `easy`. Default: (a).
-- Card sent 2026-12-02 ~02:00 (orchestrator chat).
-- Brian answered in part: Brian, 2026-12-02: "I insist that players should sit near 1500, or at least below 2000". So not (a); orchestrator asked him which of (b) / (c) gives.
-- ANSWER: Brian, 2026-12-02: "should subtract as much luck as possible. It's fine for weaker tables to be noisier", "I insist that players should sit near 1500, or at least below 2000", "well maybe 0 elo shouldn't be random (so random probably negative. is it possible to get negative elo in chess for example?)", then "best bot stays 3000, so yea likely 400 points difference means weaker players win more often". -> plan Task 68b (refit).
-- Then Brian, 2026-12-02: "don't pin the best bot at 3000 as I've already previously requested", "elo should be set above 0 (meaning your real elo can be negative but display can never drop below 0)", and "perhaps still need real data later on as it's not clear what people's performances are". -> CHANGE note on Task 68b.
-
-**Luck weight: subtracting the bot's whole luck term makes weak tables noisier (up to 67 % more variance). Scale it by the table's rating?** (Task 68)
-- What it is: the luck term is the deal's expected score for a seat when the network plays every
-  seat. Weak players' results follow the cards less than the network's, so subtracting all of it
-  adds noise there: on 5 of 29 bot pairings (all with random or near-random probes) variance went
-  up, by 5-67 %. Subtracting `min(1, 0.25 + table rating / 4000)` of it (0.25 at 0, 0.63 at
-  1500, 1 at 3000) cuts variance on every pairing, by 15-74 %, and stays unbiased (the weight
-  depends on ratings, not cards).
-- Example: random vs τ 7.07 probe: whole luck term -67 % (worse than no adjustment), weighted
-  +15 %. Network vs PUCT-2,000: +74 % either way.
-- Why it matters: this is what makes a lucky win gain less and a bad-cards loss cost less in the
-  app (hk-games E22); the rule goes to all four games. Dou Dizhu Task 38b saw the same problem.
-- Options: (a) the rating-scaled weight above, one rule for all games. (b) luck from a mix of
-  reference bots (strong bot for strong tables, weak for weak): needs new self-play of every
-  deal, not measured. (c) whole luck term always, accepting more noise for beginners.
-  Default: (a).
-- Card sent 2026-12-02 ~02:00 (orchestrator chat).
-- ANSWER: Brian, 2026-12-02: "should subtract as much luck as possible. It's fine for weaker tables to be noisier". = option (c): the whole luck term (weight 1) at every table. Orchestrator applies it after the bell question is settled (one refit for both).
-
 **History search beats the raw network by 0.8 points a deal, but not PUCT-2000. Anything to do with it?** (Task 57)
 - What it is: your head-to-head. History search (PUCT-2000, `belief="history"`) vs the raw
   hour-24 network, ABAB, 1,200 duplicate deals (stopped at the 25 thread-hour cap; ±0.25 would
@@ -95,24 +44,6 @@ Card sent 2026-11-29
   cost is about 0.3 s more a decision. Details: `docs/study-results/endgame-accuracy.md` §5.
 - Options: (a) a task for step 2: regrade Task 42's decisions and the puzzles with the history
   rule (exact answers up to 16 cards), 35-50 thread-hours; (b) not now. Default: (a).
-
-**Where the hidden cards cannot change the answer, the bot is right. Anything to do with that?** (Task 55)
-Card sent 2026-11-29 (information only, relayed in chat)
-- What it is: your question on Task 54's positions: where the best move is the same in every
-  possible split of the hidden cards, does the bot get it right, and its EV? Every split was
-  solved. Up to 12 cards: 200 of 300 spots have one best move in every split; the raw network
-  finds it 95.5 % of the time, PUCT-2000 98.5 %, losing 0.01 points a decision. 26 of them have
-  every move's score fixed too: both bots pick right every time; PUCT's EV is exact, the
-  network's is off by 0.41 points on average. At 13-16 cards: 68 of 300 certain (26 not
-  resolved in 4 minutes), right 98.5 % for both; 2 fully fixed. The rest (100 and 206 spots)
-  are where Task 54's losses come from: right move 69-80 %, loss 0.2-0.4.
-- Example: 11 cards left, seat 2 leads holding 3♥ 5♦ 6♦ 6♣ 10♦ J♦ Q♣; every move scores 0
-  (seat 3 goes out with 8♣ whatever happens). The network leads the pair, right, but expects -4.1.
-- Why it matters: errors late in the deal are about reading the hidden cards, not about
-  playing out a known position; the Task 54 question (train on exact endgames) would mostly
-  teach the uncertain spots. Details: `docs/study-results/endgame-accuracy.md` §4.
-- Options: (a) nothing more, for information; (b) a follow-up on the uncertain spots (how
-  much a better read of the hidden cards would gain). Default: (a).
 
 **Grade words, accuracy and the luck-removed rating: do these settings go into the app?** (Task 43)
 - What it is: how the app grades one move, scores one game, and rates a player. (1) A move's loss
@@ -188,6 +119,79 @@ Card sent 2026-11-29 (with the B3-02 card; Task 56 since tests the history weigh
   (~400 CPU-h); (c) no training on exact endgames for now. Default: (a).
 
 ## Answered
+
+**Big 2 ladder on the refitted chess-style scale: easy 1489, medium 1882, hard 2050, best bot 2995, random -750 (shown as 0). Keep this as the shared config for now?** (Task 68b, checkpoint)
+- Card sent 2026-12-02 (orchestrator chat). ANSWER: Brian, 2026-12-02: "it doesn't matter, decision is irrelevant without real player data. Just pick b for now" = keep it for now; revisit with real players' ratings.
+- What it is: the refit with your answers: the whole luck term at every table, random fixed at -750 in all four games, a win = more luck-adjusted points over a 265-deal session (400 points = 10 : 1 over a session, 53 % on one deal, 84 % over 150 deals), best bot not pinned, the app shows max(0, rating). Option (b) as you picked; (a) (random -2000, 470 deals) puts `medium` at 1506 and `easy` at 981 instead. Table, ranges and graph: `docs/study-results/grading-template.md` §7, `docs/img/chess-rating/ladder.png`; decision 0016.
+- Example: probe τ 7.07 434, τ 4.34 965, `easy` 1489 [1409, 1564], `medium` 1882 [1800, 1949], `hard` 2050 [1929, 2191], old `expert` 2440 [2376, 2526], raw network 2888 [2805, 2984], network + PUCT-2,000 2995 [2870, 3114].
+- Why it matters: Dou Dizhu, 13 cards, mahjong and hk-games E22 copy these settings. Where players sit is a guess until real players have ratings; then histogram them and move the anchor and session length together if the median is far from 1500 (§7.2 says how). The games behind these numbers are under the old rules (before 2026-12-01): replay the ladder under the new rules before the app uses them (about 4 thread-h).
+- Options: (a) keep this config for now, re-check with real players (default). (b) switch to the (a) setting (`medium` near 1500). (c) replay the ladder under the new rules now and refit before anything ships.
+- Default: (a).
+- Moved to Answered 2026-12-08 (orchestrator housekeeping): answered: Brian 2026-12-02 "Just pick b for now"
+
+**Chess-style Big 2 ratings: random 0, best bot 3045, but easy lands at 1916, so players would bunch near 2000, not 1500. Keep it, or let one of the three fixed points give?** (Task 68)
+- What it is: rating = chess Elo on a luck-adjusted win chance. A seat's adjusted score = score
+  minus (a share of) its luck; two players' win = higher summed adjusted score over a 150-deal
+  session; 400 points = wins 10 times in 11, 200 = 75 %. One config for all four games; 150 deals
+  is the length that puts Big 2's best bot near 3000 (ratings scale with the square root of the
+  session length). Ladder: random 0, `easy` 1916, `medium` 2218, `hard` 2347, old `expert` 2629,
+  raw network 2965, network + PUCT-2,000 3045 (95 % ranges ±50-90). Table and graph:
+  `docs/study-results/grading-template.md` §7, `docs/img/chess-rating/ladder.png`.
+- Example: a player as good as `easy` would read 1916, like a strong club chess player. Random
+  play is so bad in Big 2 (throws 2s, breaks five-card hands) that it takes 2 / 3 of the scale
+  below `easy`. There are no real players to histogram yet (5 rated deals from 2 players in the
+  dev database).
+- Why it matters: hk-games E22 (rated play) and the other three games copy this config. With
+  random = 0, chess odds and best near 3000 all fixed, nothing else can move the bell.
+- Options: (a) keep as is (random 0, 400 = 10 : 1 over 150 deals, best ~3000); players will
+  likely centre near 2000-2300; revisit once real players have ratings. (b) shorter session (50
+  deals): best bot ~1760, `easy` 1106, `medium` 1280, players likely near 1100-1400; chess odds
+  and random 0 kept, best bot not 3000. (c) anchor `easy` (or a beginner-like bot) at 1000
+  instead of random at 0, best still ~3000 by stretching the top: chess odds would then hold only
+  above `easy`. Default: (a).
+- Card sent 2026-12-02 ~02:00 (orchestrator chat).
+- Brian answered in part: Brian, 2026-12-02: "I insist that players should sit near 1500, or at least below 2000". So not (a); orchestrator asked him which of (b) / (c) gives.
+- ANSWER: Brian, 2026-12-02: "should subtract as much luck as possible. It's fine for weaker tables to be noisier", "I insist that players should sit near 1500, or at least below 2000", "well maybe 0 elo shouldn't be random (so random probably negative. is it possible to get negative elo in chess for example?)", then "best bot stays 3000, so yea likely 400 points difference means weaker players win more often". -> plan Task 68b (refit).
+- Then Brian, 2026-12-02: "don't pin the best bot at 3000 as I've already previously requested", "elo should be set above 0 (meaning your real elo can be negative but display can never drop below 0)", and "perhaps still need real data later on as it's not clear what people's performances are". -> CHANGE note on Task 68b.
+- Moved to Answered 2026-12-08 (orchestrator housekeeping): answered: Brian 2026-12-02 (see his lines above)
+
+**Luck weight: subtracting the bot's whole luck term makes weak tables noisier (up to 67 % more variance). Scale it by the table's rating?** (Task 68)
+- What it is: the luck term is the deal's expected score for a seat when the network plays every
+  seat. Weak players' results follow the cards less than the network's, so subtracting all of it
+  adds noise there: on 5 of 29 bot pairings (all with random or near-random probes) variance went
+  up, by 5-67 %. Subtracting `min(1, 0.25 + table rating / 4000)` of it (0.25 at 0, 0.63 at
+  1500, 1 at 3000) cuts variance on every pairing, by 15-74 %, and stays unbiased (the weight
+  depends on ratings, not cards).
+- Example: random vs τ 7.07 probe: whole luck term -67 % (worse than no adjustment), weighted
+  +15 %. Network vs PUCT-2,000: +74 % either way.
+- Why it matters: this is what makes a lucky win gain less and a bad-cards loss cost less in the
+  app (hk-games E22); the rule goes to all four games. Dou Dizhu Task 38b saw the same problem.
+- Options: (a) the rating-scaled weight above, one rule for all games. (b) luck from a mix of
+  reference bots (strong bot for strong tables, weak for weak): needs new self-play of every
+  deal, not measured. (c) whole luck term always, accepting more noise for beginners.
+  Default: (a).
+- Card sent 2026-12-02 ~02:00 (orchestrator chat).
+- ANSWER: Brian, 2026-12-02: "should subtract as much luck as possible. It's fine for weaker tables to be noisier". = option (c): the whole luck term (weight 1) at every table. Orchestrator applies it after the bell question is settled (one refit for both).
+- Moved to Answered 2026-12-08 (orchestrator housekeeping): answered: Brian 2026-12-02, option (c)
+
+**Where the hidden cards cannot change the answer, the bot is right. Anything to do with that?** (Task 55)
+Card sent 2026-11-29 (information only, relayed in chat)
+- What it is: your question on Task 54's positions: where the best move is the same in every
+  possible split of the hidden cards, does the bot get it right, and its EV? Every split was
+  solved. Up to 12 cards: 200 of 300 spots have one best move in every split; the raw network
+  finds it 95.5 % of the time, PUCT-2000 98.5 %, losing 0.01 points a decision. 26 of them have
+  every move's score fixed too: both bots pick right every time; PUCT's EV is exact, the
+  network's is off by 0.41 points on average. At 13-16 cards: 68 of 300 certain (26 not
+  resolved in 4 minutes), right 98.5 % for both; 2 fully fixed. The rest (100 and 206 spots)
+  are where Task 54's losses come from: right move 69-80 %, loss 0.2-0.4.
+- Example: 11 cards left, seat 2 leads holding 3♥ 5♦ 6♦ 6♣ 10♦ J♦ Q♣; every move scores 0
+  (seat 3 goes out with 8♣ whatever happens). The network leads the pair, right, but expects -4.1.
+- Why it matters: errors late in the deal are about reading the hidden cards, not about
+  playing out a known position; the Task 54 question (train on exact endgames) would mostly
+  teach the uncertain spots. Details: `docs/study-results/endgame-accuracy.md` §4.
+- Options: (a) nothing more, for information; (b) a follow-up on the uncertain spots (how
+  much a better read of the hidden cards would gain). Default: (a).
+- Moved to Answered 2026-12-08 (orchestrator housekeeping): information only, relayed in chat 2026-11-29
 
 **Big 2 app levels = random, easy (network tau 4.34), medium (old `easy`), hard (ISMCTS-500), expert (raw hour-88 network) at 0 / 862 / 1411 / 2311 / 3022; OK?** (Task 41, checkpoint)
 - What it is: the five difficulty levels the app offers, picked from the final ladder (job 961, today's rules, ratings from decisions, luck removed). Table and ranges: `docs/study-results/elo-ladder.md` section 6; data `runs/p6_ladder/ladder.json` under `final`.
