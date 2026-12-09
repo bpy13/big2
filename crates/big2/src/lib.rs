@@ -12,6 +12,7 @@
 //! * [`bots`] — simple rule-based policies used as baselines and search rollouts.
 //! * [`features`] — neural-network input encoding (Phase 3).
 //! * [`qnet`] — the distilled Q-network read from a `.pknn` v2 file, and its policy.
+//! * [`range`] — layouts of the hidden cards drawn from the history posterior (listing, Metropolis walk).
 //! * [`pvnet`] — the policy-value network (network v2): prior and cards-left distributions.
 //!
 //! ```
@@ -35,6 +36,7 @@ pub mod movegen;
 pub mod plan;
 pub mod pvnet;
 pub mod qnet;
+pub mod range;
 pub mod rules;
 pub mod state;
 pub mod value;
