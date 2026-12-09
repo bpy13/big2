@@ -6,7 +6,7 @@
 //! range-ev subset <positions.jsonl> <per-cell> <subset.jsonl>
 //! range-ev stated <positions.jsonl> <belief.pknn> <stated.jsonl>
 //! range-ev bench <positions.jsonl> <stated.jsonl> <out.jsonl> [--layouts 1024] [--thin 16]
-//!     [--burn 4096] [--seed 1] [--mode auto|walk|random-start] [--cap 16] [--open-hand 10]
+//!     [--burn 4096] [--seed 1] [--mode auto|walk|random-start] [--cap 16] [--open-hand 10] [--play top|t1]
 //!     [--threads 2] [--only listed|unlisted] [--first N]
 //! ```
 //!
@@ -220,6 +220,7 @@ fn bench(args: &[String]) {
         },
         cap: flag(args, "--cap", 16),
         open_hand_cards: flag(args, "--open-hand", 10),
+        sampled_play: flag(args, "--play", "top".to_string()) == "t1",
     };
     let only = flag(args, "--only", String::new());
     let first: usize = flag(args, "--first", usize::MAX);

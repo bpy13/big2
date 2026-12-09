@@ -4,7 +4,7 @@ Reads the rows written by `range-ev` (crates/evcheck): the positions, the hint's
 (`stated`), the benchmark (`bench`), and the benchmark's check runs, and prints the tables
 as Markdown.
 
-    python experiments/range_ev_report.py runs/range_ev > runs/range_ev/tables.md
+    python experiments/range_ev_report.py runs/range_ev runs/range_ev/tables.md
 
 Terms (the doc explains each with an example):
 
@@ -29,6 +29,7 @@ from pathlib import Path
 
 import numpy as np
 
+NL = chr(10)
 BANDS = ["45-52", "37-44", "29-36", "21-28", "13-20", "2-12"]
 EVALUATED_VISITS = 30  # the app's own line for "evaluated" (crates/app-api/src/solver.rs)
 
@@ -314,8 +315,10 @@ def groups(ps: Sequence[Pos]) -> list[tuple[str, list[Pos]]]:
     return [(name, rows) for name, rows in g if rows]
 
 
-def score_table(ps: Sequence[Pos], value: Value) -> str:
-    """The main table: one line per position set."""
+def score_table(
+    ps: Sequence[Pos], value: Value, sets: list[tuple[str, list[Pos]]] | None = None
+) -> str:
+    """The main table: one line per position set (`sets`, else the usual groups of `ps`)."""
     lines = [
         "| Positions | n | EV error of the first move (RMS, net) | Bias of the first move "
         "| EV error, every valued move (RMS, net) | Share, every valued move [95 %] (moves) "
@@ -323,7 +326,7 @@ def score_table(ps: Sequence[Pos], value: Value) -> str:
         "| Lost when not | Lost on average | Clearly not the best |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
-    for name, rows in groups(ps):
+    for name, rows in sets if sets is not None else groups(ps):
         s = scores(rows, value)
         lines.append(
             f"| {name} | {s.n} | {f2(s.rms_top[1])} | {s.bias_top[0]:+.2f} ± {f2(s.bias_top[1])} "
@@ -544,10 +547,28 @@ def main(folder: Path) -> None:
         if other:
             print(rerun_table(bench, other, positions, stated, title))
             print()
+    sampled = load(folder / "bench-t1.jsonl")
+    if sampled:
+        print("## Convention: play-outs sampled at temperature 1 instead of the top move" + NL)
+        title = "Sampled play-outs against the main run (the same layouts)"
+        print(rerun_table(bench, sampled, positions, stated, title))
+        print()
+        both = [
+            (
+                "Benchmark as designed (top move), these positions",
+                [p for p in ps if p.id in sampled],
+            ),
+            ("Benchmark with sampled play-outs", build(positions, stated, sampled)),
+        ]
+        print(score_table(ps, app_value(), both))
+        print()
     print("## Convention: the open-hand exact value on late positions\n")
     print(convention_table(ps))
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    if len(sys.argv) > 2:  # write the file here: a shell pipe may not keep UTF-8
+        sys.stdout = open(sys.argv[2], "w", encoding="utf-8")  # noqa: SIM115
+    else:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     main(Path(sys.argv[1] if len(sys.argv) > 1 else "runs/range_ev"))

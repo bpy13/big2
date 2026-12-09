@@ -128,6 +128,18 @@ pub fn play_out(net: &PvNet, mut s: State) -> State {
     s
 }
 
+/// `s` played to the end with every seat's move drawn from the network's prior at
+/// temperature 1 (the other convention of [`BenchConfig::sampled_play`]).
+pub fn play_out_sampled<R: Rng + ?Sized>(net: &PvNet, mut s: State, rng: &mut R) -> State {
+    let mut legal = Vec::with_capacity(64);
+    while s.current_player().is_some() {
+        s.legal_actions(&mut legal);
+        let a = sampled_move(net, &s, &legal, rng);
+        s.apply(a);
+    }
+    s
+}
+
 /// One decision to value.
 #[derive(Clone, Debug)]
 pub struct Position {
@@ -294,6 +306,10 @@ pub struct BenchConfig {
     /// Also solve the listed layouts open-hand (max^n) when all hands hold at most this
     /// many cards (0: never).
     pub open_hand_cards: usize,
+    /// Play out with every seat's move drawn at temperature 1 instead of the top move (a
+    /// second convention, to see how much the benchmark depends on its own). Each move
+    /// of a layout is played with the same random numbers.
+    pub sampled_play: bool,
 }
 
 /// A move's benchmark numbers.
@@ -490,7 +506,14 @@ pub fn benchmark(
             .map(|&a| {
                 let mut s = d.clone();
                 s.apply(a);
-                let end = play_out(net, s);
+                let end = if cfg.sampled_play {
+                    let seed = hands.iter().fold(cfg.seed, |a, &h| {
+                        (a ^ h).wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(29)
+                    });
+                    play_out_sampled(net, s, &mut PortableRng::seed_from_u64(seed))
+                } else {
+                    play_out(net, s)
+                };
                 let o = end.outcome().expect("played to the end");
                 (
                     o.scores[seat],
@@ -608,6 +631,7 @@ pub fn bench_to_json(pos: &Position, cfg: &BenchConfig, r: &BenchResult) -> Valu
         "layouts": cfg.layouts,
         "thin": cfg.thin,
         "burn": cfg.burn,
+        "play": if cfg.sampled_play { "t1" } else { "top" },
         "deal_count": r.deal_count,
         "listed": r.listed.map(|l| l.0),
         "listed_ess": r.listed.map(|l| l.1),
@@ -724,6 +748,7 @@ mod tests {
             mode: Mode::Walk,
             cap: 16,
             open_hand_cards: 0,
+            sampled_play: false,
         };
         let a = benchmark(&net, &p, &legal, &cfg);
         let b = benchmark(&net, &p, &legal, &cfg);
@@ -756,6 +781,17 @@ mod tests {
         );
         assert_eq!(d.mode, "walk-random-start");
         assert_eq!(d.proposals, 50 + 64 * 4);
+        // The other convention: sampled play-outs, repeatable, other values.
+        let t1 = BenchConfig {
+            sampled_play: true,
+            ..cfg
+        };
+        let (e, f) = (
+            benchmark(&net, &p, &legal, &t1),
+            benchmark(&net, &p, &legal, &t1),
+        );
+        assert!(e.moves.iter().zip(&f.moves).all(|(x, y)| x.mean == y.mean));
+        assert!(a.moves.iter().zip(&e.moves).any(|(x, y)| x.mean != y.mean));
         // Listed where the deals are few: independent draws, no walk.
         let l = benchmark(
             &net,

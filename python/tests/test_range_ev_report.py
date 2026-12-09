@@ -186,4 +186,6 @@ def test_tables_render() -> None:
     table = R.score_table(ps, R.app_value())
     assert "| All | 2 |" in table and "2-12 cards" in table and "29-36 cards" in table
     assert "| All | 2 |" in R.win_table(ps)
+    only = R.score_table(ps, R.app_value(), [("These", ps[:1])])
+    assert "| These | 1 |" in only and "| All |" not in only
     assert "| All | 2 | 6 |" in R.rerun_table(bench, bench, positions, stated, "t")
