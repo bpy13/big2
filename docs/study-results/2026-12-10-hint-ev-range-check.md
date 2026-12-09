@@ -1,14 +1,16 @@
 # Is the EV the Big 2 hint shows right? A check against a range-EV benchmark (2026-12-10)
 
 **Asked by the owner:** a robust check of the EV number each hint shows (EV: the mover's
-expected final score of the deal in points, the `score` beside a hinted move), using the lesson from
-Dou Dizhu, where the EV had been scored against one play-out of the one real deal (a poor truth).
+expected final score of the deal in points, the `score` beside a hinted move), using the
+lesson from Dou Dizhu, where the EV had been scored against one play-out of the one real deal
+(a poor truth).
 
 ## Headline
 
 **No, outside the last cards. The hint's move is as good as the network's own top move, but the
 score it shows next to a move is not a reliable EV, and the differences between the scores of
-the listed moves are worse than no information once the deal has more than about 20 cards left.**
+the serious candidates carry no usable information while more than 20 cards are left, and
+mislead with 29 or more.**
 
 Measured on 1,008 decisions, against a benchmark whose own error is about 0.5 points a move:
 
