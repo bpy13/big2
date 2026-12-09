@@ -63,6 +63,19 @@ name = "big2-cards"
 version = "0.1.0"
 
 [[package]]
+name = "big2-evcheck"
+version = "0.1.0"
+dependencies = [
+ "big2-app-api",
+ "big2-big2",
+ "big2-games",
+ "big2-search",
+ "rand 0.8.8",
+ "rayon",
+ "serde_json",
+]
+
+[[package]]
 name = "big2-games"
 version = "0.1.0"
 dependencies = [
