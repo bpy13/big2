@@ -69,6 +69,7 @@ class Move:
     open_hand: float | None = None
     bao: float = 0.0
     net_value: float | None = None  # the network's value head for the move, no search
+    next_view: float | None = None  # the same read from the next player's side (a search leaf)
 
 
 @dataclass
@@ -119,6 +120,7 @@ def build(positions: dict, stated: dict, bench: dict) -> list[Pos]:
                 open_hand=m.get("open_hand"),
                 bao=m.get("bao", 0.0),
                 net_value=m.get("net_value"),
+                next_view=m.get("next_view"),
             )
             if name in hint_rows:  # exactly what the app shows
                 h = hint_rows[name]
@@ -189,6 +191,12 @@ def net_value(_p: Pos, m: Move) -> float | None:
     return m.net_value
 
 
+def next_view(_p: Pos, m: Move) -> float | None:
+    """The network's value of the move read as a search leaf: from the next player's side,
+    averaged over the benchmark's layouts."""
+    return m.next_view
+
+
 def share_terms(
     ps: Sequence[Pos], value: Value, listed_only: bool = False
 ) -> tuple[list[float], list[float], list[float], int]:
@@ -243,6 +251,8 @@ def pick(p: Pos, value: Value) -> Move:
         return max(p.moves, key=lambda m: m.real)
     if value is net_value:
         return max(p.moves, key=lambda m: m.net_value if m.net_value is not None else -1e9)
+    if value is next_view:
+        return max(p.moves, key=lambda m: m.next_view if m.next_view is not None else -1e9)
     assert p.top is not None
     return p.top
 
@@ -604,6 +614,49 @@ def main(folder: Path) -> None:
             ("Benchmark with sampled play-outs", build(positions, stated, sampled)),
         ]
         print(score_table(ps, app_value(), both))
+        print()
+        print(
+            "## Diagnosis: the value head read from the mover's side and from the next player's"
+            + NL
+        )
+        sub = build(positions, stated, sampled)
+        ids = {p.id for p in sub}
+        main_sub = build(positions, stated, {i: r for i, r in bench.items() if i in ids})
+        top = {p.id: {m.name: m.next_view for m in p.moves} for p in sub}
+        for p in main_sub:  # the leaf-side values were computed in the sampled run (same layouts)
+            for m in p.moves:
+                m.next_view = top[p.id].get(m.name)
+        print(
+            "Against the benchmark as designed, these positions. "
+            "One line per source of the stated value." + NL
+        )
+        lines = score_table(main_sub, app_value(), [("The hint", main_sub)]).splitlines()
+        lines += score_table(
+            main_sub, net_value, [("Value head, mover's side", main_sub)]
+        ).splitlines()[2:]
+        lines += score_table(
+            main_sub, next_view, [("Value head, next player's side", main_sub)]
+        ).splitlines()[2:]
+        print(NL.join(lines))
+        print()
+        print(
+            "How close the hint's numbers are to each reading of the value head (share of the "
+            "reading's diffs the hint's diffs reproduce; RMS gap of the first move):" + NL
+        )
+        for label, get in [("mover's side", "net_value"), ("next player's side", "next_view")]:
+            num, den, gap = [], [], []
+            for p in main_sub:
+                t = p.top
+                if t is None or t.stated is None or getattr(t, get) is None:
+                    continue
+                gap.append(t.stated - getattr(t, get))
+                for m in p.moves:
+                    if m is t or m.stated is None or getattr(m, get) is None:
+                        continue
+                    d = getattr(m, get) - getattr(t, get)
+                    num.append((d - (m.stated - t.stated)) ** 2)
+                    den.append(d**2)
+            print(f"- {label}: share {f2(share(num, den))}, RMS gap {f2(rms_net(gap, [0])[0])}")
         print()
     print("## Convention: the open-hand exact value on late positions\n")
     print(convention_table(ps))

@@ -18,7 +18,7 @@ use big2_big2::history::{deal_count, HistoryWeights};
 use big2_big2::pvnet::PvNet;
 use big2_big2::range::{list_posterior, Hands, Walk};
 use big2_big2::{Action, RuleSet, State, NUM_PLAYERS};
-use big2_games::{random_index, Game, PortableRng};
+use big2_games::{random_index, Game, PortableRng, PriorValue};
 use big2_search::{infoset_endgame, InfosetConfig, Objective, Sampler};
 use rand::{Rng, SeedableRng};
 use serde_json::{json, Value};
@@ -323,6 +323,10 @@ pub struct MoveValue {
     pub net_value: f64,
     /// Mean final score of the mover over the layouts.
     pub mean: f64,
+    /// Mean over the layouts of the network's estimate of the mover's score right after
+    /// the move, read as the search reads a leaf: from the next player's side of the table
+    /// (the network then sees the next player's hand, not the mover's).
+    pub next_view: f64,
     /// Share of layouts in which the mover goes out first.
     pub win: f64,
     /// Share of layouts that end with a 包 payment (anyone liable).
@@ -371,8 +375,9 @@ pub struct BenchResult {
 }
 
 /// How one play-out ended for the mover: score, went out first, a 包 payment was made, the
-/// mover made it.
-type End = (f64, bool, bool, bool);
+/// mover made it; and the network's estimate of the mover's score right after the move, as
+/// the next player sees the position.
+type End = (f64, bool, bool, bool, f64);
 
 /// A sampler whose weight is a listed posterior (for the open-hand solve).
 struct Posterior(HashMap<Hands, f64>);
@@ -506,6 +511,13 @@ pub fn benchmark(
             .map(|&a| {
                 let mut s = d.clone();
                 s.apply(a);
+                let next_view = match s.outcome() {
+                    Some(o) => o.scores[seat],
+                    None => {
+                        let legal = s.legal_actions_vec();
+                        PriorValue::prior_value(net.as_ref(), &s, &legal).1.scores[seat]
+                    }
+                };
                 let end = if cfg.sampled_play {
                     let seed = hands.iter().fold(cfg.seed, |a, &h| {
                         (a ^ h).wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(29)
@@ -520,6 +532,7 @@ pub fn benchmark(
                     o.winner == Some(seat),
                     end.liable().is_some(),
                     end.liable() == Some(seat),
+                    next_view,
                 )
             })
             .collect()
@@ -574,6 +587,7 @@ pub fn benchmark(
                 prior: f64::from(prior[i]),
                 net_value: f64::from(eval.candidate_score(i, scoring)),
                 mean: share(&|r| r.0),
+                next_view: share(&|r| r.4),
                 win: share(&|r| f64::from(u8::from(r.1))),
                 bao: share(&|r| f64::from(u8::from(r.2))),
                 bao_mine: share(&|r| f64::from(u8::from(r.3))),
@@ -612,6 +626,7 @@ pub fn bench_to_json(pos: &Position, cfg: &BenchConfig, r: &BenchResult) -> Valu
                 "prior": m.prior,
                 "net_value": m.net_value,
                 "mean": m.mean,
+                "next_view": m.next_view,
                 "win": m.win,
                 "bao": m.bao,
                 "bao_mine": m.bao_mine,
