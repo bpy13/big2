@@ -547,6 +547,14 @@ def facts(ps: Sequence[Pos], positions: dict, stated: dict, bench: dict) -> str:
     capped = sum(1 for i in ids if bench[i]["legal"] > len(bench[i]["moves"]))
     secs = [bench[i]["s_sample"] + bench[i]["s_play"] + bench[i]["s_open"] for i in ids]
     bao = sum(1 for p in ps if p.top is not None and p.top.bao >= 0.1)
+
+    def lost(choose: Callable[[Pos], Move]) -> str:
+        loss = [max(m.bench for m in p.moves) - choose(p).bench for p in ps]
+        return f"{float(np.mean(loss)):.2f} (best in {pct(float(np.mean([x == 0 for x in loss])))})"
+
+    by_name = {p.id: {m.name: m for m in p.moves} for p in ps}
+    shown = [m for p in ps for m in p.moves if m.listed is not None and m.visits > 0]
+    gaps = np.asarray([abs(m.stated - m.bench) for m in shown])  # type: ignore[operator]
     return "\n".join(
         [
             f"- positions scored: {len(ps)}; hint equal to `judge` on "
@@ -559,6 +567,16 @@ def facts(ps: Sequence[Pos], positions: dict, stated: dict, bench: dict) -> str:
             f"- positions with more legal moves than valued (menu capped): {capped}",
             f"- positions with a one-card seat: {sum(p.one_card for p in ps)}; where 包 ends at "
             f"least 10 % of the first move's play-outs: {bao}",
+            "- benchmark points lost on average by: the hint's first move "
+            f"{lost(lambda p: p.top)}; the network's top move "  # type: ignore[arg-type,return-value]
+            f"{lost(lambda p: by_name[p.id][bench[p.id]['net_top']])}; the listed move with the "
+            "highest shown score "
+            f"{lost(lambda p: max((m for m in p.moves if m.listed is not None and m.visits > 0), key=lambda m: m.stated))}",  # type: ignore[arg-type,return-value]  # noqa: E501
+            f"- shown scores of visited listed moves ({len(shown)}): within 2 points of the "
+            f"benchmark {pct(float(np.mean(gaps <= 2)))}, within 5 "
+            f"{pct(float(np.mean(gaps <= 5)))}, "
+            f"off by more than 10 {pct(float(np.mean(gaps > 10)))}; median gap "
+            f"{float(np.median(gaps)):.2f}",
             f"- benchmark seconds (one thread each, summed): {sum(secs):,.0f} "
             f"({sum(secs) / 3600:.1f} h); hint seconds: "
             f"{sum(stated[i]['hint_s'] for i in ids):,.0f}",
