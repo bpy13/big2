@@ -1,0 +1,448 @@
+# Is the EV the Big 2 hint shows right? A check against a range-EV benchmark (2026-12-10)
+
+**Asked by the owner:** a robust check of the EV number each hint shows (EV: the mover's
+expected final score of the deal in points, the `score` beside a hinted move), using the
+lesson from Dou Dizhu, where the EV had been scored against one play-out of the one real deal
+(a poor truth).
+
+## Headline
+
+**No, outside the last cards. The hint's move is as good as the network's own top move, but the
+score it shows next to a move is not a reliable EV, and the differences between the scores of
+the serious candidates carry no usable information while more than 20 cards are left, and
+mislead with 29 or more.**
+
+Measured on 1,008 decisions, against a benchmark whose own error is about 0.5 points a move:
+
+| What | Result |
+|---|---|
+| The first move's shown score against the benchmark (RMS error, the benchmark's own error taken off) | **6.7 points**; half the scores are within 2.2 points, 24 % are off by more than 5, 11 % by more than 10 |
+| Bias of the first move's score (mean of shown minus benchmark) | **+0.11 ± 0.42**: none. The errors go both ways |
+| Share of the real differences between moves that the shown differences reproduce, every move the search valued | **0.05** [-0.15, 0.21] as shown; **-0.81** [-1.24, -0.48] for moves with at least 30 visits |
+| The same between the listed moves (the second and third against the first) | **0.36** [0.17, 0.51] as shown; **-0.43** [-0.82, -0.14] for moves with at least 30 visits |
+| The first listed move is the benchmark's best | **70 %**; it loses 1.7 points when it is not, **0.51 a decision** on average. The network's top move with no search: 69 %, 0.50 |
+| The benchmark's own error (one run, per move) | about **0.5 points** (0.5 to 0.6 with more than 20 cards left, under 0.1 with 20 or fewer) |
+
+"Share" is 1 when the shown differences equal the real ones, 0 when they tell nothing (as if
+every move showed the same score), and below 0 when a player is better off ignoring them.
+
+By stage (cards left in all four hands), every number against the same benchmark:
+
+| Cards left | First move's score, RMS error | Share, moves with at least 30 visits | First move is the best | Points lost a decision |
+|---|---:|---:|---:|---:|
+| 45-52 | 10.1 | -0.77 | 70 % | 0.68 |
+| 37-44 | 8.6 | -1.82 | 64 % | 0.47 |
+| 29-36 | 6.4 | -1.10 | 61 % | 0.66 |
+| 21-28 | 6.6 | -0.24 | 61 % | 0.82 |
+| 13-20 | 3.1 | 0.09 | 71 % | 0.35 |
+| 2-12 | 1.2 | 0.78 | 91 % | 0.10 |
+
+Where it is sound: **the exact endgame** (71 decisions where the hint solved the position
+instead of searching): score error 0.55 points, share 0.89, the first move the best in 70 of 71.
+
+Four things a player sees today that follow from this:
+
+1. **The list is in the order of the search's visits, not of the shown scores.** In 420 of the
+   1,008 positions a move lower in the list shows a higher score than the first. The first move
+   is the better advice: taking the listed move with the highest shown score instead would lose
+   1.22 points a decision, not 0.51.
+2. **139 of the 2,790 listed moves were never tried by the search and show score 0.00**, as if
+   that were their value; 441 more rest on 1 to 29 visits.
+3. **The gap is not search noise.** Asked twice with another random seed, the hint repeats
+   itself: same first move 98 % of the time, the first move's score within 0.74 points (RMS),
+   and the second run reproduces 0.91 of the first run's differences. So the scores are
+   steadily different from the benchmark, not merely jittery; more simulations would not fix it.
+4. **The network's own value of a move, with no search at all, is the better EV**: error 4.7
+   points on the first move, share 0.78 [0.71, 0.83] over all moves and 0.67 between the listed
+   ones. The search makes the shown number worse than what it started from.
+
+It is also not a matter of the benchmark's convention (§7): playing the same layouts out with
+moves drawn at temperature 1 instead of top moves moves a move's EV by under 1 point and leaves
+the hint's scores exactly as far away (share -0.27 against both, on the 180 check positions).
+
+An example (deal `g202612100001169`, 36 cards left). Seat 1 holds 11 cards and must answer K♥:
+
+| Move | Search visits | Score the hint shows | Benchmark EV |
+|---|---:|---:|---:|
+| pass (listed first) | 1,494 | -1.50 | +7.35 ± 0.31 |
+| 2♦ (second) | 268 | +4.19 | +5.73 ± 0.23 |
+| 2♠ (third) | 157 | +4.45 | +5.61 ± 0.36 |
+| A♣ (not listed) | 81 | +1.79 | -0.38 ± 0.16 |
+
+The advice (pass) is right. The numbers say passing costs 6 points against 2♠; in truth it gains
+1.7. "Diff" below means these differences: 2♦ is +5.69 in the hint's column and -1.63 in the
+benchmark's.
+
+## 1. What was compared
+
+**Positions.** 1,008 decisions from 4,063 fresh deals (seed 20261210) in which all four seats
+play the app's network (hour 88, `models/big2-selfplay.pknn`) with each move drawn from its
+prior at temperature 1 (the app's `master` level; temperature 1 means a move the network gives
+30 % is played 30 % of the time). One decision a deal, 84 for each of 12 cells: 6 stages by cards
+left in all hands (45-52, 37-44, 29-36, 21-28, 13-20, 2-12) times leading a trick or answering a
+play. Forced decisions (one legal move) are left out. The seat and the cell are fixed before the
+deal is dealt and the deal stops at the seat's first decision in the cell, so whether a decision
+is taken depends only on what its mover sees. That makes the real hidden hands an exact draw
+from the mover's posterior under the model, which the sampler relies on.
+
+**The stated EV** is what the app shows: `Api::hint(game, seat, budget_ms = 0)` on the restored
+position, with the belief network loaded, reading each listed move's `score` and `win_rate`.
+The hint lists three moves; for the others the value comes from `solver::judge`, the function
+the hint calls, with the same seed (it returned the hint's own moves, scores and visits on
+1,008 of 1,008 positions). Nothing in `crates/app-api` was changed.
+
+- The app does load the belief network before a hint: `hk-games/app/src/engine/load.ts` starts
+  the download with the engine and `prepareCall` waits for it before `hint`, `grade` and
+  `review`; its file is byte for byte `models/big2-belief.pknn`, and hk-games' copy of
+  `solver.rs` differs from this repo's only in comments. Not checked: that the WebAssembly file
+  the phone downloads was built from that source.
+- The app asks with `budget_ms = 800` (`HINT_BUDGET_MS`), so a slow phone can cut the search
+  short. This check used no budget (the full 2,000 simulations, the same answer every time):
+  the hint at its best.
+
+**The benchmark EV** of a move: play the move, then let all four seats (the mover included)
+play the network's top move to the end, take the mover's real final score in points (tiered
+penalties, pairwise settlement, 包 as the engine scores it), and average over 1,024 layouts of
+the hidden cards. A layout is one way to give the cards the mover cannot see to the other three
+seats. Each layout counts in proportion to the probability, under the network at temperature 1,
+of every play and pass those three seats made so far (`HistoryWeights::log_lik`): layouts in
+which the others would not have played as they did hardly count. The same 1,024 layouts are used
+for every move of a position, so differences between moves are far more precise than the EVs
+themselves.
+
+- Up to 200,000 possible layouts (327 positions): every layout is listed with its weight and
+  the 1,024 are independent draws from that exact list.
+- More (681 positions): a Metropolis walk from the real deal. A step proposes trading one card
+  (two in a quarter of the steps) between two hidden hands and accepts with probability
+  min(1, new weight / old weight); every 64th layout is kept (65,472 steps a position). The
+  walk needs no warm-up because it starts from an exact draw.
+- Menu: every legal move where there are at most 16 (969 positions); else 16: the hint's three,
+  the network's top move, then the moves the search visited most (39 positions). 6,172 moves
+  valued, each in 1,024 layouts.
+
+**Scores.** RMS (root mean square) is the typical size of an error, large ones counting more;
+a standard error (se, the ± after a benchmark EV) is the typical size of the benchmark's own
+sampling error. For a set of positions: (a) RMS error of a move's shown score against the benchmark,
+with the benchmark's own variance (from its batch means) taken off; (b) bias: the mean of
+shown minus benchmark for the hint's first move; (c) share = 1 - Σ(benchmark diff - shown
+diff)² / Σ(benchmark diff)², where a move's diff is its EV minus the first listed move's EV in
+the same column, over every move the search valued, with a 95 % interval from drawing the
+positions again 2,000 times; (d) the same over the hint's second and third moves only; (e) how
+often the first listed move is the benchmark's best, and the benchmark EV it gives up; (f) the
+same scores for two stand-ins: one play-out on the real deal, and the network's value head.
+"Clearly not the best": the best move's lead over the first listed move is more than twice its
+standard error.
+
+## 2. The hint as the app shows it
+
+Every move with a number: the three listed ones (the 139 unvisited ones at their shown 0.00) and
+every other move the search visited at least once.
+
+| Positions | n | EV error of the first move (RMS, net) | Bias of the first move | EV error, every valued move (RMS, net) | Share, every valued move [95 %] (moves) | Share, listed moves [95 %] (moves) | First move is the benchmark's best | Lost when not | Lost on average | Clearly not the best |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| All | 1008 | 6.73 | +0.11 ± 0.42 | 10.15 | 0.05 [-0.15, 0.21] (4069) | 0.36 [0.17, 0.51] (1782) | 70 % | 1.70 | 0.51 | 17 % |
+| 45-52 cards | 168 | 10.13 | -0.84 ± 1.53 | 13.50 | -0.12 [-0.91, 0.29] (737) | 0.34 [0.04, 0.56] (310) | 70 % | 2.30 | 0.68 | 10 % |
+| 37-44 cards | 168 | 8.64 | -0.33 ± 1.31 | 11.86 | -0.07 [-0.44, 0.17] (1035) | -0.28 [-0.97, 0.14] (316) | 64 % | 1.29 | 0.47 | 14 % |
+| 29-36 cards | 168 | 6.35 | +0.35 ± 0.97 | 10.05 | 0.01 [-0.57, 0.36] (815) | 0.48 [-0.42, 0.74] (313) | 61 % | 1.68 | 0.66 | 23 % |
+| 21-28 cards | 168 | 6.60 | +0.81 ± 1.00 | 8.97 | 0.15 [-0.21, 0.42] (697) | 0.43 [0.09, 0.68] (300) | 61 % | 2.11 | 0.82 | 27 % |
+| 13-20 cards | 168 | 3.06 | +0.56 ± 0.46 | 5.33 | 0.57 [0.30, 0.74] (447) | 0.59 [0.27, 0.76] (290) | 71 % | 1.21 | 0.35 | 21 % |
+| 2-12 cards | 168 | 1.17 | +0.12 ± 0.18 | 2.36 | 0.72 [0.64, 0.79] (338) | 0.68 [0.57, 0.77] (253) | 91 % | 1.17 | 0.10 | 8 % |
+| Leading | 504 | 5.80 | +0.07 ± 0.51 | 8.64 | 0.13 [-0.18, 0.34] (2497) | 0.59 [0.37, 0.72] (960) | 65 % | 1.21 | 0.42 | 19 % |
+| Following | 504 | 7.55 | +0.15 ± 0.66 | 12.00 | -0.09 [-0.35, 0.13] (1572) | -0.01 [-0.21, 0.16] (822) | 74 % | 2.36 | 0.60 | 15 % |
+| A seat holds one card (包 near) | 191 | 2.93 | +0.23 ± 0.42 | 6.74 | 0.46 [0.18, 0.68] (468) | 0.49 [0.18, 0.74] (299) | 83 % | 1.91 | 0.33 | 15 % |
+| No seat holds one card | 817 | 7.34 | +0.08 ± 0.50 | 10.57 | -0.00 [-0.24, 0.17] (3601) | 0.33 [0.10, 0.49] (1483) | 67 % | 1.67 | 0.56 | 18 % |
+| Hint from the exact endgame | 71 | 0.55 | +0.02 ± 0.13 | 1.26 | 0.89 [0.78, 0.95] (117) | 0.87 [0.73, 0.94] (97) | 99 % | 2.00 | 0.03 | 1 % |
+| Hint from the search | 937 | 6.98 | +0.12 ± 0.45 | 10.34 | 0.04 [-0.18, 0.20] (3952) | 0.35 [0.15, 0.49] (1685) | 68 % | 1.70 | 0.55 | 19 % |
+
+Reading the "All" line: the first move's score is 6.73 points from the benchmark (RMS); over
+all 4,069 other valued moves the shown diffs reproduce 0.05 of the real ones; between listed
+moves 0.36; the first move is the benchmark's best in 70 % of positions and gives up 0.51 points
+a decision; in 17 % another move is clearly better.
+
+- **Stage.** The error falls from 10 points with nearly all cards out to 1.2 with 12 or fewer.
+  The share is near zero or below until 20 cards are left.
+- **Leading against following.** The score of the first move is worse when following (7.6
+  against 5.8), and the shares between listed moves differ sharply: 0.59 leading, -0.01
+  following. When following, "pass" is usually on the list and its shown score is often far
+  off (the example above).
+- **包 near** (a seat holds one card; 191 positions, mostly late): error 2.9, share 0.46, first
+  move best in 83 %. Where the next player holds one card (64): error 2.1, share 0.66 [0.37,
+  0.82], best move 95 %. Where 包 ends at least 10 % of the first move's play-outs (25
+  positions): error 5.1, bias +0.9 ± 2.0, share 0.44. The worry that the
+  value head cannot express 包 (`bao-rule.md`) does not show as a bias here; the sample of 25
+  is small.
+
+The positive shares "as shown" lean on moves the search barely tried: their shown scores are low
+or 0.00 and they are usually bad moves, so "much lower" comes out right by default. Among the
+moves the search itself counts as evaluated (30 visits or more, the app's own line), the picture
+is the one that matters for a player comparing two serious candidates:
+
+| Positions | n | EV error of the first move (RMS, net) | Bias of the first move | EV error, every valued move (RMS, net) | Share, every valued move [95 %] (moves) | Share, listed moves [95 %] (moves) | First move is the benchmark's best | Lost when not | Lost on average | Clearly not the best |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| All | 1008 | 6.73 | +0.11 ± 0.42 | 7.87 | -0.81 [-1.24, -0.48] (1942) | -0.43 [-0.82, -0.14] (1217) | 70 % | 1.70 | 0.51 | 17 % |
+| 45-52 cards | 168 | 10.13 | -0.84 ± 1.53 | 10.34 | -0.77 [-2.03, -0.05] (315) | -0.74 [-1.81, -0.15] (189) | 70 % | 2.30 | 0.68 | 10 % |
+| 37-44 cards | 168 | 8.64 | -0.33 ± 1.31 | 9.84 | -1.82 [-3.20, -0.92] (460) | -1.01 [-3.01, -0.20] (246) | 64 % | 1.29 | 0.47 | 14 % |
+| 29-36 cards | 168 | 6.35 | +0.35 ± 0.97 | 8.51 | -1.10 [-2.64, -0.39] (387) | -1.23 [-3.18, -0.36] (229) | 61 % | 1.68 | 0.66 | 23 % |
+| 21-28 cards | 168 | 6.60 | +0.81 ± 1.00 | 6.76 | -0.24 [-0.83, 0.12] (356) | 0.09 [-0.36, 0.29] (214) | 61 % | 2.11 | 0.82 | 27 % |
+| 13-20 cards | 168 | 3.06 | +0.56 ± 0.46 | 3.56 | 0.09 [-0.23, 0.34] (232) | 0.11 [-0.28, 0.40] (178) | 71 % | 1.21 | 0.35 | 21 % |
+| 2-12 cards | 168 | 1.17 | +0.12 ± 0.18 | 1.60 | 0.78 [0.63, 0.87] (192) | 0.76 [0.58, 0.86] (161) | 91 % | 1.17 | 0.10 | 8 % |
+
+Of 793 listed second and third moves with at least 30 visits where the benchmark's difference
+is clear (over twice its error), the hint has the sign right (better or worse than the first)
+in 486: 61 %.
+
+## 3. Stand-ins: one play-out on the real deal, and the value head
+
+The old kind of truth, **one play-out on the real deal** (the same play-out as the benchmark's,
+on the one real layout), scored as if it were the stated EV. In this table and the next, the
+last four columns are about the stand-in's own pick (its highest-valued move), and diffs are
+still taken against the hint's first move:
+
+| Positions | n | EV error of the first move (RMS, net) | Bias of the first move | EV error, every valued move (RMS, net) | Share, every valued move [95 %] (moves) | Share, listed moves [95 %] (moves) | First move is the benchmark's best | Lost when not | Lost on average | Clearly not the best |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| All | 1008 | 11.54 | +0.62 ± 0.71 | 13.34 | -0.45 [-0.91, -0.10] (5164) | -0.69 [-1.38, -0.22] (1782) | 54 % | 4.25 | 1.96 | 36 % |
+| 45-52 cards | 168 | 17.22 | +1.05 ± 2.61 | 19.29 | -2.12 [-5.31, -0.57] (986) | -2.65 [-5.76, -1.12] (310) | 38 % | 5.93 | 3.70 | 46 % |
+| 37-44 cards | 168 | 15.78 | +0.41 ± 2.39 | 15.79 | -0.72 [-1.51, -0.20] (1308) | -2.40 [-6.42, -0.92] (316) | 32 % | 5.24 | 3.58 | 52 % |
+| 29-36 cards | 168 | 12.96 | +1.21 ± 1.96 | 12.88 | 0.21 [-0.43, 0.51] (1082) | -0.34 [-2.77, 0.33] (313) | 40 % | 3.95 | 2.35 | 49 % |
+| 21-28 cards | 168 | 8.71 | +0.89 ± 1.32 | 9.05 | 0.47 [0.23, 0.65] (871) | 0.58 [0.17, 0.78] (300) | 55 % | 3.89 | 1.74 | 35 % |
+| 13-20 cards | 168 | 2.90 | +0.13 ± 0.44 | 2.89 | 0.93 [0.87, 0.96] (561) | 0.89 [0.76, 0.95] (290) | 68 % | 0.90 | 0.29 | 27 % |
+| 2-12 cards | 168 | 1.27 | +0.05 ± 0.19 | 1.90 | 0.85 [0.74, 0.93] (356) | 0.90 [0.83, 0.95] (253) | 90 % | 1.14 | 0.11 | 8 % |
+
+It misses the first move's benchmark EV by 11.5 points and reproduces little or none of the
+differences while 29 or more cards are left. Judged against it, any EV would look bad, and a
+good one could not be told from a poor one: that is the Dou Dizhu lesson, and it holds for Big 2. Late in the deal it
+turns good (share 0.93 at 13-20 cards) because by then the history pins the hidden cards down
+to a handful of layouts.
+
+**The network's value head** (the expected score the network itself gives a move, read from the
+mover's own side, no search; `PvOutput::candidate_score`):
+
+| Positions | n | EV error of the first move (RMS, net) | Bias of the first move | EV error, every valued move (RMS, net) | Share, every valued move [95 %] (moves) | Share, listed moves [95 %] (moves) | First move is the benchmark's best | Lost when not | Lost on average | Clearly not the best |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| All | 1008 | 4.74 | +0.33 ± 0.29 | 5.37 | 0.78 [0.71, 0.83] (5164) | 0.67 [0.55, 0.78] (1782) | 66 % | 2.34 | 0.79 | 20 % |
+| 45-52 cards | 168 | 6.27 | -0.09 ± 0.96 | 5.51 | 0.68 [0.58, 0.85] (986) | 0.67 [0.48, 0.88] (310) | 68 % | 2.66 | 0.86 | 12 % |
+| 37-44 cards | 168 | 4.51 | +0.94 ± 0.68 | 5.09 | 0.83 [0.78, 0.87] (1308) | 0.70 [0.48, 0.82] (316) | 63 % | 1.46 | 0.54 | 12 % |
+| 29-36 cards | 168 | 5.60 | +0.76 ± 0.84 | 5.35 | 0.85 [0.71, 0.91] (1082) | 0.81 [0.43, 0.91] (313) | 60 % | 1.62 | 0.64 | 23 % |
+| 21-28 cards | 168 | 5.67 | +0.09 ± 0.86 | 6.11 | 0.80 [0.69, 0.87] (871) | 0.76 [0.52, 0.87] (300) | 57 % | 2.16 | 0.92 | 29 % |
+| 13-20 cards | 168 | 3.03 | +0.34 ± 0.46 | 5.95 | 0.59 [0.40, 0.81] (561) | 0.39 [0.18, 0.78] (290) | 69 % | 3.72 | 1.15 | 23 % |
+| 2-12 cards | 168 | 1.53 | -0.09 ± 0.23 | 2.83 | 0.67 [0.57, 0.76] (356) | 0.62 [0.52, 0.73] (253) | 80 % | 3.18 | 0.62 | 18 % |
+
+As an EV it is closer to the benchmark than the hint at every stage but the last, where the
+hint has its exact endgame (2-12 cards: 1.5 against 1.2). As advice it is worse: the move with
+the highest value-head score loses 0.79 a decision against the hint's 0.51.
+
+## 4. Is it search noise? The hint asked twice
+
+Every position again with another game seed, which changes only the search's random numbers:
+
+| Stage | Positions | Same first move | RMS difference of the first move's score | Moves with at least 30 visits both times | RMS difference of their diff | Share of the first run's diffs the second reproduces |
+|---|---:|---:|---:|---:|---:|---:|
+| All | 1008 | 98 % | 0.74 | 1875 | 1.17 | 0.91 |
+| 45-52 cards | 168 | 96 % | 0.61 | 301 | 1.26 | 0.91 |
+| 37-44 cards | 168 | 98 % | 0.82 | 432 | 1.30 | 0.93 |
+| 29-36 cards | 168 | 98 % | 0.83 | 377 | 1.35 | 0.92 |
+| 21-28 cards | 168 | 95 % | 1.12 | 343 | 1.22 | 0.86 |
+| 13-20 cards | 168 | 99 % | 0.48 | 231 | 0.72 | 0.80 |
+| 2-12 cards | 168 | 100 % | 0.23 | 191 | 0.39 | 0.99 |
+
+The hint's numbers repeat to about 1 point, so the 6.7-point gap to the benchmark is a steady
+property of how the search values moves.
+
+**Cause: not established.** Two readings of the same network were scored on the 180 check
+positions against the same benchmark: from the mover's side (above), and as the search reads a
+position right after the move, from the next player's side, where the network sees the next
+player's cards and not the mover's:
+
+| Positions | n | EV error of the first move (RMS, net) | Bias of the first move | EV error, every valued move (RMS, net) | Share, every valued move [95 %] (moves) | Share, listed moves [95 %] (moves) | First move is the benchmark's best | Lost when not | Lost on average | Clearly not the best |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| The hint | 180 | 6.49 | +0.63 ± 0.95 | 9.09 | -0.27 [-0.62, -0.03] (706) | -0.07 [-0.41, 0.22] (321) | 67 % | 1.85 | 0.62 | 17 % |
+| Value head, mover's side | 180 | 4.88 | +0.99 ± 0.70 | 4.96 | 0.81 [0.70, 0.87] (914) | 0.61 [0.38, 0.77] (321) | 65 % | 2.25 | 0.79 | 19 % |
+| Value head, next player's side | 180 | 9.63 | -0.31 ± 1.41 | 12.65 | -0.38 [-0.94, -0.04] (914) | -0.37 [-1.12, 0.07] (321) | 32 % | 5.03 | 3.41 | 62 % |
+
+Read from the next player's side the network is a poor judge of the mover's score (error 9.6,
+share -0.38), and that is where the search's values start: `crates/search/src/puct.rs` values a
+new node from the side of the player to move there. But the hint's numbers are not simply that
+reading either (share of its diffs reproduced -0.09; of the mover's-side reading -0.20). So this
+is a candidate, not a finding; the search's mix of moves below the root and the belief network's
+layouts are the others. Not tested here.
+
+## 5. Win rate
+
+The hint's `win_rate` (chance the mover goes out first) against the benchmark's share of
+layouts in which the mover goes out first, in percentage points:
+
+| Positions | n | First move: RMS error | First move: bias | Listed moves: RMS error |
+|---|---:|---:|---:|---:|
+| All | 1008 | 16.4 pts | +2.4 pts | 19.9 pts |
+| 45-52 cards | 168 | 16.9 pts | -0.7 pts | 18.4 pts |
+| 37-44 cards | 168 | 16.8 pts | +1.3 pts | 18.2 pts |
+| 29-36 cards | 168 | 15.6 pts | +3.1 pts | 18.7 pts |
+| 21-28 cards | 168 | 17.1 pts | +4.6 pts | 19.8 pts |
+| 13-20 cards | 168 | 17.6 pts | +3.7 pts | 23.1 pts |
+| 2-12 cards | 168 | 14.2 pts | +2.4 pts | 21.3 pts |
+| Leading | 504 | 17.0 pts | +2.8 pts | 19.9 pts |
+| Following | 504 | 15.8 pts | +2.1 pts | 20.0 pts |
+| A seat holds one card (包 near) | 191 | 16.6 pts | +2.7 pts | 22.2 pts |
+| No seat holds one card | 817 | 16.3 pts | +2.4 pts | 19.4 pts |
+| Hint from the exact endgame | 71 | 5.3 pts | +0.1 pts | 13.6 pts |
+| Hint from the search | 937 | 17.0 pts | +2.6 pts | 20.3 pts |
+
+Off by 16 points on the first move at every stage, with a small lean to the hopeful side
+(+2.4); 5 points where the exact endgame answered.
+
+## 6. The benchmark's own error
+
+**How the layouts were drawn.** "Effective layouts" is how many equally likely layouts would
+carry the same information as the weighted list (late in a deal the history leaves very few).
+The standard errors come from batch means: the 1,024 layouts in 16 consecutive batches of 64,
+which stays honest when neighbouring layouts of a walk resemble each other.
+
+| Stage | Positions | Listed (exact draws) | Median layouts listed | Median effective layouts of a listing | Walked | Median share of steps accepted | Median distinct layouts of 1,024 (walk) | Lowest | Median se of a move's EV | Median se of a diff |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| All | 1008 | 327 | 756 | 7 | 681 | 26 % | 1,024 | 19 | 0.36 | 0.35 |
+| 45-52 cards | 168 | 0 | – | – | 168 | 79 % | 1,024 | 1,024 | 0.53 | 0.65 |
+| 37-44 cards | 168 | 0 | – | – | 168 | 33 % | 1,024 | 961 | 0.44 | 0.45 |
+| 29-36 cards | 168 | 0 | – | – | 168 | 20 % | 1,023 | 844 | 0.38 | 0.36 |
+| 21-28 cards | 168 | 30 | 32,175 | 189 | 138 | 15 % | 959 | 208 | 0.19 | 0.18 |
+| 13-20 cards | 168 | 129 | 7,920 | 19 | 39 | 13 % | 696 | 19 | 0.05 | 0.05 |
+| 2-12 cards | 168 | 168 | 168 | 4 | 0 | – | – | – | 0.01 | 0.01 |
+
+**Three check runs**, each compared with the main run move by move. "Expected" is what the two
+runs' batch-mean errors predict for the difference; a walk that mixed badly would show a larger
+difference than expected.
+
+**A second run, another seed (same method)**
+
+| Stage | Positions | Moves | RMS difference of a move's EV | Expected from the batch means | RMS difference of a move's diff | Expected | Mean difference (first move) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| All | 180 | 1094 | 0.72 | 0.72 | 0.76 | 0.76 | -0.00 ± 0.08 |
+| 45-52 cards | 30 | 186 | 0.82 | 0.90 | 0.94 | 0.97 | +0.12 ± 0.26 |
+| 37-44 cards | 30 | 276 | 0.88 | 0.83 | 0.80 | 0.89 | +0.00 ± 0.25 |
+| 29-36 cards | 30 | 233 | 0.81 | 0.77 | 0.92 | 0.82 | -0.14 ± 0.25 |
+| 21-28 cards | 30 | 173 | 0.66 | 0.67 | 0.65 | 0.62 | +0.02 ± 0.23 |
+| 13-20 cards | 30 | 119 | 0.12 | 0.18 | 0.14 | 0.16 | -0.02 ± 0.06 |
+| 2-12 cards | 30 | 107 | 0.10 | 0.12 | 0.12 | 0.11 | +0.00 ± 0.02 |
+
+**Walk from a random layout (after a burn-in) against the main run**
+
+| Stage | Positions | Moves | RMS difference of a move's EV | Expected from the batch means | RMS difference of a move's diff | Expected | Mean difference (first move) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| All | 120 | 839 | 0.73 | 0.82 | 0.73 | 0.87 | -0.05 ± 0.11 |
+| 45-52 cards | 30 | 186 | 0.81 | 0.89 | 0.95 | 0.97 | -0.01 ± 0.24 |
+| 37-44 cards | 30 | 276 | 0.80 | 0.83 | 0.77 | 0.90 | +0.03 ± 0.29 |
+| 29-36 cards | 30 | 233 | 0.67 | 0.82 | 0.58 | 0.85 | -0.14 ± 0.17 |
+| 21-28 cards | 24 | 129 | 0.54 | 0.74 | 0.47 | 0.67 | -0.08 ± 0.17 |
+| 13-20 cards | 6 | 15 | 0.23 | 0.20 | 0.30 | 0.26 | -0.01 ± 0.23 |
+
+**Walk from the real deal against the exact listing**
+
+| Stage | Positions | Moves | RMS difference of a move's EV | Expected from the batch means | RMS difference of a move's diff | Expected | Mean difference (first move) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| All | 327 | 1365 | 0.25 | 0.26 | 0.24 | 0.26 | -0.01 ± 0.02 |
+| 21-28 cards | 30 | 241 | 0.53 | 0.56 | 0.45 | 0.50 | +0.01 ± 0.13 |
+| 13-20 cards | 129 | 600 | 0.14 | 0.16 | 0.16 | 0.17 | -0.02 ± 0.02 |
+| 2-12 cards | 168 | 524 | 0.11 | 0.08 | 0.12 | 0.08 | -0.00 ± 0.01 |
+
+- A second run of 180 positions (15 a cell) with another seed differs by 0.72 points a move
+  (RMS), as expected, so one run's error is about 0.5 (0.72 / √2): 0.5 to 0.6 with more than 20
+  cards left, under 0.1 below. For a diff the same.
+- A walk started from a uniformly random layout instead of the real deal (after 8,192 warm-up
+  steps; the 120 of those positions that were walked) agrees with the main run just as well, so
+  the answer does not come from starting at the real deal.
+- On all 327 positions where the exact list exists, the walk agrees with it (0.25 against an
+  expected 0.26; mean difference -0.01 ± 0.02).
+
+Unit tests (`crates/big2/src/range.rs`): the proposal is symmetric (a trade and its reverse are
+equally likely, also with unequal hand sizes); the walk's long-run frequencies match the exact
+list; the real deal has weight; a layout the mover can rule out, or the history rules out, is
+refused; a walk repeats from its seed.
+
+Against these, the hint's errors are about ten times larger at every stage, and all "net"
+figures above have the benchmark's variance taken off.
+
+## 7. The convention, and its limit
+
+The benchmark EV is **the EV when everyone, the mover included, plays the network's top move
+after the valued move, with the hidden hands weighted as the network at temperature 1 would
+have played them**. The hint's number comes from a search that looks for better play than that
+and deals the hidden cards with the belief network. So part of any gap is a difference of
+convention, not an error. Two measurements bound it:
+
+**Another continuation.** The same layouts (seed 1) on the 180 check positions, every seat's
+later moves drawn at temperature 1 instead of the top move:
+
+**Sampled play-outs against the main run (the same layouts)**
+
+| Stage | Positions | Moves | RMS difference of a move's EV | Expected from the batch means | RMS difference of a move's diff | Expected | Mean difference (first move) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| All | 180 | 1094 | 0.91 | 0.72 | 0.93 | 0.77 | +0.01 ± 0.13 |
+| 45-52 cards | 30 | 186 | 0.95 | 0.88 | 1.07 | 0.96 | +0.40 ± 0.32 |
+| 37-44 cards | 30 | 276 | 1.00 | 0.84 | 0.94 | 0.89 | +0.06 ± 0.28 |
+| 29-36 cards | 30 | 233 | 0.95 | 0.79 | 0.79 | 0.85 | -0.14 ± 0.38 |
+| 21-28 cards | 30 | 173 | 0.86 | 0.67 | 0.94 | 0.60 | -0.26 ± 0.33 |
+| 13-20 cards | 30 | 119 | 0.65 | 0.19 | 0.73 | 0.17 | -0.09 ± 0.25 |
+| 2-12 cards | 30 | 107 | 0.79 | 0.12 | 1.12 | 0.13 | +0.06 ± 0.28 |
+
+| Positions | n | EV error of the first move (RMS, net) | Bias of the first move | EV error, every valued move (RMS, net) | Share, every valued move [95 %] (moves) | Share, listed moves [95 %] (moves) | First move is the benchmark's best | Lost when not | Lost on average | Clearly not the best |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Benchmark as designed (top move), these positions | 180 | 6.49 | +0.63 ± 0.95 | 9.09 | -0.27 [-0.62, -0.03] (706) | -0.07 [-0.41, 0.22] (321) | 67 % | 1.85 | 0.62 | 17 % |
+| Benchmark with sampled play-outs | 180 | 6.14 | +0.63 ± 0.90 | 8.86 | -0.27 [-0.64, -0.03] (706) | -0.06 [-0.40, 0.22] (321) | 70 % | 1.85 | 0.56 | 17 % |
+
+A move's EV changes by 0.9 points (part of it the extra randomness of sampled play), and the
+hint is exactly as far from this benchmark as from the designed one. (These 180 positions
+score a little lower than all 1,008: share -0.27 [-0.62, -0.03] against 0.05 [-0.15, 0.21].) A change of who plays how
+after the move moves the benchmark by about 1 point; it cannot account for 6.7.
+
+**Exact play, late.** On the 168 positions of the last stage, every layout of the exact list
+was also solved with all hands open (each seat playing perfectly for its own score, max^n) and
+averaged with the same weights. This credits the mover with seeing the cards later, so it is
+not the true hidden-card EV either (decision 0012), but it is as far from "everyone plays the
+network's top move" as a convention can be:
+
+| Positions | n | Open-hand exact minus benchmark, first move (mean) | RMS | RMS of the two diffs' difference (moves) | Share of the benchmark's diffs the open-hand diffs reproduce | Hint against open-hand exact: RMS, first move | Hint against open-hand: share, every valued move |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| All solved | 168 | -0.00 | 0.57 | 1.09 (356) | 0.96 | 1.15 | 0.74 |
+| Hint from the exact endgame | 71 | +0.02 | 0.18 | 0.76 (117) | 0.98 | 0.53 | 0.90 |
+| Hint from the search | 97 | -0.02 | 0.73 | 1.22 (239) | 0.95 | 1.44 | 0.66 |
+
+The two conventions differ by 0.57 points on the first move and agree on 0.96 of the differences
+between moves. Where the hint used its exact endgame it is within 0.53 of the open-hand value
+computed with the right weights (its own weights are the belief network's): that 0.5 is what
+the belief network costs there.
+
+**Limits.**
+- The benchmark is exact only for players who play like the network at temperature 1. Against
+  humans or the app's other levels the weights of the layouts are a model, not the truth.
+- No exact check of the convention was possible before the last 12 cards; there the statement
+  rests on the sampled-play comparison alone.
+- The benchmark says nothing about which convention the app should show. It says the number
+  shown today is not the EV under either of the two tried, does not repeat the network's own
+  estimate, and gets the sign of the difference between two serious candidates right 61 % of
+  the time.
+- One network (hour 88), one search setting (2,000 simulations, no time budget), default rules.
+
+## 8. Cost and how to reproduce
+
+About 10 thread-hours in all, no GPU: queue job 1391 (the main run and three check runs, 2
+threads, 4 h 12 min wall beside the Dou Dizhu jobs) and job 1425 (sampled play, 26 min), plus
+about 0.7 thread-hours of pilots and the repeat run. Benchmark time summed over positions: main
+run 6.0 thread-hours (3.7 drawing layouts, 2.2 playing out), checks 3.0. The hint itself: 179 s
+for 1,008 positions. Peak memory 0.96 GB (the queue's measure for job 1391).
+
+```powershell
+cargo test --release -p big2-big2 -p big2-evcheck          # sampler and benchmark tests
+python -m pytest -q python/tests/test_range_ev_report.py   # the scoring
+cargo build --release -p big2-evcheck
+mkdir runs\range_ev; copy target\release\range-ev.exe runs\range_ev\
+# the whole run (positions, stated EV, benchmark, check runs, tables.md); resumable
+powershell -NoProfile -File <repo>\.claude\job-queue\jobq.ps1 add -Lane cpu -Threads 2 -Label big2-range-ev -Script experiments\range_ev_job.ps1
+# the hint asked twice, then the tables again
+runs\range_ev\range-ev.exe stated runs\range_ev\positions.jsonl models\big2-belief.pknn runs\range_ev\stated-seed2.jsonl 1000003
+python experiments\range_ev_report.py runs\range_ev runs\range_ev\tables.md
+```
+
+Program: `crates/big2/src/range.rs` (listing, walk), `crates/evcheck` (`range-ev`: positions,
+stated EV, benchmark), `experiments/range_ev_report.py` (scores and tables),
+`experiments/range_ev_job.ps1`; data `runs/range_ev/` in the worktree `big2-evcheck`
+(git-ignored). The main run was made by the build of commit `ec3ecdf`; the sampled-play run and
+the next player's reading by `cf4b693` (same layouts: same seed). No paid API spend.
