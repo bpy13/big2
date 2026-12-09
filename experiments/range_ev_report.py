@@ -403,6 +403,45 @@ def rerun_table(a: dict, b: dict, positions: dict, stated: dict, title: str) -> 
     return "\n".join(lines)
 
 
+def repeat_table(a: dict, b: dict, positions: dict, min_visits: int = EVALUATED_VISITS) -> str:
+    """The hint asked twice with another search seed: how far its own numbers repeat."""
+    lines = [
+        "| Stage | Positions | Same first move | RMS difference of the first move's score "
+        f"| Moves with at least {min_visits} visits both times | RMS difference of their diff "
+        "| Share of the first run's diffs the second reproduces |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    ids = sorted(set(a) & set(b) & set(positions))
+    for label, band in [("All", None)] + [(BANDS[i] + " cards", i) for i in range(len(BANDS))]:
+        sel = [i for i in ids if band is None or positions[i]["band"] == band]
+        if not sel:
+            continue
+        same, top, dd, den = 0, [], [], []
+        for i in sel:
+            ja = {m["move"]: m for m in a[i]["judge"]}
+            jb = {m["move"]: m for m in b[i]["judge"]}
+            first = a[i]["hint"][0]["move"]
+            same += first == b[i]["hint"][0]["move"]
+            if jb[first]["visits"] > 0:
+                top.append(ja[first]["score"] - jb[first]["score"])
+            for name, x in ja.items():
+                y = jb[name]
+                if name == first or min(x["visits"], y["visits"]) < min_visits:
+                    continue
+                if jb[first]["visits"] < min_visits:
+                    continue
+                d1 = x["score"] - ja[first]["score"]
+                d2 = y["score"] - jb[first]["score"]
+                dd.append(d1 - d2)
+                den.append(d1)
+        lines.append(
+            f"| {label} | {len(sel)} | {pct(same / len(sel))} | {f2(rms_net(top, [0])[0])} "
+            f"| {len(dd)} | {f2(rms_net(dd, [0])[0])} "
+            f"| {f2(share(np.square(dd), np.square(den))) if dd else '–'} |"
+        )
+    return NL.join(lines)
+
+
 def sampler_table(bench: dict, positions: dict) -> str:
     """How the layouts were drawn, by stage."""
     lines = [
@@ -533,6 +572,10 @@ def main(folder: Path) -> None:
     print(score_table(ps, real_value))
     print("\n## Second baseline: the network's value head, no search\n")
     print(score_table(ps, net_value))
+    again = load(folder / "stated-seed2.jsonl")
+    if again:
+        print("\n## The hint asked twice (another search seed)\n")
+        print(repeat_table(stated, again, positions))
     print("\n## Win rate\n")
     print(win_table(ps))
     print("\n## The sampler\n")

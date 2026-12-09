@@ -189,3 +189,21 @@ def test_tables_render() -> None:
     only = R.score_table(ps, R.app_value(), [("These", ps[:1])])
     assert "| These | 1 |" in only and "| All |" not in only
     assert "| All | 2 | 6 |" in R.rerun_table(bench, bench, positions, stated, "t")
+
+
+def test_repeat_table_compares_two_runs_of_the_hint() -> None:
+    positions, stated, _ = _rows()
+    again = {
+        k: {"hint": list(v["hint"]), "judge": [dict(m) for m in v["judge"]]}
+        for k, v in stated.items()
+    }
+    # The same numbers: everything repeats.
+    assert "| All | 2 | 100 % | 0.00 | 2 | 0.00 | 1.00 |" in R.repeat_table(
+        stated, again, positions
+    )
+    # g1's B now 3 points higher: its diff moves by 3 (first run's diff -1), the first move stays.
+    again["g1"]["judge"][1]["score"] = 12.0
+    line = R.repeat_table(stated, again, positions).splitlines()[2]
+    assert line.startswith("| All | 2 | 100 % | 0.00 | 2 |")
+    assert "| 2.12 |" in line  # sqrt((9 + 0) / 2)
+    assert line.endswith("| 0.10 |")  # 1 - 9 / (1 + 9)

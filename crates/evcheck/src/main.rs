@@ -4,7 +4,7 @@
 //! ```text
 //! range-ev positions <per-cell> <seed> <positions.jsonl>
 //! range-ev subset <positions.jsonl> <per-cell> <subset.jsonl>
-//! range-ev stated <positions.jsonl> <belief.pknn> <stated.jsonl>
+//! range-ev stated <positions.jsonl> <belief.pknn> <stated.jsonl> [seed-shift]
 //! range-ev bench <positions.jsonl> <stated.jsonl> <out.jsonl> [--layouts 1024] [--thin 16]
 //!     [--burn 4096] [--seed 1] [--mode auto|walk|random-start] [--cap 16] [--open-hand 10] [--play top|t1]
 //!     [--threads 2] [--only listed|unlisted] [--first N]
@@ -15,7 +15,9 @@
 //! following). `subset`: the first `per-cell` positions of each cell (for the check
 //! runs). `stated`: what the app shows there: `Api::hint` (belief network loaded,
 //! no time budget) and `solver::judge`'s value of every move from the same search.
-//! `bench`: the benchmark EV of every kept move. Every command appends to its output and
+//! (`seed-shift`: the same with another game seed, so the search draws other random
+//! numbers: how far the hint repeats). `bench`: the benchmark EV of every kept move. Every
+//! command appends to its output and
 //! skips the positions already in it, so a stopped run carries on when started again.
 //! The network is the one embedded in the app (`big2_app_api::solver::network`).
 
@@ -115,7 +117,7 @@ fn subset(pos_path: &str, per_cell: usize, out_path: &str) {
     std::fs::write(out_path, text).unwrap();
 }
 
-fn stated(pos_path: &str, belief_path: &str, out_path: &str) {
+fn stated(pos_path: &str, belief_path: &str, out_path: &str, seed_shift: u64) {
     let bytes = std::fs::read(belief_path).unwrap();
     let belief = BeliefNet::from_bytes(&bytes).unwrap();
     let mut api = Api::new();
@@ -126,11 +128,14 @@ fn stated(pos_path: &str, belief_path: &str, out_path: &str) {
         .filter_map(|r| r["id"].as_str().map(str::to_string))
         .collect();
     let out = appender(out_path);
-    for row in read_rows(pos_path) {
-        let pos = position_from_json(&row).unwrap();
+    for mut row in read_rows(pos_path) {
+        let mut pos = position_from_json(&row).unwrap();
         if done.contains(&pos.id) {
             continue;
         }
+        // Another game seed gives the search other random numbers (the repeat run).
+        pos.game_seed += seed_shift;
+        row["position"]["seed"] = json!(pos.game_seed);
         // Exactly the app's call: restore the position, ask for the hint, no time budget.
         let id = parse(&api.restore(&row["position"].to_string()))["game_id"]
             .as_str()
@@ -288,7 +293,12 @@ fn main() {
             positions(args[1].parse().unwrap(), args[2].parse().unwrap(), &args[3])
         }
         Some("subset") => subset(&args[1], args[2].parse().unwrap(), &args[3]),
-        Some("stated") => stated(&args[1], &args[2], &args[3]),
+        Some("stated") => stated(
+            &args[1],
+            &args[2],
+            &args[3],
+            args.get(4).map_or(0, |s| s.parse().unwrap()),
+        ),
         Some("bench") => bench(&args[1..]),
         _ => eprintln!(
             "usage: range-ev positions|subset|stated|bench ... (see the top of src/main.rs)"
