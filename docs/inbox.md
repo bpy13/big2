@@ -23,6 +23,7 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
   dealing are in too, and ship once. Default: (1).
 - Note that the checker's proposed pass mark (share 0.70) is not met and is not yours; set one
   if you want. Details: `docs/study-results/2026-12-10-hint-ev-range-check.md` §12.
+- Card sent 2026-12-10 (orchestrator, in chat, together with the Task 75 question).
 
 **Big 2 hint score: should the fix (Task 76) start with the cheap half now, and the full fix only once it fits the phone's 800 ms?** (Task 75, 2026-12-10)
 - What it is: the score the Big 2 hint shows beside a move is 6.7 points from the true EV, and
