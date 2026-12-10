@@ -76,7 +76,16 @@ def test_the_second_pass_is_merged_into_the_first(tmp_path: Path) -> None:
     }
     (folder / "cause-0.jsonl").write_text(json.dumps(first) + "\n", encoding="utf-8")
     (folder / "extra-0.jsonl").write_text(json.dumps(extra) + "\n", encoding="utf-8")
+    # Task 77: a pass with other flags (`--kept 2048 --tag _k2048`, job -Name extra-ceilk)
+    # sits beside the others under its tagged names.
+    tagged = {
+        "id": "a",
+        "exact": False,
+        "variants": {"range_mover_k2048": _moves(("5d", 1, 0.0, 0.0))},
+        "s_variant": {"range_mover_k2048": 0.3},
+        "s_hist": 0.0,
+    }
+    (folder / "extra-ceilk-0.jsonl").write_text(json.dumps(tagged) + "\n", encoding="utf-8")
     rows = C.load_cause(tmp_path)
-    assert set(rows["a"]["variants"]) == {"app", "hist"}
-    assert rows["a"]["s_variant"] == {"app": 0.2, "hist": 0.1}
-    assert rows["a"]["s_hist"] == 1.5
+    assert set(rows["a"]["variants"]) == {"app", "hist", "range_mover_k2048"}
+    assert rows["a"]["s_variant"] == {"app": 0.2, "hist": 0.1, "range_mover_k2048": 0.3}

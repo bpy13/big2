@@ -11,7 +11,10 @@
 # Runs the frozen copy cause\range-ev-cause.exe; appends to cause\<Name>-<k>.jsonl and skips
 # the positions already there, so adding the job again carries on. A second pass with other
 # variants: -Only 'hist,hist_mover' -Name extra (exe cause\range-ev-extra.exe, rows extra-<k>.jsonl).
-param([string]$Dir = '', [int]$Part = 0, [int]$Parts = 1, [string]$Only = '', [string]$Name = 'cause', [switch]$NoCheck)
+# -Kept 2048 -Tag _k2048: the history walk keeps 2,048 layouts, and the variants are saved
+# under their names plus the tag (Task 77's ceiling).
+param([string]$Dir = '', [int]$Part = 0, [int]$Parts = 1, [string]$Only = '', [string]$Name = 'cause',
+    [int]$Kept = 0, [string]$Tag = '', [switch]$NoCheck)
 . "$env:USERPROFILE/OneDrive/Documents/workspace/repo/.claude/job-queue/job-prelude.ps1"
 $repo = Split-Path $PSScriptRoot -Parent
 if (-not $Dir) { $Dir = Join-Path $repo 'runs\range_ev' }
@@ -19,11 +22,14 @@ $exe = Join-Path $Dir "cause\range-ev-$Name.exe"
 $belief = Join-Path $repo 'models\big2-belief.pknn'
 $lines = [IO.File]::ReadAllLines((Join-Path $Dir 'positions.jsonl'))
 $mine = for ($i = $Part; $i -lt $lines.Count; $i += $Parts) { $lines[$i] }
-$pos = Join-Path $Dir "cause\positions-$Part.jsonl"
+# Named by the pass too, so two passes on one folder never write the same file at once.
+$pos = Join-Path $Dir "cause\positions-$Name-$Part.jsonl"
 [IO.File]::WriteAllLines($pos, [string[]]$mine)
 $out = Join-Path $Dir "cause\$Name-$Part.jsonl"
 $only = if ($Only) { @('--only', $Only) } else { @() }
 # -NoCheck skips the history check of the app's layouts (2 s a position; Task 76's passes).
 if ($NoCheck) { $only += '--no-check' }
+if ($Kept) { $only += @('--kept', $Kept) }
+if ($Tag) { $only += @('--tag', $Tag) }
 Invoke-Native $exe cause $pos (Join-Path $Dir 'stated.jsonl') $belief $out --threads $HkqThreads @only
 exit 0

@@ -10,6 +10,7 @@
 //!     [--threads 2] [--only listed|unlisted] [--first N]
 //! range-ev cause <positions.jsonl> <stated.jsonl> <belief.pknn> <out.jsonl> [--threads 2]
 //!     [--only <variant>,<variant>] [--first N] [--max-listed 20000] [--kept 512] [--thin 16]
+//!     [--tag <suffix>] [--no-check]
 //! ```
 //!
 //! `cause`: the hint's search taken apart (Task 75): the test copy of the search
@@ -315,7 +316,7 @@ enum Layout {
 }
 
 /// The variants of `cause`: name, leaf, layouts, c_puct, simulations.
-const VARIANTS: [(&str, Leaf, Layout, f64, u64); 19] = [
+const VARIANTS: [(&str, Leaf, Layout, f64, u64); 20] = [
     ("app", Leaf::Next, Layout::App, 2.5, 2000),
     ("mover", Leaf::Mover, Layout::App, 2.5, 2000),
     ("range", Leaf::Next, Layout::Range, 2.5, 2000),
@@ -337,6 +338,8 @@ const VARIANTS: [(&str, Leaf, Layout, f64, u64); 19] = [
     ("mover_sir16", Leaf::Mover, Layout::Sir(16), 2.5, 2000),
     ("mover_sir64", Leaf::Mover, Layout::Sir(64), 2.5, 2000),
     ("mover_sir256", Leaf::Mover, Layout::Sir(256), 2.5, 2000),
+    // Task 77's ceiling: the benchmark's own layouts with four times the simulations.
+    ("range_mover_sims8000", Leaf::Mover, Layout::Range, 2.5, 8000),
 ];
 
 /// Layouts from the history posterior: every layout with its weight when there are at
@@ -384,6 +387,9 @@ fn cause(args: &[String]) {
     let max_listed: usize = flag(args, "--max-listed", 20_000);
     let kept: usize = flag(args, "--kept", 512);
     let thin: usize = flag(args, "--thin", 16);
+    // Appended to every variant's name in the output, so a pass with other flags (say
+    // `--kept 2048`) sits beside the first pass under its own names.
+    let tag: String = flag(args, "--tag", String::new());
     let net = network();
     let belief = BeliefNet::from_bytes(&std::fs::read(belief_path).unwrap()).unwrap();
     let stated: HashMap<String, Value> = read_rows(stated_path)
@@ -457,7 +463,8 @@ fn cause(args: &[String]) {
                 }
                 _ => variant::search(s, pos.seat, &cfg, &net, app.as_ref()),
             };
-            seconds.insert(name.to_string(), json!(tv.elapsed().as_secs_f64()));
+            let name = format!("{name}{tag}");
+            seconds.insert(name.clone(), json!(tv.elapsed().as_secs_f64()));
             let rows: Vec<Value> = moves
                 .iter()
                 .map(|m| {
@@ -465,7 +472,7 @@ fn cause(args: &[String]) {
                             "win_rate": m.win, "line": m.line, "line_depth": m.line_depth })
                 })
                 .collect();
-            variants.insert(name.to_string(), Value::Array(rows));
+            variants.insert(name, Value::Array(rows));
         }
         // The copy with the app's settings must give the app's own numbers.
         let same = variants.get("app").map(|v| {

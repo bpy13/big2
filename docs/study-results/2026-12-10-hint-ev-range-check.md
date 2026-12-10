@@ -858,3 +858,44 @@ node experiments\hint_budget_wasm.mjs runs\range_ev_fix\positions.jsonl models\b
 ```
 
 Cost: about 2 thread-hours of CPU on the PC, no GPU, plus queue job 1450. No paid API spend.
+
+## 13. Bigger fix (plan Task 77)
+
+**Stage 1, the ceiling: even perfect hidden cards miss the gate.** Here the hint searches over
+the benchmark's own layouts (the history posterior: every layout listed up to 20,000, else 512
+from a walk), with the mover's-side leaf and 2,000 simulations. No better belief network can deal
+closer to the play so far than this. With few-try moves hidden
+(`experiments/range_ev_layouts_report.py --ceiling runs\range_ev_fix runs\range_ev_fresh`):
+
+| Set | Layouts | Error (RMS) | Share, moves with ≥ 30 visits [95 %] | Share, listed moves | Lowest share, 21-52 card bands | First move is best | Points lost | Bias of the first move |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| tuning (1,008) | as built (belief weights) | 4.46 | 0.38 [0.25, 0.49] | 0.33 | 0.19 | 70 % | 0.46 | +0.55 ± 0.28 |
+| tuning | 256 drawn, weighed by the history | 4.18 | -0.09 [-0.46, 0.21] | -0.06 | -1.19 | 70 % | 0.45 | +0.57 ± 0.26 |
+| tuning | all 2,048 candidates weighed by the history | 3.50 | 0.26 [0.04, 0.44] | 0.30 | -0.12 | 71 % | 0.43 | +0.52 ± 0.22 |
+| tuning | **the benchmark's own** | **2.21** | **0.57** [0.46, 0.67] | 0.54 | 0.31 | 70 % | 0.40 | +0.29 ± 0.14 |
+| fresh (504) | as built (belief weights) | 4.70 | 0.16 [-0.12, 0.35] | 0.13 | -0.26 | 65 % | 0.54 | +0.21 ± 0.41 |
+| fresh | 256 drawn, weighed by the history | 4.02 | 0.24 [-0.14, 0.50] | 0.18 | -0.92 | 66 % | 0.50 | +0.18 ± 0.35 |
+| fresh | all 2,048 candidates weighed by the history | 3.20 | 0.23 [-0.07, 0.45] | 0.25 | -0.59 | 65 % | 0.51 | +0.39 ± 0.28 |
+| fresh | **the benchmark's own** | **2.32** | **0.50** [0.23, 0.64] | 0.49 | -0.05 | 66 % | 0.48 | +0.16 ± 0.21 |
+
+Against the gate (share 0.70, listed 0.60, lowest band 0.40, first move best 69 % and the owner's
+aim above 70 %), the perfect layouts meet the error and the bias but not the shares, and the
+first move is the best no more often than today (70 % / 66 %). So retraining the belief network
+alone cannot pass; what is left is the value network's own error (stage 3 of the task).
+
+Still running: 8,000 simulations, and a walk keeping 2,048 layouts, both with the benchmark's
+layouts (queue jobs 1503-1511, variants `range_mover_sims8000`, `range_mover_k2048`,
+`range_mover_sims8000_k2048`; `range-ev cause --kept 2048 --tag _k2048`). §4 found more
+simulations do not shrink the gap, so little change is expected (inferred). The orchestrator
+(2026-12-10): these numbers go to the owner before any training run.
+
+```powershell
+cargo build --release -p big2-evcheck --bin range-ev
+copy target\release\range-ev.exe <Dir>\cause\range-ev-extra-ceil.exe   # and range-ev-extra-ceilk.exe
+jobq.ps1 add -Lane cpu -Threads 2 -Script experiments\range_ev_cause_job.ps1 -ScriptArgs "-Dir '<Dir>' -Part 0 -Parts 2 -Only 'range_mover_sims8000' -Name extra-ceil -NoCheck"
+jobq.ps1 add -Lane cpu -Threads 2 -Script experiments\range_ev_cause_job.ps1 -ScriptArgs "-Dir '<Dir>' -Part 0 -Parts 4 -Only 'range_mover,range_mover_sims8000' -Name extra-ceilk -Kept 2048 -Tag '_k2048' -NoCheck"
+python experiments\range_ev_layouts_report.py --ceiling runs\range_ev_fix runs\range_ev_fresh
+```
+
+Cost so far: none beyond the earlier jobs (the 2,000-simulation rows reuse jobs 1470 and 1471);
+jobs 1503-1511 about 9 CPU thread-hours (estimated). No GPU, no paid API spend.

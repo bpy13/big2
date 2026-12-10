@@ -1,13 +1,15 @@
 """Task 76: which hidden-card layouts make the hint's shown score match the range-EV benchmark.
 
-    python experiments/range_ev_layouts_report.py <dir> [<dir> ...] > out.md
+    python experiments/range_ev_layouts_report.py [--ceiling] <dir> [<dir> ...] > out.md
 
 Each `<dir>` holds a position set as `experiments/range_ev_fix_job.ps1` leaves it
 (positions.jsonl, bench-main.jsonl, stated-before.jsonl, stated.jsonl) plus `cause/cause-*.jsonl`
 from `range-ev cause --only mover,mover_pow1,...` (`experiments/range_ev_cause_job.ps1`). For
 each variant it prints Task 76's gate measures, with the hint listing a lower move only from
 30 visits (the score hiding), the lowest share among the 21-52 card bands, and the network
-calls the phone would make to weigh the layouts (the `sir` variants).
+calls the phone would make to weigh the layouts (the `sir` variants). `--ceiling`: Task 77's
+rows instead (the benchmark's own layouts, more simulations, more layouts; second passes in
+`cause/extra-ceil*-*.jsonl`).
 """
 
 from __future__ import annotations
@@ -32,6 +34,17 @@ VARIANTS = [
     ("mover_sir256", "256 layouts, weighed by the history"),
 ]
 
+# Task 77, stage 1: how far the layouts alone can take the hint (no training).
+CEILING = [
+    ("mover", "the build as it stands (belief weights tempered)"),
+    ("mover_sir256", "256 layouts drawn by the belief weights, weighed by the history"),
+    ("hist_mover", "all 2,048 candidates weighed by the history"),
+    ("range_mover", "the benchmark's own layouts (listed, else a walk keeping 512), 2,000 simulations"),
+    ("range_mover_sims8000", "the same with 8,000 simulations"),
+    ("range_mover_k2048", "the benchmark's own layouts, the walk keeping 2,048, 2,000 simulations"),
+    ("range_mover_sims8000_k2048", "the same with 8,000 simulations"),
+]
+
 # The 21-52 card bands of Task 76's gate.
 EARLY = {"45-52", "37-44", "29-36", "21-28"}
 
@@ -49,14 +62,14 @@ def hide_few(stated: dict) -> dict:
     return out
 
 
-def table(folder: Path) -> str:
+def table(folder: Path, variants: list[tuple[str, str]] = VARIANTS) -> str:
     """One set's table, the hint before Task 76 first."""
     positions = load(folder / "positions.jsonl")
     bench = load(folder / "bench-main.jsonl")
     before = load(folder / "stated-before.jsonl")
     cause = load_cause(folder)
     sets = {"before Task 76": before}
-    for name, _ in VARIANTS:
+    for name, _ in variants:
         shown = hide_few(variant_stated(before, cause, name))
         if any(not s.get("exact") for s in shown.values()):  # skip a variant not run
             sets[name] = shown
@@ -96,14 +109,15 @@ def table(folder: Path) -> str:
     return NL.join(lines)
 
 
-def main(folders: list[Path]) -> None:
+def main(args: list[str]) -> None:
     """Prints one table per position set."""
-    print(NL.join(f"- {n}: {w}" for n, w in VARIANTS))
-    for f in folders:
+    variants = CEILING if "--ceiling" in args else VARIANTS
+    print(NL.join(f"- {n}: {w}" for n, w in variants))
+    for f in (Path(a) for a in args if a != "--ceiling"):
         print()
-        print(table(f))
+        print(table(f, variants))
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
-    main([Path(a) for a in sys.argv[1:]])
+    main(sys.argv[1:])
