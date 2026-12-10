@@ -5,6 +5,25 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 
 ## Open
 
+**Big 2 hint score: should the first half of the fix go into the app now?** (Task 76, 2026-12-10)
+- What it is: the engine now judges each position after a move from your side, not the next
+  player's. It is built, tested and pushed in big2 (commit in the board file
+  `docs/board/2026-12-10-76.md`), but hk-games does not use it yet.
+- Example: before and after, on the same 1,008 decisions. The score beside the hint's move was
+  6.7 points from the true EV; now 4.5. The gaps between serious moves (30 or more tries) were
+  worse than useless (share -0.81: a player did better ignoring them); now they help a little
+  (0.38; 1 would be perfect). The hint's pick is the same quality (best move 70 %). Deal
+  `g202612100001169`: before "pass -1.5, 2♦ +4.2, 2♠ +4.5"; after "pass +5.8, 2♦ +4.2, 2♠ +4.9";
+  truth +7.4, +5.7, +5.6.
+- Why it matters: a hint now takes about 1.75 times as long on this PC (0.24 s to 0.42 s). On
+  the phone the hint still stops at 800 ms but searches about a third less (median 1,192 to 776
+  tries in the phone stand-in). Untried and few-try moves still show numbers; that part waits on
+  the question below.
+- Options: (1) hk-games pins the new commit now; (2) wait until the score hiding and the history
+  dealing are in too, and ship once. Default: (1).
+- Note that the checker's proposed pass mark (share 0.70) is not met and is not yours; set one
+  if you want. Details: `docs/study-results/2026-12-10-hint-ev-range-check.md` §12.
+
 **Big 2 hint score: should the fix (Task 76) start with the cheap half now, and the full fix only once it fits the phone's 800 ms?** (Task 75, 2026-12-10)
 - What it is: the score the Big 2 hint shows beside a move is 6.7 points from the true EV, and
   the gaps it shows between moves mislead. Task 75 found why: (a) the search judges each
