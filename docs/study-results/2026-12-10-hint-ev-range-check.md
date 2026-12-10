@@ -874,11 +874,15 @@ closer to the play so far than this. With few-try moves hidden
 | tuning | all 2,048 candidates weighed by the history | 3.50 | 0.26 [0.04, 0.44] | 0.30 | -0.12 | 71 % | 0.43 | +0.52 ± 0.22 |
 | tuning | **the benchmark's own** | **2.21** | **0.57** [0.46, 0.67] | 0.54 | 0.31 | 70 % | 0.40 | +0.29 ± 0.14 |
 | tuning | the benchmark's own, 8,000 simulations | 2.16 | 0.68 [0.56, 0.77] | 0.69 | 0.41 | 71 % | 0.36 | +0.33 ± 0.13 |
+| tuning | the benchmark's own, walk keeping 2,048 | 2.33 | 0.54 [0.41, 0.63] | 0.51 | 0.09 | 70 % | 0.42 | +0.35 ± 0.15 |
+| tuning | the benchmark's own, walk keeping 2,048, 8,000 simulations | 2.28 | 0.65 [0.52, 0.75] | 0.64 | 0.31 | 71 % | 0.34 | +0.36 ± 0.14 |
 | fresh (504) | as built (belief weights) | 4.70 | 0.16 [-0.12, 0.35] | 0.13 | -0.26 | 65 % | 0.54 | +0.21 ± 0.41 |
 | fresh | 256 drawn, weighed by the history | 4.02 | 0.24 [-0.14, 0.50] | 0.18 | -0.92 | 66 % | 0.50 | +0.18 ± 0.35 |
 | fresh | all 2,048 candidates weighed by the history | 3.20 | 0.23 [-0.07, 0.45] | 0.25 | -0.59 | 65 % | 0.51 | +0.39 ± 0.28 |
 | fresh | **the benchmark's own** | **2.32** | **0.50** [0.23, 0.64] | 0.49 | -0.05 | 66 % | 0.48 | +0.16 ± 0.21 |
 | fresh | the benchmark's own, 8,000 simulations | 2.45 | 0.52 [0.35, 0.64] | 0.48 | 0.32 | 67 % | 0.44 | +0.29 ± 0.22 |
+| fresh | the benchmark's own, walk keeping 2,048 | 2.57 | 0.46 [0.16, 0.61] | 0.45 | -0.27 | 67 % | 0.48 | +0.21 ± 0.23 |
+| fresh | the benchmark's own, walk keeping 2,048, 8,000 simulations | 2.50 | 0.53 [0.36, 0.65] | 0.51 | 0.25 | 68 % | 0.41 | +0.31 ± 0.22 |
 
 Against the gate (share 0.70, listed 0.60, lowest band 0.40, first move best 69 % and the owner's
 aim above 70 %), the perfect layouts meet the error and the bias but not the shares, and the
@@ -891,9 +895,29 @@ fresh set's (0.52). The first move is the best in 71 % / 67 %, one point above 2
 simulations. The error does not shrink (2.16 / 2.45), as §4 found. So the value network's own
 error still caps the first move near 70 %, with perfect hidden cards and four times the search.
 
-Still to come: a walk keeping 2,048 layouts (variants `range_mover_k2048`,
-`range_mover_sims8000_k2048`), queue jobs 1513-1518. Jobs 1505-1511 were meant to run it but
-did not: `range_ev_cause_job.ps1` built its flags in `$only`, which PowerShell treats as the
+**A walk keeping 2,048 layouts** (variants `range_mover_k2048`, `range_mover_sims8000_k2048`,
+jobs 1513-1518): four times the layouts give nothing. Every measure is within its interval of
+the 512-layout rows (share 0.54 / 0.46 at 2,000 simulations, 0.65 / 0.53 at 8,000), and the
+first move is the best in 70-71 % / 67-68 %. So more layouts are not the lever either; stage 1
+ends with the value network as the limit.
+
+**One hand** (`g202612100000797`, tuning set). Seat 1 holds all 13 cards
+(3♥ 5♦ 6♣ 7♣ 8♠ T♦ T♥ J♣ K♦ K♠ A♠ 2♣ 2♥) and must beat T♠; the others hold 7, 8 and 8.
+The benchmark, in points: A♠ -9.39, 2♣ -9.50, 2♥ -9.86, J♣ -12.18, pass -16.52. The hint
+lists (shown score, visits):
+
+| Layouts | First | Second | Third |
+|---|---|---|---|
+| as built | J♣ -9.98 (903) | 2♣ -9.53 (394) | A♠ -9.13 (289) |
+| the benchmark's own, 2,000 simulations | J♣ -10.24 (886) | 2♣ -9.13 (418) | 2♥ -9.55 (302) |
+| the benchmark's own, 8,000 simulations | J♣ -9.41 (3,600) | 2♣ -8.98 (1,648) | A♠ -8.85 (1,187) |
+
+With perfect hidden cards and four times the search the hint still picks J♣, which loses
+2.8 points, and its shown order is the reverse of the benchmark's. Its shown score for J♣ is
+2.8 points too high; likely (inferred, not measured on this hand alone) the value network rates
+the positions after J♣ too well, so the search keeps visiting it.
+
+The `$only` bug: jobs 1505-1511 were meant to run the 2,048-layout walk but did not: `range_ev_cause_job.ps1` built its flags in `$only`, which PowerShell treats as the
 `[string]` parameter `$Only` (names ignore case), so the flags reached `range-ev` as one string
 split into letters. Every pass since Task 75 therefore ran all variants with the default
 flags; the numbers stay right (same settings, same seeds), only slower: the repeated pass
@@ -912,4 +936,5 @@ python experiments\range_ev_layouts_report.py --ceiling runs\range_ev_fix runs\r
 ```
 
 Cost so far: none beyond the earlier jobs (the 2,000-simulation rows reuse jobs 1470 and 1471);
-jobs 1503-1511 about 9 CPU thread-hours (estimated). No GPU, no paid API spend.
+jobs 1503-1511 about 9 CPU thread-hours, jobs 1513-1518 about 4 (from the queue's start and
+end times, 2 threads each). No GPU, no paid API spend.

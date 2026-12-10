@@ -5,6 +5,28 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 
 ## Open
 
+**Big 2 hint score: better guesses of the hidden cards cannot reach the mark; retrain the bot's position judge on the GPU next?** (Task 77, 2026-12-10)
+- What it is: you funded a bigger fix. Its first step tested the best case for free: the hint
+  was given the true spread of hidden cards the play so far allows (the checker's own). Even
+  then it misses the mark. So retraining the hidden-card guesser, the planned fix, cannot pass
+  alone. What is left is the bot's own judge of a position (the "value network").
+- Example: you hold 3♥ 5♦ 6♣ 7♣ 8♠ T♦ T♥ J♣ K♦ K♠ A♠ 2♣ 2♥ and must beat T♠; the others
+  hold 7, 8 and 8 cards. The checker says A♠ -9.4 points, 2♣ -9.5, 2♥ -9.9, J♣ -12.2. Given
+  the perfect hidden cards and four times the thinking, the hint still picks J♣ and shows J♣
+  -9.4, 2♣ -9.0, A♠ -8.9: the checker's order reversed, and J♣ loses 2.8 points. Over 1,008
+  and 504 test decisions the best case reaches share 0.68 / 0.52 (how much of the true gaps
+  between moves the shown scores carry; 1 is perfect, the mark 0.70) and best move
+  71 % / 67 % (today 70 % / 65 %). Four times as many hidden-card spreads add nothing.
+- Why it matters: option 1 targets what the numbers point at, but is the least proven: it costs
+  GPU hours and may still miss 0.70. Option 2 follows the plan's order but, by these numbers,
+  can at best reach the figures above. Option 3 ships today's build (share 0.38, best move 70 %).
+- Options: (1) retrain the position judge first on the GPU, on checker-style scores from the
+  mover's side, then gate again, and retrain the hidden-card guesser after if needed;
+  (2) retrain the hidden-card guesser first, as planned; (3) stop here and ship today's build.
+  Default: (1).
+- Note that no training has run yet; cost so far is about 13 CPU thread-hours, no GPU, no paid
+  API. Details: `docs/study-results/2026-12-10-hint-ev-range-check.md` §13.
+
 **Big 2 hint score: the full fix does not fit the phone; ship what is built, or pay for a bigger fix?** (Task 76, 2026-12-10)
 - What it is: you chose to wait for the full fix. Its last part was dealing the hidden cards so
   they agree with the play so far, within the phone's 800 ms. Every phone-sized way of doing
