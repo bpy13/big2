@@ -5,6 +5,27 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 
 ## Open
 
+**Big 2 hint score: should the fix (Task 76) start with the cheap half now, and the full fix only once it fits the phone's 800 ms?** (Task 75, 2026-12-10)
+- What it is: the score the Big 2 hint shows beside a move is 6.7 points from the true EV, and
+  the gaps it shows between moves mislead. Task 75 found why: (a) the search judges each
+  position after a move from the next player's point of view, who cannot see your cards; and
+  (b) it guesses the hidden cards with the belief network, whose guesses disagree with how the
+  other players have played. Fixing both brings the error to 2.2 points. Fixing (a) alone
+  brings it to 4.5 and costs no extra time. Fixing (b) as tested needs about 2 seconds a
+  decision on this PC, far beyond the phone's 800 ms.
+- Example: deal `g202612100001169`, you hold 11 cards and must answer K♥. Today the hint says
+  "pass -1.5, 2♦ +4.2", so passing looks 5.7 points worse; in truth passing is 1.6 better.
+  On 1,008 such decisions the test build of both fixes gets the order of serious moves right
+  where today's numbers get it backwards (share of the true differences 0.57, today -0.81).
+- Why it matters: players read the scores to compare moves. Today a lower line often shows a
+  higher score than the hint's pick, and an untried move shows "0.0". The hint's pick itself is
+  good either way (best move 70 %), so this is about the numbers, not the advice.
+- Options: (1) Task 76 builds (a) and hides scores of moves with under 30 tries now, then (b)
+  once a faster way to weigh the hidden cards fits 800 ms; (2) wait and ship both together;
+  (3) also show no number at all until both are in. Default: (1).
+- Note that Task 76's proposed pass mark (share 0.70) is the checker's, not yours; even both
+  fixes reach 0.57. Details: `docs/study-results/2026-12-10-hint-ev-range-check.md` §9-11.
+
 ## Answered
 
 **Grade words, accuracy and the luck-removed rating: do these settings go into the app?** (Task 43)

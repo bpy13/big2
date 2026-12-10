@@ -12,6 +12,12 @@ score it shows next to a move is not a reliable EV, and the differences between 
 the serious candidates carry no usable information while more than 20 cards are left, and
 mislead with 29 or more.**
 
+**Cause (Task 75, §9-11):** the search reads each new position's value from the next player's
+side, and it deals the hidden cards with the belief network, whose layouts disagree with the play
+so far. Changing both cuts the score's error from 6.73 to 2.21 points and makes the differences
+between serious moves usable (share 0.57). The phone's WebAssembly gives the same hints as this
+source.
+
 Measured on 1,008 decisions, against a benchmark whose own error is about 0.5 points a move:
 
 | What | Result |
@@ -266,6 +272,8 @@ reading either (share of its diffs reproduced -0.09; of the mover's-side reading
 is a candidate, not a finding; the search's mix of moves below the root and the belief network's
 layouts are the others. Not tested here.
 
+(Task 75 tested them: §9. The next player's reading and the belief network's layouts are the cause.)
+
 ## 5. Win rate
 
 The hint's `win_rate` (chance the mover goes out first) against the benchmark's share of
@@ -446,3 +454,234 @@ stated EV, benchmark), `experiments/range_ev_report.py` (scores and tables),
 `experiments/range_ev_job.ps1`; data `runs/range_ev/` in the worktree `big2-evcheck`
 (git-ignored). The main run was made by the build of commit `ec3ecdf`; the sampled-play run and
 the next player's reading by `cf4b693` (same layouts: same seed). No paid API spend.
+
+## 9. Cause (plan Task 75)
+
+**The cause is two things in the search, and together they explain about 90 % of the gap.**
+
+1. **The search values a new position from the next player's side.** After a move, the player
+   to move is usually an opponent. The search asks the network for that opponent's view. The
+   network then sees the opponent's sampled cards, not the mover's real hand. Reading the value
+   from the mover's side instead cuts the first move's error from 6.73 to 4.46 points. It also
+   turns the share on serious moves from -0.81 to +0.38.
+2. **The search deals the hidden cards with the belief network, and those layouts disagree with
+   the play so far.** On the app's own 2,048 candidate layouts, the belief network's weights and
+   the history's weights overlap 0.30 (1 = the same). The history leaves about 15 of the 2,048
+   with real weight. Dealing from the history posterior alone cuts the error to 5.38.
+
+With both changed, the error is 2.21 points, the share on serious moves 0.57, and the advice
+loses 0.40 points a decision instead of 0.51. The benchmark's own error is about 0.5 points a
+move, so 2.2 is still four times the benchmark's noise.
+
+**How it was tested.** `crates/evcheck/src/variant.rs` is a copy of the hint's search with
+switches. With the app's settings it gives the app's own moves, visits and scores, number for
+number, on 937 of 937 searched positions (and in a unit test). Each row below changes one
+switch and runs on the same 1,008 positions against the same benchmark. Nothing in
+`crates/app-api` or the app changed. "Share" is as in §1: 1 = the shown differences between
+moves equal the real ones, 0 = they tell nothing, below 0 = worse than nothing. "Serious moves"
+are moves with at least 30 visits (the app's own line). The last column is how much of the
+hint's error the change removes: in points of the first move's RMS error, and as a share of
+its square (6.73² = 45.3).
+
+| Candidate | What was changed for the test | First move's score, RMS error (net) | Share, every valued move | Share, moves with ≥ 30 visits [95 %] | Share, listed moves | Share, listed moves with ≥ 30 visits | First move is the benchmark's best | Points lost a decision | Error removed (points; share of the squared error) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Today | Nothing: the copy with the app's settings (the hint as shown) | 6.73 | 0.05 | -0.81 [-1.24, -0.48] | 0.36 | -0.43 | 70 % | 0.51 | 0 |
+| (a) whose side | The new node's value read from the mover's side: the opponents play the network's top move up to the mover's next turn, then the network values the position from there | 4.46 | 0.53 | 0.38 [0.25, 0.49] | 0.53 | 0.33 | 70 % | 0.46 | 2.27 (56 %) |
+| (b) which hidden hands | Layouts drawn from the history posterior (the benchmark's own distribution: listed up to 20,000 layouts, else 512 from a walk) instead of the belief network's | 5.38 | 0.11 | -0.93 [-1.35, -0.59] | 0.38 | -0.53 | 70 % | 0.43 | 1.35 (36 %) |
+| (a) and (b) | Both | **2.21** | 0.62 | **0.57** [0.46, 0.67] | 0.58 | 0.54 | 70 % | **0.40** | **4.52 (89 %)** |
+| (b), cheaper | The app's own 2,048 candidates weighed by the history instead of the belief network | 5.69 | 0.08 | -1.12 [-1.67, -0.69] | 0.39 | -0.64 | 70 % | 0.46 | 1.04 (29 %) |
+| (a) and cheaper (b) | Both of those | 3.50 | 0.55 | 0.26 [0.04, 0.44] | 0.53 | 0.30 | 71 % | 0.43 | 3.23 (73 %) |
+| (a) at today's time | (a) at 1,000 simulations (its leaf costs about 1.7 times a simulation) | 4.45 | 0.48 | 0.39 [0.22, 0.52] | 0.49 | 0.35 | 70 % | 0.48 | 2.28 (56 %) |
+| (a) and cheaper (b), today's time | The same at 1,000 simulations | 3.40 | 0.51 | 0.30 [0.08, 0.46] | 0.49 | 0.25 | 70 % | 0.45 | 3.33 (75 %) |
+| (c) what the number averages | Each move's most-visited line instead of its average over all visits | 8.69 | -0.46 | -2.44 [-3.53, -1.64] | -0.20 | -2.74 | 70 % | 0.51 | -1.96 (worse) |
+| (c), with (a) | The most-visited line with the mover's-side leaf | 8.13 | -0.23 | -2.01 [-3.36, -1.09] | -0.18 | -2.46 | 70 % | 0.46 | -1.40 (worse) |
+| (c), no search | The network's value of the position after the move, mover's side (the hint's order and visits) | 4.74 | 0.67 | 0.04 [-0.14, 0.24] | 0.67 | 0.04 | 70 % | 0.51 | 1.99 (50 %) |
+| (d) few visits | See the visits table below: not a change of the search | – | – | – | – | – | – | – | – |
+| (e) units, scaling | Exploration constant 0.25 instead of 2.5 (the search's values are points / 117, so 2.5 lets the prior decide the visits) | 6.68 | 0.16 | -0.46 [-0.77, -0.22] | 0.25 | -0.44 | 65 % | 0.77 | 0.05 (1 %) |
+| (e), with (a) | Mover's-side leaf and exploration 0.25 | 4.63 | 0.59 | 0.10 [-0.11, 0.28] | 0.52 | 0.07 | 72 % | 0.43 | 2.10 (53 %) |
+| (4) fewer simulations | 1,000 / 500 / 250 simulations, app otherwise | 6.86 / 7.07 / 7.31 | 0.00 / -0.09 / -0.13 | -0.81 / -0.86 / -0.72 | 0.31 / 0.21 / 0.16 | -0.49 / -0.87 / -0.84 | 69 / 70 / 70 % | 0.50 / 0.47 / 0.48 | -0.13 / -0.34 / -0.58 |
+
+(Error and shares are over all 1,008 positions. On the 71 the exact endgame answered, every row
+keeps the hint's own numbers: the search does not run there.)
+
+By stage, the first move's error and the share on serious moves:
+
+| Cards left | Today: error | Today: share | (a): error | (a): share | (b): error | (b): share | (a)+(b): error | (a)+(b): share | (a)+cheaper (b): error | (a)+cheaper (b): share | Value head: error | Value head: share |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| All | 6.73 | -0.81 | 4.46 | 0.38 | 5.38 | -0.93 | 2.21 | 0.57 | 3.50 | 0.26 | 4.74 | 0.04 |
+| 45-52 | 10.13 | -0.77 | 4.25 | 0.58 | 8.82 | -0.79 | 2.84 | 0.57 | 2.68 | 0.55 | 6.27 | -0.12 |
+| 37-44 | 8.64 | -1.82 | 4.85 | 0.26 | 7.83 | -2.50 | 3.13 | 0.42 | 4.73 | -0.11 | 4.51 | 0.32 |
+| 29-36 | 6.35 | -1.10 | 4.59 | 0.25 | 4.91 | -1.48 | 2.26 | 0.31 | 4.74 | -0.12 | 5.60 | -0.05 |
+| 21-28 | 6.60 | -0.24 | 6.84 | 0.19 | 2.99 | 0.03 | 2.29 | 0.61 | 4.45 | 0.19 | 5.67 | -0.30 |
+| 13-20 | 3.06 | 0.09 | 2.95 | 0.03 | 1.07 | 0.39 | 0.95 | 0.75 | 1.23 | 0.70 | 3.03 | 0.06 |
+| 2-12 | 1.17 | 0.78 | 1.18 | 0.77 | 0.49 | 0.86 | 0.49 | 0.86 | 0.46 | 0.87 | 1.53 | 0.49 |
+| Leading | 5.80 | -1.56 | 3.52 | 0.42 | 4.83 | -1.48 | 1.85 | 0.59 | 2.88 | 0.31 | 4.57 | 0.20 |
+| Following | 7.55 | -0.27 | 5.24 | 0.35 | 5.88 | -0.30 | 2.53 | 0.56 | 4.03 | 0.23 | 4.90 | -0.07 |
+
+The two causes act at different stages. The side the value is read from (a) matters most early
+(45-52 cards: 10.1 to 4.3). The layouts (b) matter most in the middle (21-28 cards: 6.6 to 3.0),
+where the history pins the hidden cards down and the belief network does not follow it. Neither
+alone makes the differences between serious moves usable; both together do at every stage (share
+0.31 to 0.86). The steady gap of §4 is these two: they do not shrink with more simulations.
+
+**(a) Whose side, and the signs.** `crates/search/src/puct.rs` keeps every value in absolute
+seat order (`PvNet::prior_value` maps the network's seats, which are relative to the player to
+act, back to seats). Each node adds the value for the player who chose its move. The signs and
+seats are right; what is wrong is the viewpoint. The network's estimate of the mover's score
+comes from a player who sees other cards than the mover, and that reading has error 9.6 on its
+own (§4). Three of every four new nodes have an opponent to move, so most leaves are read that
+way.
+
+**(b) Which hidden hands.** The app draws 2,048 uniform layouts, weighs them by the belief
+network, and tempers the weights so that about 512 count (`BeliefConfig`, `min_ess` 0.25).
+Against the history posterior (the network's own play at temperature 1, the benchmark's
+weights), on those same 2,048 candidates:
+
+| Cards left | Positions | App's weights: effective layouts of 2,048 | History: effective layouts of the same 2,048 | Overlap of the two (1 = same) | History's weight on the layouts that carry the app's top half | Tempering (1 = belief as is) |
+|---|---:|---:|---:|---:|---:|---:|
+| All | 866 | 512 | 15 | 0.30 | 0.50 | 0.73 |
+| 45-52 | 97 | 543 | 150 | 0.56 | 0.41 | 1.00 |
+| 37-44 | 168 | 512 | 23 | 0.37 | 0.47 | 0.77 |
+| 29-36 | 168 | 512 | 7 | 0.25 | 0.60 | 0.64 |
+| 21-28 | 168 | 512 | 8 | 0.23 | 0.58 | 0.65 |
+| 13-20 | 168 | 512 | 9 | 0.26 | 0.56 | 0.69 |
+| 2-12 | 97 | 512 | 38 | 0.33 | 0.43 | 0.91 |
+
+(Medians over the positions with a history.) The app spreads its draws over about 512 layouts;
+the play so far leaves about 15 of them with real weight. Given layouts from the benchmark's
+own distribution (row (b) of the first table), the first move's error falls by 1.35 points; with
+the mover's-side leaf as well, by 4.5.
+
+**(c) What the shown number averages.** A move's score is the mean over every simulation under
+it, so visits spent on bad replies count. The value of the most-visited line (from the move,
+step to the most visited child while it has 30 or more visits, take that node's mean) is
+further from the benchmark, not closer: 8.69 against 6.73. The average is not the problem. The
+network's own value after the move, with no search, is closer than today's hint (4.74), but its
+differences between serious moves tell nothing (share 0.04).
+
+**(d) Few-visit moves.** Every move the hint gives a number, by its visits:
+
+| Visits | Moves | Score error (RMS, net) | Mean of shown minus benchmark | Diff error (RMS) | Share of the real diffs (moves not first) |
+|---|---:|---:|---:|---:|---:|
+| 0 (shows 0.00) | 139 | 18.03 | +5.30 | 16.40 | 0.57 |
+| 1-29 | 2003 | 12.14 | +1.22 | 10.66 | -0.04 |
+| 30-199 | 1140 | 9.40 | +2.92 | 6.07 | -0.80 |
+| 200 and more | 1795 | 6.75 | +0.45 | 3.79 | -0.86 |
+
+The error falls as visits grow: 18 points with none, 12 with 1-29, 9.4 with 30-199, 6.8 with
+200 or more. An unvisited move shows 0.00 while its benchmark EV is 5.3 points lower on average:
+the search left it alone because it is usually bad, and the 0.00 hides that. These moves add to
+the error of the list as shown, but not to the first move's error, which always has the most
+visits. So few visits are a cause of the bad lower lines, not of the 6.73.
+
+**(e) Units, scaling, clipping and 包.** The shown score is in points, as the benchmark: the
+search adds the raw scores (`Sums::add_value`), and only the exploration term uses points / 117
+(the largest possible score). No value is clipped: the largest shown score is 90.7.
+
+| Measure | Value |
+|---|---:|
+| Slope of the first move's shown score on its benchmark EV (1 = same units) | 0.74 |
+| Their correlation | 0.92 |
+| Slope of a shown diff on the benchmark diff, moves with ≥ 30 visits (through 0) | 0.16 |
+| Their correlation | 0.13 |
+| Largest shown score, in points (the scale is 117: no clipping is reached) | 90.7 |
+| First move's score error, 包 in no play-out of the first move (334 positions) | 4.93 |
+| First move's score error, 包 in under 10 % (649 positions) | 7.54 |
+| First move's score error, 包 in 10 % or more (25 positions) | 5.07 |
+
+The first move's level follows the benchmark in the right units (slope 0.74, correlation 0.92);
+the differences between serious moves do not (slope 0.16, correlation 0.13). Making the values
+count more against the prior in the visits (exploration 0.25) changes the error by 0.05 points.
+包 positions show no extra error. Units are not a cause.
+
+## 10. The listed order, the 0.00, the 800 ms budget and the phone's build (Task 75)
+
+**Why the list is by visits.** `puct.rs` sorts the root moves by visits, ties by mean score
+("robust child": the most tried move is the pick). `Api::hint` (`crates/app-api/src/api.rs`)
+lists the first three of that order. So the first move is the search's pick, and the two after
+it are the next most tried, not the next best scored. That keeps the pick sound (§2: taking the
+highest shown score instead would lose 1.22 points a decision, not 0.51).
+
+**Why an unvisited move shows 0.00.** A move's numbers come from `MoveStats::from_sums`, which
+divides the sums by `max(visits, 1)`. With no visit both sums are 0, so the mean is 0.00, the
+win rate 0 % and the error range 0. Nothing marks it as "not valued". Its `loss` is
+`max(0, first move's score - 0)`, also from nothing.
+
+**What the app does with them** (hk-games `app/src/screens/table/big2/Big2TableView.tsx` lines
+160-185, read only): it shows the three moves in the engine's order, each with "win x %" and
+"score y" to one decimal. It does not show visits. Only when the time limit stopped the search
+before its pick was clear (`quality.graded` false) does it hide the numbers. So a player can see
+"score 0.0, win 0 %" for a move the search never tried, and a lower line with a higher score
+than the first.
+
+**The hint at the app's 800 ms budget.** The app asks with `budget_ms = 800` and runs the
+engine in a Web Worker. The WebAssembly the app loads, run in Node on this PC on 40 of the
+positions: simulations done in 800 ms min 32, median 432, max 2,000; 5 of 40 reached 2,000 and
+35 said `stopped`. (A phone is likely slower than this PC; not measured.) A stopped search ends
+early, so it is like a search with fewer simulations; on all 1,008 positions:
+
+| Simulations | First move's score, RMS error | Share, moves with ≥ 30 visits | First move is the benchmark's best | Points lost a decision |
+|---:|---:|---:|---:|---:|
+| 2,000 (the check) | 6.73 | -0.81 | 70 % | 0.51 |
+| 1,000 | 6.86 | -0.81 | 69 % | 0.50 |
+| 500 | 7.07 | -0.86 | 70 % | 0.47 |
+| 250 | 7.31 | -0.72 | 70 % | 0.48 |
+
+At the budget the shown score is a little worse (about 0.3 to 0.6 points), the advice the same.
+(The cut also stops the belief setup when it runs out of time; that is not modelled here.)
+
+**Is the phone's WebAssembly built from this source?** Yes, by behaviour. The app loads
+`hk-games/app/src/engine/wasm/big2/big2_app_api_bg.wasm` (1,721,758 bytes, sha256
+`6bdac546…ebba3`, the hash in `app/engine-files.lock.json`). hk-games builds it with wasm-pack
+from its submodule `games/big2`, pinned at `ddc8a6e` (Task 73, 8 Dec); since then this repo's
+hint path changed only in comments (`git diff ddc8a6e HEAD -- crates`). With the belief network
+loaded (byte for byte `models/big2-belief.pknn`), its hint on the first 40 positions equals the
+native build's (`stated.jsonl`) on 40 of 40: the same moves in the same order, scores and
+visits. The build commit itself is not recorded anywhere; `ddc8a6e` is inferred from the dates.
+
+## 11. Recommended fix (for Task 76)
+
+**Read every new node's value from the mover's side, and deal the hidden cards by the play
+history.** On the same 1,008 positions, a test build of both reaches:
+
+| | Today | Recommended: (a) and (b) | Phone-sized: (a) and the history-weighed candidates | The same at 1,000 simulations (today's search time, plus the weighing) |
+|---|---:|---:|---:|---:|
+| First move's score error (RMS) | 6.73 | 2.21 | 3.50 | 3.40 |
+| Share, serious moves | -0.81 | 0.57 | 0.26 | 0.30 [0.08, 0.46] |
+| Share, listed serious moves | -0.43 | 0.54 | 0.30 | 0.25 |
+| First move is the benchmark's best | 70 % | 70 % | 71 % | 70 % |
+| Points lost a decision | 0.51 | 0.40 | 0.43 | 0.45 |
+
+Cost on this PC, one thread (60 positions): today's search 0.31 s; with the mover's-side leaf
+0.54 s (1.7 times); weighing the 2,048 candidates by the history 2.1 s more a decision. The
+WebAssembly took about 7 s for a full search in Node here, about 20 times native, so the
+history weighing as built here would take far more than the 800 ms budget on a phone. The walk
+of the full fix (b) is slower again (seconds a position natively). So:
+
+1. **(a) is cheap and safe:** at 1,000 simulations it costs today's time, and its error is
+   4.45 with share 0.39 [0.22, 0.52] on serious moves. Recommended first.
+2. **(b) needs a cheaper history weighing** to fit the phone: weigh fewer candidates, keep the
+   weights from one decision to the next (`HistoryWeights` already updates incrementally as
+   play goes on), or weigh while the opponents play (`HistoryWeights::prepare`). Task 76 should
+   measure which fits 800 ms.
+3. Show no score for a move with fewer than 30 visits (they are 12 to 18 points off), and none
+   for an unvisited move.
+
+Even with both, the error (2.2) is four times the benchmark's own and the share 0.57, below
+Task 76's proposed gate (0.70). What is left is likely the network's own value error from the
+mover's side (the value head alone: 4.74).
+
+**Reproduce.**
+
+```powershell
+cargo build --release -p big2-evcheck --bin range-ev       # not just cargo test (docs/known-issues.md)
+copy target\release\range-ev.exe <Dir>\cause\range-ev-cause.exe
+# 4 queue jobs of 2 threads, Part 0..3 (-Only 'hist,hist_mover' -Name extra for a second pass)
+jobq.ps1 add -Lane cpu -Threads 2 -Script experiments\range_ev_cause_job.ps1 -ScriptArgs "-Dir '<Dir>' -Part 0 -Parts 4"
+python experiments\range_ev_cause.py <Dir> <Dir>\cause\tables.md
+cargo test --release -p big2-evcheck; python -m pytest -q python/tests/test_range_ev_cause.py
+```
+
+Cost: queue jobs 1426-1429 (main pass, 1.5 thread-hours), 1434-1437 (history-weighed
+candidates), 1438-1441 (1,000 simulations), about 3 thread-hours in all, no GPU; the WebAssembly
+check about 10 minutes. No paid API spend.

@@ -1,7 +1,6 @@
 # Board
 
 ## Workers
-- slot 1: Task 75 (why the hint's EV is far from the range benchmark), measuring (2026-12-10)
 
 ## Results
 - Task 66b (slot 1, 2026-12-03): **done**. v2 deals failed the server replay because the lab deals seeds with SmallRng and the app engine with ChaCha8; every row now carries `position.initial_hands`, 1,823 of 1,823 replay via the engine `restore`. hk-games `replay_problem` must use `initial_hands` (E23). mistakes.md §8. No paid API spend.
