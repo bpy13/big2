@@ -529,8 +529,8 @@ seat order (`PvNet::prior_value` maps the network's seats, which are relative to
 act, back to seats). Each node adds the value for the player who chose its move. The signs and
 seats are right; what is wrong is the viewpoint. The network's estimate of the mover's score
 comes from a player who sees other cards than the mover, and that reading has error 9.6 on its
-own (§4). Three of every four new nodes have an opponent to move, so most leaves are read that
-way.
+own (§4). Three seats of four are opponents, so most new nodes (not counted) have an opponent
+to move and are read that way.
 
 **(b) Which hidden hands.** The app draws 2,048 uniform layouts, weighs them by the belief
 network, and tempers the weights so that about 512 count (`BeliefConfig`, `min_ess` 0.25).
@@ -592,7 +592,9 @@ search adds the raw scores (`Sums::add_value`), and only the exploration term us
 The first move's level follows the benchmark in the right units (slope 0.74, correlation 0.92);
 the differences between serious moves do not (slope 0.16, correlation 0.13). Making the values
 count more against the prior in the visits (exploration 0.25) changes the error by 0.05 points.
-包 positions show no extra error. Units are not a cause.
+Where 包 ends 10 % or more of the first move's play-outs the error is 5.07, no worse than the
+rest; the middle group is mostly early positions, where every error is larger. Units are not a
+cause.
 
 ## 10. The listed order, the 0.00, the 800 ms budget and the phone's build (Task 75)
 
