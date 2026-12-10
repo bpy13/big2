@@ -5,6 +5,25 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 
 ## Open
 
+**Big 2 hint score: the full fix does not fit the phone; ship what is built, or pay for a bigger fix?** (Task 76, 2026-12-10)
+- What it is: you chose to wait for the full fix. Its last part was dealing the hidden cards so
+  they agree with the play so far, within the phone's 800 ms. Every phone-sized way of doing
+  that was tried, and none helps. So the full fix, as planned, cannot ship on the phone.
+- Example: on 1,008 decisions, the build as it stands (judging from your side, and hiding the
+  scores of moves tried under 30 times) cuts the score's error from 6.7 to 4.5 points. The gaps
+  between serious moves go from misleading (share -0.81) to mildly helpful (0.38; 1 would be
+  perfect, the proposed mark is 0.70). The best of the history-dealing tries: 64 dealt hands,
+  about a quarter of the phone's 800 ms, gives error 4.9 and share -0.05, worse than the build.
+  256 hands give error 4.2 but share -0.09, and cost over the phone's budget.
+- Why it matters: option 1 stops short of the full fix you asked for. The hint's pick stays as
+  good (best move 70 %), but its scores still compare moves only loosely (0.38 against 0.70).
+  Option 2 costs a new piece of work and GPU time, with no promise it reaches 0.70.
+- Options: (1) ship the build as it stands, one pin for hk-games, and accept share 0.38;
+  (2) fund a bigger fix: retrain the network that guesses the hidden cards on the play so far,
+  then gate again; the app waits. Default: (1).
+- Note that the 504 fresh decisions (queue job 1471) were still running; the next run adds them
+  here. Details: `docs/study-results/2026-12-10-hint-ev-range-check.md` §12.
+
 **Big 2 hint score: should the first half of the fix go into the app now?** (Task 76, 2026-12-10)
 - What it is: the engine now judges each position after a move from your side, not the next
   player's. It is built, tested and pushed in big2 (commit in the board file

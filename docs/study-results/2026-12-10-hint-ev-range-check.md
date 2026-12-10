@@ -730,6 +730,27 @@ Queue jobs 1470 (the 1,008 positions) and 1471 (the 504 fresh ones) run them. Th
 meets the gate at the least phone cost goes into `solver::judge`; if neither does, the numbers
 go to the owner.
 
+**Result on the 1,008 positions (job 1470): neither way meets the gate, and neither beats the
+build.** With few-try moves hidden (`experiments/range_ev_layouts_report.py runs\range_ev_fix`):
+
+| Layouts | Error (RMS) | Share, moves with ≥ 30 visits [95 %] | Share, listed moves | Lowest share, 21-52 card bands | First move is best | Points lost | Bias of the first move | Phone's network calls (median / p95) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| before Task 76 | 6.73 | -0.81 [-1.24, -0.48] | -0.43 | -1.82 | 70 % | 0.51 | +0.11 ± 0.42 | 0 |
+| as built (weights tempered) | 4.46 | 0.38 [0.25, 0.49] | 0.33 | 0.19 | 70 % | 0.46 | +0.55 ± 0.28 | 0 |
+| weights, power 1 | 4.47 | 0.35 [0.20, 0.47] | 0.32 | 0.06 | 70 % | 0.44 | +0.59 ± 0.28 | 0 |
+| weights, power 2 | 5.01 | 0.07 [-0.18, 0.27] | 0.11 | -0.41 | 70 % | 0.46 | +0.74 ± 0.31 | 0 |
+| weights, power 4 | 6.46 | -0.49 [-0.97, -0.13] | -0.51 | -1.01 | 70 % | 0.44 | +0.89 ± 0.40 | 0 |
+| 16 layouts by the history | 5.73 | -0.55 [-1.04, -0.18] | -0.56 | -1.94 | 70 % | 0.45 | +0.69 ± 0.35 | 147 / 298 |
+| 64 layouts by the history | 4.94 | -0.05 [-0.35, 0.18] | -0.03 | -1.11 | 71 % | 0.38 | +0.52 ± 0.30 | 492 / 1037 |
+| 256 layouts by the history | 4.18 | -0.09 [-0.46, 0.21] | -0.06 | -1.19 | 70 % | 0.45 | +0.57 ± 0.26 | 1414 / 3344 |
+
+Sharpening the belief weights makes every share worse. Drawing layouts by the history lowers
+the error only at 256 layouts, beyond the phone's budget, and it breaks the share. The build
+as it stands (value-side half plus score hiding) stays the best phone-sized option. The fresh
+set's run (job 1471) was still going when this was written; its numbers go into the owner's
+inbox question. The choice between shipping the build and funding a bigger fix (belief
+retraining or more layouts) goes to the owner.
+
 **The gate on the same 1,008 positions** (built by `range-ev stated` with the fixed engine;
 `experiments/range_ev_fix_report.py`). "Serious" moves have at least 30 visits; the targets are
 the checker's proposal, not the owner's pass mark:
