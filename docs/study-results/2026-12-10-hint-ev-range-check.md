@@ -938,3 +938,40 @@ python experiments\range_ev_layouts_report.py --ceiling runs\range_ev_fix runs\r
 Cost so far: none beyond the earlier jobs (the 2,000-simulation rows reuse jobs 1470 and 1471);
 jobs 1503-1511 about 9 CPU thread-hours, jobs 1513-1518 about 4 (from the queue's start and
 end times, 2 threads each). No GPU, no paid API spend.
+
+**Stage 3, the value network fine-tuned on range-EV labels (built; being measured).** The
+orchestrator's default from the owner's "fund a bigger fix" (2026-12-10 ~22:10): retrain the
+position judge first. What was built:
+
+1. **Labels** (`range-ev labels`, `big2_evcheck::range_labels`). Fresh deals of a new seed (77,
+   never the check's), one decision a deal in the check's twelve cells, taken in turn. At each,
+   32 layouts of the hidden cards from the history walk, started at the real deal (an exact
+   draw, so every kept layout is one too), 8 steps apart. Every legal move, or the 8 with the
+   highest prior, is played out in each layout with the network's top move in all seats: the
+   benchmark's convention at a small size. A label is, per seat, how many layouts ended with
+   that seat holding 0 to 13 cards (the value head's own form), plus the mover's mean score.
+   Cost measured: 0.33 thread-seconds a position (21 positions from 48 deals in 3.4 s on 2
+   threads).
+2. **Fine-tune** (`python -m big2.rl.rangefit`). It starts from `runs/selfplay_bao2/hour_88.pt`,
+   the checkpoint of the app's network (its export matches `models/big2-selfplay.pknn` in all
+   but 11 of 1,173,982 bytes, a few rounded biases). Loss: the cross-entropy of each labelled
+   move's cards-left distributions against the label's shares, plus a pull on every move's
+   prior toward the start (KL, weight 1), so the bots' play and the search's prior stay put.
+   No dropout, learning rate 3e-5, 6 passes; 10 % of positions held out, the best pass kept by
+   their loss. Self-play had trained these heads on one real outcome of the move played, under
+   sampled play, at weight 0.1 beside the policy; the labels here give every top move its own
+   averaged outcome.
+3. **Measure.** `range-ev cause --net <file>`: the search runs the fine-tuned network, while
+   the layouts and the history weights stay the app's network (the model of how the others
+   played). Variants `mover` (the build's layouts) and `range_mover` (the benchmark's own) on
+   both sets, tag `_rf1`; `experiments/range_ev_layouts_report.py --rangefit`.
+
+```powershell
+cargo build --release -p big2-evcheck --bin range-ev
+copy target\release\range-ev.exe runs\rangefit\range-ev-labels.exe
+jobq.ps1 add -Lane cpu -Threads 8 -Script experiments\rangefit_job.ps1 -ScriptArgs "-Step labels"
+jobq.ps1 add -Lane gpu -After <labels job> -Script experiments\rangefit_job.ps1 -ScriptArgs "-Step fit"
+copy target\release\range-ev.exe <Dir>\cause\range-ev-extra-rf1.exe   # both sets
+jobq.ps1 add -Lane cpu -Threads 2 -After <fit job> -Script experiments\range_ev_cause_job.ps1 -ScriptArgs "-Dir '<Dir>' -Part 0 -Parts 4 -Only 'mover,range_mover' -Name extra-rf1 -Tag '_rf1' -NoCheck -Net 'runs\rangefit\fit1\best.pknn'"
+python experiments\range_ev_layouts_report.py --rangefit runs\range_ev_fix runs\range_ev_fresh
+```

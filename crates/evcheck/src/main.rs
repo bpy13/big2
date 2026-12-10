@@ -10,8 +10,11 @@
 //!     [--threads 2] [--only listed|unlisted] [--first N]
 //! range-ev cause <positions.jsonl> <stated.jsonl> <belief.pknn> <out.jsonl> [--threads 2]
 //!     [--only <variant>,<variant>] [--first N] [--max-listed 20000] [--kept 512] [--thin 16]
-//!     [--tag <suffix>] [--no-check]
+//!     [--tag <suffix>] [--no-check] [--net <search network.pknn>]
+//! range-ev labels <deals> <seed> <labels.jsonl> [--layouts 32] [--thin 8] [--cap 8] [--threads 2]
 //! ```
+//!
+//! `labels`: value-head training labels (Task 77): the benchmark's convention, small.
 //!
 //! `cause`: the hint's search taken apart (Task 75): the test copy of the search
 //! (`variant.rs`) with one switch changed at a time ([`VARIANTS`]), how the app's
@@ -339,7 +342,13 @@ const VARIANTS: [(&str, Leaf, Layout, f64, u64); 20] = [
     ("mover_sir64", Leaf::Mover, Layout::Sir(64), 2.5, 2000),
     ("mover_sir256", Leaf::Mover, Layout::Sir(256), 2.5, 2000),
     // Task 77's ceiling: the benchmark's own layouts with four times the simulations.
-    ("range_mover_sims8000", Leaf::Mover, Layout::Range, 2.5, 8000),
+    (
+        "range_mover_sims8000",
+        Leaf::Mover,
+        Layout::Range,
+        2.5,
+        8000,
+    ),
 ];
 
 /// Layouts from the history posterior: every layout with its weight when there are at
@@ -391,6 +400,14 @@ fn cause(args: &[String]) {
     // `--kept 2048`) sits beside the first pass under its own names.
     let tag: String = flag(args, "--tag", String::new());
     let net = network();
+    // Task 77: the search's own network (`--net`, a retrained file); the layouts and the
+    // history weights stay the app's network, the model of how the others played.
+    let search_net = match flag(args, "--net", String::new()) {
+        p if p.is_empty() => net.clone(),
+        p => std::sync::Arc::new(
+            big2_big2::pvnet::PvNet::from_bytes(&std::fs::read(&p).unwrap()).unwrap(),
+        ),
+    };
     let belief = BeliefNet::from_bytes(&std::fs::read(belief_path).unwrap()).unwrap();
     let stated: HashMap<String, Value> = read_rows(stated_path)
         .into_iter()
@@ -455,13 +472,14 @@ fn cause(args: &[String]) {
                     }),
                 _ => None,
             };
+            let sn = &search_net;
             let moves = match (layout, &range, &hist) {
-                (Layout::Range, Some(r), _) => variant::search(s, pos.seat, &cfg, &net, &r.0),
-                (Layout::Hist, _, Some(h)) => variant::search(s, pos.seat, &cfg, &net, h),
+                (Layout::Range, Some(r), _) => variant::search(s, pos.seat, &cfg, sn, &r.0),
+                (Layout::Hist, _, Some(h)) => variant::search(s, pos.seat, &cfg, sn, h),
                 (Layout::Power(_) | Layout::Sir(_), _, _) if power.is_some() => {
-                    variant::search(s, pos.seat, &cfg, &net, power.as_ref().unwrap())
+                    variant::search(s, pos.seat, &cfg, sn, power.as_ref().unwrap())
                 }
-                _ => variant::search(s, pos.seat, &cfg, &net, app.as_ref()),
+                _ => variant::search(s, pos.seat, &cfg, sn, app.as_ref()),
             };
             let name = format!("{name}{tag}");
             seconds.insert(name.clone(), json!(tv.elapsed().as_secs_f64()));
@@ -498,6 +516,54 @@ fn cause(args: &[String]) {
     });
 }
 
+/// Value-head training labels (Task 77, stage 3): deal `games` fresh deals of seed
+/// `seed` (cells taken in turn, as `positions` but never the check's seeds), and at each
+/// position found, [`range_labels`]. A deal without a position in its cell writes a
+/// `none` row, so a restarted run skips it too.
+fn labels(args: &[String]) {
+    let (games, seed, out_path): (u64, u64, &String) =
+        (args[0].parse().unwrap(), args[1].parse().unwrap(), &args[2]);
+    let layouts: usize = flag(args, "--layouts", 32);
+    let thin: usize = flag(args, "--thin", 8);
+    let cap: usize = flag(args, "--cap", 8);
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(flag(args, "--threads", 2))
+        .build_global()
+        .unwrap();
+    let net = network();
+    let all = cells();
+    let done: HashSet<String> = read_rows(out_path)
+        .iter()
+        .filter_map(|r| r["id"].as_str().map(str::to_string))
+        .collect();
+    eprintln!("{} deals, {} done", games, done.len());
+    let out = appender(out_path);
+    (0..games).into_par_iter().for_each(|g| {
+        let game_seed = seed * 10_000_000 + g;
+        let id = format!("g{game_seed}");
+        if done.contains(&id) {
+            return;
+        }
+        let t = Instant::now();
+        let Some(p) = find_position(&net, game_seed, all[(g % all.len() as u64) as usize]) else {
+            put(&out, &json!({ "id": id, "none": true }));
+            return;
+        };
+        let labels: Vec<Value> = range_labels(&net, &p, layouts, thin, cap, seed)
+            .iter()
+            .map(|l| json!({ "move": move_name(l.action), "prior": l.prior, "mean": l.mean, "left": l.left }))
+            .collect();
+        let mut row = position_to_json(&p);
+        let o = row.as_object_mut().unwrap();
+        o.remove("position");
+        o.insert("layouts".into(), json!(layouts));
+        o.insert("thin".into(), json!(thin));
+        o.insert("labels".into(), json!(labels));
+        o.insert("s".into(), json!(t.elapsed().as_secs_f64()));
+        put(&out, &row);
+    });
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
@@ -513,6 +579,7 @@ fn main() {
         ),
         Some("bench") => bench(&args[1..]),
         Some("cause") => cause(&args[1..]),
+        Some("labels") => labels(&args[1..]),
         _ => eprintln!(
             "usage: range-ev positions|subset|stated|bench ... (see the top of src/main.rs)"
         ),

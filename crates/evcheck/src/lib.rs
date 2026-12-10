@@ -667,12 +667,161 @@ pub fn bench_to_json(pos: &Position, cfg: &BenchConfig, r: &BenchResult) -> Valu
     })
 }
 
+/// One move's training label from [`range_labels`].
+#[derive(Clone, Debug)]
+pub struct Label {
+    /// The move.
+    pub action: Action,
+    /// The network's prior of it.
+    pub prior: f64,
+    /// The mover's mean final score over the layouts (包 included, as the engine scores).
+    pub mean: f64,
+    /// Per seat (relative to the mover: the mover, next, across, previous), how many
+    /// layouts ended with that seat holding 0..=13 cards: the value head's target.
+    pub left: [[u32; 14]; NUM_PLAYERS],
+}
+
+/// Value-head training labels at `pos` (plan Task 77, stage 3): the benchmark's
+/// convention at a small size. `layouts` layouts of the hidden cards from a Metropolis
+/// walk over the history posterior that starts at the real deal (`thin` steps apart;
+/// the real deal is an exact draw, so every kept layout is one too), and in each the
+/// move played out to the end with the network's top move in every seat. The moves are
+/// every legal move when there are at most `cap`, else the `cap` with the highest prior
+/// (in the engine's legal-move order either way).
+pub fn range_labels(
+    net: &Arc<PvNet>,
+    pos: &Position,
+    layouts: usize,
+    thin: usize,
+    cap: usize,
+    seed: u64,
+) -> Vec<Label> {
+    let root = &pos.state;
+    let seat = pos.seat;
+    let legal = root.legal_actions_vec();
+    let prior = net.evaluate(root, &legal).prior;
+    let rank: Vec<f64> = prior.iter().map(|&p| f64::from(p)).collect();
+    let moves = choose_moves(&legal, &[], &rank, cap);
+    let mut rng = PortableRng::seed_from_u64(
+        seed.wrapping_mul(0x9E37_79B9_7F4A_7C15)
+            .wrapping_add(pos.game_seed),
+    );
+    let mut walk = Walk::new(net.clone(), root, seat).expect("the real deal has weight");
+    let mut kept: Vec<Hands> = Vec::with_capacity(layouts);
+    for i in 0..layouts {
+        if i > 0 {
+            for _ in 0..thin {
+                walk.step(&mut rng);
+            }
+        }
+        kept.push(walk.state().hands());
+    }
+    // Each distinct layout is played once: (score, cards left by relative seat) per move.
+    let mut cache: HashMap<Hands, Vec<(f64, [u32; NUM_PLAYERS])>> = HashMap::new();
+    for h in &kept {
+        cache.entry(*h).or_insert_with(|| {
+            let mut d = root.clone();
+            for q in (0..NUM_PLAYERS).filter(|&q| q != seat) {
+                d.set_hand(q, h[q]);
+            }
+            moves
+                .iter()
+                .map(|&a| {
+                    let mut s = d.clone();
+                    s.apply(a);
+                    let end = play_out(net, s);
+                    let sizes = end.hand_sizes();
+                    (
+                        end.outcome().expect("played to the end").scores[seat],
+                        std::array::from_fn(|k| sizes[(seat + k) % NUM_PLAYERS]),
+                    )
+                })
+                .collect()
+        });
+    }
+    moves
+        .iter()
+        .enumerate()
+        .map(|(k, &a)| {
+            let mut left = [[0u32; 14]; NUM_PLAYERS];
+            let mut total = 0.0;
+            for h in &kept {
+                let (score, sizes) = cache[h][k];
+                total += score;
+                for (rel, &n) in sizes.iter().enumerate() {
+                    left[rel][n as usize] += 1;
+                }
+            }
+            let i = legal.iter().position(|&x| x == a).expect("a legal move");
+            Label {
+                action: a,
+                prior: rank[i],
+                mean: total / kept.len() as f64,
+                left,
+            }
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn net() -> Arc<PvNet> {
         big2_app_api::solver::network()
+    }
+
+    #[test]
+    fn labels_count_every_layout_repeat_and_agree_with_the_engine() {
+        let net = net();
+        let p = (9_100u64..9_200)
+            .find_map(|s| {
+                find_position(
+                    &net,
+                    s,
+                    Cell {
+                        band: 3,
+                        lead: true,
+                    },
+                )
+            })
+            .unwrap();
+        let legal = p.state.legal_actions_vec();
+        let cap = 3.min(legal.len() - 1);
+        let a = range_labels(&net, &p, 16, 4, cap, 1);
+        assert_eq!(a.len(), cap);
+        // The capped menu holds the highest priors.
+        let mut priors: Vec<f64> = net
+            .evaluate(&p.state, &legal)
+            .prior
+            .iter()
+            .map(|&x| f64::from(x))
+            .collect();
+        priors.sort_by(|x, y| y.total_cmp(x));
+        let low = a.iter().map(|l| l.prior).fold(f64::INFINITY, f64::min);
+        assert!((low - priors[cap - 1]).abs() < 1e-12);
+        for l in &a {
+            for seat in &l.left {
+                assert_eq!(seat.iter().sum::<u32>(), 16);
+            }
+            // Someone goes out in every layout, and no hand grows.
+            assert!(l.left.iter().any(|s| s[0] > 0));
+            assert!((-117.0..=117.0).contains(&l.mean));
+        }
+        let b = range_labels(&net, &p, 16, 4, cap, 1);
+        assert!(a
+            .iter()
+            .zip(&b)
+            .all(|(x, y)| x.mean == y.mean && x.left == y.left));
+        // One layout with no steps is the real deal itself: the engine's own play-out.
+        for l in range_labels(&net, &p, 1, 0, cap, 1) {
+            let mut s = p.state.clone();
+            s.apply(l.action);
+            let end = play_out(&net, s);
+            assert_eq!(end.outcome().unwrap().scores[p.seat], l.mean);
+            let mover_left = end.hand_sizes()[p.seat] as usize;
+            assert_eq!(l.left[0][mover_left], 1);
+        }
     }
 
     #[test]

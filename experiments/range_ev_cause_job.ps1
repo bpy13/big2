@@ -12,9 +12,10 @@
 # the positions already there, so adding the job again carries on. A second pass with other
 # variants: -Only 'hist,hist_mover' -Name extra (exe cause\range-ev-extra.exe, rows extra-<k>.jsonl).
 # -Kept 2048 -Tag _k2048: the history walk keeps 2,048 layouts, and the variants are saved
-# under their names plus the tag (Task 77's ceiling).
+# under their names plus the tag (Task 77's ceiling). -Net <file.pknn>: the search runs that
+# network (Task 77's fine-tuned value head); layouts and history weights stay the app's.
 param([string]$Dir = '', [int]$Part = 0, [int]$Parts = 1, [string]$Only = '', [string]$Name = 'cause',
-    [int]$Kept = 0, [string]$Tag = '', [switch]$NoCheck)
+    [int]$Kept = 0, [string]$Tag = '', [switch]$NoCheck, [string]$Net = '')
 . "$env:USERPROFILE/OneDrive/Documents/workspace/repo/.claude/job-queue/job-prelude.ps1"
 $repo = Split-Path $PSScriptRoot -Parent
 if (-not $Dir) { $Dir = Join-Path $repo 'runs\range_ev' }
@@ -35,5 +36,6 @@ if ($Only) { $flags += @('--only', $Only) }
 if ($NoCheck) { $flags += '--no-check' }
 if ($Kept) { $flags += @('--kept', "$Kept") }
 if ($Tag) { $flags += @('--tag', $Tag) }
+if ($Net) { $flags += @('--net', $Net) }
 Invoke-Native $exe cause $pos (Join-Path $Dir 'stated.jsonl') $belief $out --threads $HkqThreads @flags
 exit 0

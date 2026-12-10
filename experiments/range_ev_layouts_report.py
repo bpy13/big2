@@ -1,6 +1,6 @@
 """Task 76: which hidden-card layouts make the hint's shown score match the range-EV benchmark.
 
-    python experiments/range_ev_layouts_report.py [--ceiling] <dir> [<dir> ...] > out.md
+    python experiments/range_ev_layouts_report.py [--ceiling | --rangefit] <dir> [<dir> ...]
 
 Each `<dir>` holds a position set as `experiments/range_ev_fix_job.ps1` leaves it
 (positions.jsonl, bench-main.jsonl, stated-before.jsonl, stated.jsonl) plus `cause/cause-*.jsonl`
@@ -9,7 +9,7 @@ each variant it prints Task 76's gate measures, with the hint listing a lower mo
 30 visits (the score hiding), the lowest share among the 21-52 card bands, and the network
 calls the phone would make to weigh the layouts (the `sir` variants). `--ceiling`: Task 77's
 rows instead (the benchmark's own layouts, more simulations, more layouts; second passes in
-`cause/extra-ceil*-*.jsonl`).
+`cause/extra-ceil*-*.jsonl`). `--rangefit`: stage 3's rows (the fine-tuned network).
 """
 
 from __future__ import annotations
@@ -43,6 +43,15 @@ CEILING = [
     ("range_mover_sims8000", "the same with 8,000 simulations"),
     ("range_mover_k2048", "the benchmark's own layouts, the walk keeping 2,048, 2,000 simulations"),
     ("range_mover_sims8000_k2048", "the same with 8,000 simulations"),
+]
+
+# Task 77, stage 3: the search with the value head fine-tuned on range-EV labels
+# (experiments/rangefit_job.ps1; cause pass `-Net ... -Tag _rf1`, rows extra-rf1-*.jsonl).
+RANGEFIT = [
+    ("mover", "the build as it stands (belief weights tempered), the app's network"),
+    ("mover_rf1", "the same layouts, the fine-tuned network"),
+    ("range_mover", "the benchmark's own layouts, the app's network"),
+    ("range_mover_rf1", "the benchmark's own layouts, the fine-tuned network"),
 ]
 
 # The 21-52 card bands of Task 76's gate.
@@ -111,9 +120,10 @@ def table(folder: Path, variants: list[tuple[str, str]] = VARIANTS) -> str:
 
 def main(args: list[str]) -> None:
     """Prints one table per position set."""
-    variants = CEILING if "--ceiling" in args else VARIANTS
+    flags = {"--ceiling": CEILING, "--rangefit": RANGEFIT}
+    variants = next((v for k, v in flags.items() if k in args), VARIANTS)
     print(NL.join(f"- {n}: {w}" for n, w in variants))
-    for f in (Path(a) for a in args if a != "--ceiling"):
+    for f in (Path(a) for a in args if a not in flags):
         print()
         print(table(f, variants))
 
