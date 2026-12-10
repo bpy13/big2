@@ -26,6 +26,8 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
   Default: (1).
 - Note that no training has run yet; cost so far is about 13 CPU thread-hours, no GPU, no paid
   API. Details: `docs/study-results/2026-12-10-hint-ev-range-check.md` §13.
+- Card sent 2026-12-10 (orchestrator, in chat).
+- Answer (orchestrator, 2026-12-10 ~22:10, default used): option 1, the value-network fine-tune first. Brian already chose "let's fund a bigger fix then" (GPU allowed), and stage 1 shows perfect hidden cards cannot reach the mark, so the position judge is the lever. Brian was told and can still pick 2 or 3.
 
 **Big 2 hint score: the full fix does not fit the phone; ship what is built, or pay for a bigger fix?** (Task 76, 2026-12-10)
 - What it is: you chose to wait for the full fix. Its last part was dealing the hidden cards so
