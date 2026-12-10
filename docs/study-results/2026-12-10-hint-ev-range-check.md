@@ -746,10 +746,31 @@ build.** With few-try moves hidden (`experiments/range_ev_layouts_report.py runs
 
 Sharpening the belief weights makes every share worse. Drawing layouts by the history lowers
 the error only at 256 layouts, beyond the phone's budget, and it breaks the share. The build
-as it stands (value-side half plus score hiding) stays the best phone-sized option. The fresh
-set's run (job 1471) was still going when this was written; its numbers go into the owner's
-inbox question. The choice between shipping the build and funding a bigger fix (belief
-retraining or more layouts) goes to the owner.
+as it stands (value-side half plus score hiding) stays the best phone-sized option. The choice
+between shipping the build and funding a bigger fix (belief retraining or more layouts) went to
+the owner.
+
+**Result on the 504 fresh positions (job 1471): the same verdict.** No phone-sized variant meets
+the gate (`experiments/range_ev_layouts_report.py runs\range_ev_fresh`):
+
+| Layouts | Error (RMS) | Share, moves with ≥ 30 visits [95 %] | Share, listed moves | Lowest share, 21-52 card bands | First move is best | Points lost | Bias of the first move | Phone's network calls (median / p95) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| before Task 76 | 7.21 | -0.64 [-1.06, -0.33] | -0.50 | -3.52 | 65 % | 0.59 | -0.78 ± 0.63 | 0 |
+| as built (weights tempered) | 4.70 | 0.16 [-0.12, 0.35] | 0.13 | -0.26 | 65 % | 0.54 | +0.21 ± 0.41 | 0 |
+| weights, power 1 | 4.51 | 0.13 [-0.13, 0.34] | 0.15 | -0.17 | 65 % | 0.58 | +0.28 ± 0.40 | 0 |
+| weights, power 2 | 5.12 | -0.02 [-0.30, 0.20] | -0.05 | -0.54 | 65 % | 0.59 | +0.50 ± 0.45 | 0 |
+| weights, power 4 | 6.61 | -0.32 [-0.96, 0.08] | -0.41 | -2.59 | 65 % | 0.55 | +0.65 ± 0.58 | 0 |
+| 16 layouts by the history | 6.21 | -1.00 [-1.66, -0.44] | -1.15 | -2.22 | 66 % | 0.57 | +0.47 ± 0.54 | 148 / 300 |
+| 64 layouts by the history | 4.50 | -0.14 [-0.50, 0.18] | -0.06 | -1.79 | 66 % | 0.54 | +0.26 ± 0.39 | 488 / 1035 |
+| 256 layouts by the history | 4.02 | 0.24 [-0.14, 0.50] | 0.18 | -0.92 | 66 % | 0.50 | +0.18 ± 0.35 | 1316 / 3351 |
+
+On the fresh set 256 layouts give the best share (0.24) and error (4.02), but the interval
+still spans 0, the lowest band stays negative, and the phone cannot afford them. Every share
+interval includes the build's 0.16; no variant is clearly better.
+
+**The owner's answer (2026-12-10 ~20:20): "let's fund a bigger fix then".** The bigger fix
+(belief network retrained, or many more layouts; GPU allowed, not phone-sized at first) is a
+new plan task, aimed at the shares 0.70 / 0.60, the bias, and a first move better than 70 %.
 
 **The gate on the same 1,008 positions** (built by `range-ev stated` with the fixed engine;
 `experiments/range_ev_fix_report.py`). "Serious" moves have at least 30 visits; the targets are

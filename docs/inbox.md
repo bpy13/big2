@@ -25,6 +25,7 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
   here. Details: `docs/study-results/2026-12-10-hint-ev-range-check.md` §12.
 - Card sent 2026-12-10 (orchestrator, in chat).
 - Answer (Brian, 2026-12-10 ~20:20, in chat, after seeing a hand where the hint ranks the three moves in reverse): "let's fund a bigger fix then". So option 2: a bigger fix (retrain the hidden-card belief network, or more layouts), not phone-sized first; it should also aim to lift the best-move pick (70 %), not only the shown scores. Option 1 (ship the current build) was not chosen.
+- Fresh decisions (job 1471, added 2026-12-10, slot 1): the same verdict. The build: error 4.70, share 0.16; best variant (256 layouts, too slow for the phone) 4.02, share 0.24. The bigger fix is plan Task 77.
 
 **Big 2 hint score: should the first half of the fix go into the app now?** (Task 76, 2026-12-10)
 - What it is: the engine now judges each position after a move from your side, not the next
