@@ -24,6 +24,7 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 - Note that the checker's proposed pass mark (share 0.70) is not met and is not yours; set one
   if you want. Details: `docs/study-results/2026-12-10-hint-ev-range-check.md` §12.
 - Card sent 2026-12-10 (orchestrator, in chat, together with the Task 75 question).
+- Brian (2026-12-10 ~13:40): "let's wait for the full fix". So hk-games does not pin the first half; Task 76 goes on to the full fix (hidden cards dealt to agree with the play so far, made to fit the phone's 800 ms, and few-try moves' scores hidden), shipped once.
 
 **Big 2 hint score: should the fix (Task 76) start with the cheap half now, and the full fix only once it fits the phone's 800 ms?** (Task 75, 2026-12-10)
 - What it is: the score the Big 2 hint shows beside a move is 6.7 points from the true EV, and
@@ -46,6 +47,7 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 - Note that Task 76's proposed pass mark (share 0.70) is the checker's, not yours; even both
   fixes reach 0.57. Details: `docs/study-results/2026-12-10-hint-ev-range-check.md` §9-11.
 - Card sent 2026-12-10 (orchestrator, in chat).
+- Brian (2026-12-10 ~13:40): "let's wait for the full fix". So hk-games does not pin the first half; Task 76 goes on to the full fix (hidden cards dealt to agree with the play so far, made to fit the phone's 800 ms, and few-try moves' scores hidden), shipped once.
 
 ## Answered
 
