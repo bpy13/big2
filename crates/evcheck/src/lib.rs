@@ -13,6 +13,8 @@
 //!
 //! The command-line runner is `src/main.rs` (`range-ev`).
 
+pub mod variant;
+
 use big2_big2::card::{format_mask, parse_mask};
 use big2_big2::history::{deal_count, HistoryWeights};
 use big2_big2::pvnet::PvNet;

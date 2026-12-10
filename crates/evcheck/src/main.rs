@@ -8,7 +8,13 @@
 //! range-ev bench <positions.jsonl> <stated.jsonl> <out.jsonl> [--layouts 1024] [--thin 16]
 //!     [--burn 4096] [--seed 1] [--mode auto|walk|random-start] [--cap 16] [--open-hand 10] [--play top|t1]
 //!     [--threads 2] [--only listed|unlisted] [--first N]
+//! range-ev cause <positions.jsonl> <stated.jsonl> <belief.pknn> <out.jsonl> [--threads 2]
+//!     [--only <variant>,<variant>] [--first N] [--max-listed 20000] [--kept 512] [--thin 16]
 //! ```
+//!
+//! `cause`: the hint's search taken apart (Task 75): the test copy of the search
+//! (`variant.rs`) with one switch changed at a time ([`VARIANTS`]), how the app's
+//! layouts compare with the history posterior, on every position the search answered.
 //!
 //! `positions`: decisions from fresh deals played by the app's network at temperature 1
 //! in all seats, `per-cell` for each of the twelve cells (six stages, leading or
@@ -27,8 +33,12 @@ use big2_app_api::Api;
 use big2_big2::belief_net::BeliefNet;
 use big2_big2::history::deal_count;
 use big2_big2::Action;
+use big2_evcheck::variant::{
+    self, app_sampler, belief_check, history_sampler, Layouts, Leaf, VariantConfig,
+};
 use big2_evcheck::*;
 use big2_games::Game;
+use rand::SeedableRng;
 use rayon::prelude::*;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -286,6 +296,166 @@ fn bench(args: &[String]) {
     });
 }
 
+/// Where a variant's search draws its layouts.
+#[derive(Clone, Copy, PartialEq)]
+enum Layout {
+    /// The app's: the belief network's weights on 2,048 candidates.
+    App,
+    /// The history posterior (the benchmark's distribution): listed, or a walk.
+    Range,
+    /// The app's 2,048 candidates weighed by the history posterior.
+    Hist,
+}
+
+/// The variants of `cause`: name, leaf, layouts, c_puct, simulations.
+const VARIANTS: [(&str, Leaf, Layout, f64, u64); 13] = [
+    ("app", Leaf::Next, Layout::App, 2.5, 2000),
+    ("mover", Leaf::Mover, Layout::App, 2.5, 2000),
+    ("range", Leaf::Next, Layout::Range, 2.5, 2000),
+    ("range_mover", Leaf::Mover, Layout::Range, 2.5, 2000),
+    ("c025", Leaf::Next, Layout::App, 0.25, 2000),
+    ("mover_c025", Leaf::Mover, Layout::App, 0.25, 2000),
+    ("sims250", Leaf::Next, Layout::App, 2.5, 250),
+    ("sims500", Leaf::Next, Layout::App, 2.5, 500),
+    ("sims1000", Leaf::Next, Layout::App, 2.5, 1000),
+    ("hist", Leaf::Next, Layout::Hist, 2.5, 2000),
+    ("hist_mover", Leaf::Mover, Layout::Hist, 2.5, 2000),
+    // About the app's search time: the mover's-side leaf costs about 1.7 times a simulation.
+    ("mover_sims1000", Leaf::Mover, Layout::App, 2.5, 1000),
+    ("hist_mover_sims1000", Leaf::Mover, Layout::Hist, 2.5, 1000),
+];
+
+/// Layouts from the history posterior: every layout with its weight when there are at
+/// most `max_listed`, else `kept` layouts of a walk from the real deal, `thin` steps
+/// apart. Returns the sampler and how it was made.
+fn posterior_layouts(
+    net: &std::sync::Arc<big2_big2::pvnet::PvNet>,
+    pos: &Position,
+    max_listed: usize,
+    kept: usize,
+    thin: usize,
+) -> (Layouts, &'static str, usize) {
+    let s = &pos.state;
+    if deal_count(s, pos.seat) <= max_listed as f64 {
+        let mut w = big2_big2::history::HistoryWeights::new(net.clone(), pos.seat);
+        let l = big2_big2::range::list_posterior(&mut w, s, max_listed)
+            .expect("the real deal is listed");
+        let n = l.hands.len();
+        let p = l.probabilities();
+        return (Layouts::new(l.hands, &p), "listed", n);
+    }
+    let mut rng = big2_games::PortableRng::seed_from_u64(pos.game_seed ^ 0x7A5E);
+    let mut walk =
+        big2_big2::range::Walk::new(net.clone(), s, pos.seat).expect("the real deal has weight");
+    let mut hands = Vec::with_capacity(kept);
+    for i in 0..kept {
+        if i > 0 {
+            for _ in 0..thin {
+                walk.step(&mut rng);
+            }
+        }
+        hands.push(walk.state().hands());
+    }
+    (Layouts::equal(hands), "walk", kept)
+}
+
+fn cause(args: &[String]) {
+    let (pos_path, stated_path, belief_path, out_path) = (&args[0], &args[1], &args[2], &args[3]);
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(flag(args, "--threads", 2))
+        .build_global()
+        .unwrap();
+    let only: String = flag(args, "--only", String::new());
+    let first: usize = flag(args, "--first", usize::MAX);
+    let max_listed: usize = flag(args, "--max-listed", 20_000);
+    let kept: usize = flag(args, "--kept", 512);
+    let thin: usize = flag(args, "--thin", 16);
+    let net = network();
+    let belief = BeliefNet::from_bytes(&std::fs::read(belief_path).unwrap()).unwrap();
+    let stated: HashMap<String, Value> = read_rows(stated_path)
+        .into_iter()
+        .map(|r| (r["id"].as_str().unwrap().to_string(), r))
+        .collect();
+    let done: HashSet<String> = read_rows(out_path)
+        .iter()
+        .filter_map(|r| r["id"].as_str().map(str::to_string))
+        .collect();
+    let todo: Vec<Position> = read_rows(pos_path)
+        .iter()
+        .map(|r| position_from_json(r).unwrap())
+        .take(first)
+        .filter(|p| !done.contains(&p.id))
+        .collect();
+    eprintln!("{} positions to do, {} done", todo.len(), done.len());
+    let out = appender(out_path);
+    todo.par_iter().for_each(|pos| {
+        let st = &stated[&pos.id];
+        let s = &pos.state;
+        let rs = reference_seed(pos.game_seed, s.history().len());
+        if st["exact"].as_bool() == Some(true) {
+            put(&out, &json!({ "id": pos.id, "exact": true }));
+            return;
+        }
+        let t = Instant::now();
+        let app: Box<dyn big2_search::Sampler<big2_big2::State>> = match app_sampler(s, pos.seat, &belief, rs) {
+            Some(ns) => Box::new(ns),
+            None => Box::new(big2_search::RulesMask::default()),
+        };
+        let check = belief_check(&net, s, pos.seat, &belief, rs);
+        let wanted = |name: &str| only.is_empty() || only.split(',').any(|o| o == name);
+        let needs = |l: Layout| VARIANTS.iter().any(|v| v.2 == l && wanted(v.0));
+        let range = needs(Layout::Range).then(|| posterior_layouts(&net, pos, max_listed, kept, thin));
+        let t_layouts = t.elapsed().as_secs_f64();
+        let th = Instant::now();
+        let hist = if needs(Layout::Hist) { history_sampler(&net, s, pos.seat, &belief, rs) } else { None };
+        let t_hist = th.elapsed().as_secs_f64();
+        let mut variants = serde_json::Map::new();
+        let mut seconds = serde_json::Map::new();
+        for (name, leaf, layout, c_puct, simulations) in VARIANTS {
+            if !wanted(name) {
+                continue;
+            }
+            let cfg = VariantConfig { simulations, c_puct, seed: rs, leaf };
+            let tv = Instant::now();
+            let moves = match (layout, &range, &hist) {
+                (Layout::Range, Some(r), _) => variant::search(s, pos.seat, &cfg, &net, &r.0),
+                (Layout::Hist, _, Some(h)) => variant::search(s, pos.seat, &cfg, &net, h),
+                _ => variant::search(s, pos.seat, &cfg, &net, app.as_ref()),
+            };
+            seconds.insert(name.to_string(), json!(tv.elapsed().as_secs_f64()));
+            let rows: Vec<Value> = moves
+                .iter()
+                .map(|m| {
+                    json!({ "move": move_name(m.action), "visits": m.visits, "score": m.mean,
+                            "win_rate": m.win, "line": m.line, "line_depth": m.line_depth })
+                })
+                .collect();
+            variants.insert(name.to_string(), Value::Array(rows));
+        }
+        // The copy with the app's settings must give the app's own numbers.
+        let same = variants.get("app").map(|v| {
+            v.as_array().unwrap().iter().zip(st["judge"].as_array().unwrap()).all(|(a, b)| {
+                a["move"] == b["move"]
+                    && a["visits"] == b["visits"]
+                    && (a["score"].as_f64().unwrap() - b["score"].as_f64().unwrap()).abs() < 1e-9
+            })
+        });
+        put(
+            &out,
+            &json!({
+                "id": pos.id, "exact": false, "app_matches_judge": same,
+                "belief": check.map(|c| json!({
+                    "possible": c.possible, "tempering": c.tempering, "belief_ess": c.belief_ess,
+                    "history_ess": c.history_ess, "overlap": c.overlap,
+                    "history_on_belief_half": c.history_on_belief_half })),
+                "range_mode": range.as_ref().map(|r| r.1), "range_layouts": range.as_ref().map(|r| r.2),
+                "s_layouts": t_layouts, "s_hist": t_hist, "s_variant": seconds, "s_total": t.elapsed().as_secs_f64(),
+                "variants": variants,
+            }),
+        );
+    });
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
@@ -300,6 +470,7 @@ fn main() {
             args.get(4).map_or(0, |s| s.parse().unwrap()),
         ),
         Some("bench") => bench(&args[1..]),
+        Some("cause") => cause(&args[1..]),
         _ => eprintln!(
             "usage: range-ev positions|subset|stated|bench ... (see the top of src/main.rs)"
         ),
