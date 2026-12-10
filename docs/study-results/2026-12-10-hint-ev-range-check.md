@@ -873,21 +873,35 @@ closer to the play so far than this. With few-try moves hidden
 | tuning | 256 drawn, weighed by the history | 4.18 | -0.09 [-0.46, 0.21] | -0.06 | -1.19 | 70 % | 0.45 | +0.57 ± 0.26 |
 | tuning | all 2,048 candidates weighed by the history | 3.50 | 0.26 [0.04, 0.44] | 0.30 | -0.12 | 71 % | 0.43 | +0.52 ± 0.22 |
 | tuning | **the benchmark's own** | **2.21** | **0.57** [0.46, 0.67] | 0.54 | 0.31 | 70 % | 0.40 | +0.29 ± 0.14 |
+| tuning | the benchmark's own, 8,000 simulations | 2.16 | 0.68 [0.56, 0.77] | 0.69 | 0.41 | 71 % | 0.36 | +0.33 ± 0.13 |
 | fresh (504) | as built (belief weights) | 4.70 | 0.16 [-0.12, 0.35] | 0.13 | -0.26 | 65 % | 0.54 | +0.21 ± 0.41 |
 | fresh | 256 drawn, weighed by the history | 4.02 | 0.24 [-0.14, 0.50] | 0.18 | -0.92 | 66 % | 0.50 | +0.18 ± 0.35 |
 | fresh | all 2,048 candidates weighed by the history | 3.20 | 0.23 [-0.07, 0.45] | 0.25 | -0.59 | 65 % | 0.51 | +0.39 ± 0.28 |
 | fresh | **the benchmark's own** | **2.32** | **0.50** [0.23, 0.64] | 0.49 | -0.05 | 66 % | 0.48 | +0.16 ± 0.21 |
+| fresh | the benchmark's own, 8,000 simulations | 2.45 | 0.52 [0.35, 0.64] | 0.48 | 0.32 | 67 % | 0.44 | +0.29 ± 0.22 |
 
 Against the gate (share 0.70, listed 0.60, lowest band 0.40, first move best 69 % and the owner's
 aim above 70 %), the perfect layouts meet the error and the bias but not the shares, and the
 first move is the best no more often than today (70 % / 66 %). So retraining the belief network
 alone cannot pass; what is left is the value network's own error (stage 3 of the task).
 
-Still running: 8,000 simulations, and a walk keeping 2,048 layouts, both with the benchmark's
-layouts (queue jobs 1503-1511, variants `range_mover_sims8000`, `range_mover_k2048`,
-`range_mover_sims8000_k2048`; `range-ev cause --kept 2048 --tag _k2048`). §4 found more
-simulations do not shrink the gap, so little change is expected (inferred). The orchestrator
-(2026-12-10): these numbers go to the owner before any training run.
+**8,000 simulations with the perfect layouts** (jobs 1503-1511): four times the search lifts the
+tuning set's share to 0.68 (listed 0.69, lowest band 0.41), just under the gate, but not the
+fresh set's (0.52). The first move is the best in 71 % / 67 %, one point above 2,000
+simulations. The error does not shrink (2.16 / 2.45), as §4 found. So the value network's own
+error still caps the first move near 70 %, with perfect hidden cards and four times the search.
+
+Still to come: a walk keeping 2,048 layouts (variants `range_mover_k2048`,
+`range_mover_sims8000_k2048`), queue jobs 1513-1518. Jobs 1505-1511 were meant to run it but
+did not: `range_ev_cause_job.ps1` built its flags in `$only`, which PowerShell treats as the
+`[string]` parameter `$Only` (names ignore case), so the flags reached `range-ev` as one string
+split into letters. Every pass since Task 75 therefore ran all variants with the default
+flags; the numbers stay right (same settings, same seeds), only slower: the repeated pass
+matches the first one in all 1,874 of 1,874 rows compared (checked). Jobs 1505-1511 repeated
+the 512-layout pass with 8,000 simulations, which is where the rows above come from. Fixed
+2026-12-10 (the flags are now in `$flags`); one real position run gave the tagged variants
+with 2,048 layouts. The orchestrator (2026-12-10): these numbers go to the owner before any
+training run.
 
 ```powershell
 cargo build --release -p big2-evcheck --bin range-ev

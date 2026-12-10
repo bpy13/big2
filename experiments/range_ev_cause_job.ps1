@@ -26,10 +26,14 @@ $mine = for ($i = $Part; $i -lt $lines.Count; $i += $Parts) { $lines[$i] }
 $pos = Join-Path $Dir "cause\positions-$Name-$Part.jsonl"
 [IO.File]::WriteAllLines($pos, [string[]]$mine)
 $out = Join-Path $Dir "cause\$Name-$Part.jsonl"
-$only = if ($Only) { @('--only', $Only) } else { @() }
+# Not named $only: PowerShell names ignore case, so that is the [string] parameter $Only and
+# the flags would be joined into one string (before 2026-12-10 every pass ran all variants
+# with the default flags).
+$flags = @()
+if ($Only) { $flags += @('--only', $Only) }
 # -NoCheck skips the history check of the app's layouts (2 s a position; Task 76's passes).
-if ($NoCheck) { $only += '--no-check' }
-if ($Kept) { $only += @('--kept', $Kept) }
-if ($Tag) { $only += @('--tag', $Tag) }
-Invoke-Native $exe cause $pos (Join-Path $Dir 'stated.jsonl') $belief $out --threads $HkqThreads @only
+if ($NoCheck) { $flags += '--no-check' }
+if ($Kept) { $flags += @('--kept', "$Kept") }
+if ($Tag) { $flags += @('--tag', $Tag) }
+Invoke-Native $exe cause $pos (Join-Path $Dir 'stated.jsonl') $belief $out --threads $HkqThreads @flags
 exit 0
