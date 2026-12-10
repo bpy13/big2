@@ -25,6 +25,7 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
   (3) also show no number at all until both are in. Default: (1).
 - Note that Task 76's proposed pass mark (share 0.70) is the checker's, not yours; even both
   fixes reach 0.57. Details: `docs/study-results/2026-12-10-hint-ev-range-check.md` §9-11.
+- Card sent 2026-12-10 (orchestrator, in chat).
 
 ## Answered
 
