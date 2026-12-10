@@ -319,6 +319,10 @@ fn hint_gives_moves_with_numbers_and_reasons() {
     }
     assert!(h["budget_used_ms"].as_u64().unwrap() < 360 + 500, "{h}");
     assert!(h["simulations"].as_u64().unwrap() > 0);
+    // Task 76: a lower move is listed only with a score from at least 30 visits.
+    for m in moves.iter().skip(1) {
+        assert!(m["numbers"]["visits"].as_u64().unwrap() >= 30, "{m}");
+    }
 }
 
 #[test]

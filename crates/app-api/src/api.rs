@@ -11,7 +11,7 @@ use crate::shapes::{
     CurrentPlayJson, Event, GameConfig, PositionJson, Reason, StartJson, TurnJson, API_VERSION,
 };
 use crate::solver::{
-    bot_move, grade_for, judge, loss_of, Judgement, LEVELS, REFERENCE_SIMULATIONS,
+    bot_move, grade_for, judge, loss_of, Judgement, EVALUATED_VISITS, LEVELS, REFERENCE_SIMULATIONS,
 };
 use big2_big2::belief_net::BeliefNet;
 use big2_big2::{Action, RuleSet, Scoring, State, NUM_PLAYERS};
@@ -399,12 +399,17 @@ impl Api {
             self.belief.as_deref(),
         );
         let legal = g.state.legal_actions_vec();
+        // A searched move below the first is listed only with enough visits for its score
+        // to mean something (Task 75: 12-18 points off under 30, 0.00 when never tried).
+        // The exact endgame's scores are exact at any count.
         let moves: Vec<Value> = j
             .analysis
             .moves
             .iter()
+            .enumerate()
+            .filter(|(i, m)| *i == 0 || j.exact || m.visits >= EVALUATED_VISITS)
             .take(3)
-            .map(|m| move_json(&g.state, &legal, m, &j))
+            .map(|(_, m)| move_json(&g.state, &legal, m, &j))
             .collect();
         Ok(json!({
             "seat": seat,

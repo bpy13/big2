@@ -34,7 +34,8 @@ use big2_big2::belief_net::BeliefNet;
 use big2_big2::history::deal_count;
 use big2_big2::Action;
 use big2_evcheck::variant::{
-    self, app_sampler, belief_check, history_sampler, Layouts, Leaf, VariantConfig,
+    self, app_sampler, belief_check, belief_power_sampler, candidates, history_sampler,
+    sir_sampler, Layouts, Leaf, VariantConfig,
 };
 use big2_evcheck::*;
 use big2_games::Game;
@@ -305,10 +306,16 @@ enum Layout {
     Range,
     /// The app's 2,048 candidates weighed by the history posterior.
     Hist,
+    /// The app's 2,048 candidates weighed by the belief network to this fixed power
+    /// (Task 76: the app tempers to at most 1).
+    Power(f64),
+    /// This many layouts drawn by the app's belief weights, weighed by the history
+    /// (importance weights; Task 76's phone-sized history weighing).
+    Sir(usize),
 }
 
 /// The variants of `cause`: name, leaf, layouts, c_puct, simulations.
-const VARIANTS: [(&str, Leaf, Layout, f64, u64); 13] = [
+const VARIANTS: [(&str, Leaf, Layout, f64, u64); 19] = [
     ("app", Leaf::Next, Layout::App, 2.5, 2000),
     ("mover", Leaf::Mover, Layout::App, 2.5, 2000),
     ("range", Leaf::Next, Layout::Range, 2.5, 2000),
@@ -323,6 +330,13 @@ const VARIANTS: [(&str, Leaf, Layout, f64, u64); 13] = [
     // About the app's search time: the mover's-side leaf costs about 1.7 times a simulation.
     ("mover_sims1000", Leaf::Mover, Layout::App, 2.5, 1000),
     ("hist_mover_sims1000", Leaf::Mover, Layout::Hist, 2.5, 1000),
+    // Task 76: the belief network's weights untempered, and sharpened.
+    ("mover_pow1", Leaf::Mover, Layout::Power(1.0), 2.5, 2000),
+    ("mover_pow2", Leaf::Mover, Layout::Power(2.0), 2.5, 2000),
+    ("mover_pow4", Leaf::Mover, Layout::Power(4.0), 2.5, 2000),
+    ("mover_sir16", Leaf::Mover, Layout::Sir(16), 2.5, 2000),
+    ("mover_sir64", Leaf::Mover, Layout::Sir(64), 2.5, 2000),
+    ("mover_sir256", Leaf::Mover, Layout::Sir(256), 2.5, 2000),
 ];
 
 /// Layouts from the history posterior: every layout with its weight when there are at
@@ -401,7 +415,10 @@ fn cause(args: &[String]) {
             Some(ns) => Box::new(ns),
             None => Box::new(big2_search::RulesMask::default()),
         };
-        let check = belief_check(&net, s, pos.seat, &belief, rs);
+        // The history check weighs every candidate (2 s a position): skipped with --no-check.
+        let check = (!args.iter().any(|a| a == "--no-check"))
+            .then(|| belief_check(&net, s, pos.seat, &belief, rs))
+            .flatten();
         let wanted = |name: &str| only.is_empty() || only.split(',').any(|o| o == name);
         let needs = |l: Layout| VARIANTS.iter().any(|v| v.2 == l && wanted(v.0));
         let range = needs(Layout::Range).then(|| posterior_layouts(&net, pos, max_listed, kept, thin));
@@ -409,6 +426,10 @@ fn cause(args: &[String]) {
         let th = Instant::now();
         let hist = if needs(Layout::Hist) { history_sampler(&net, s, pos.seat, &belief, rs) } else { None };
         let t_hist = th.elapsed().as_secs_f64();
+        let needs_sir = VARIANTS.iter().any(|v| matches!(v.2, Layout::Sir(_)) && wanted(v.0));
+        let cands = needs_sir.then(|| candidates(&net, s, pos.seat, &belief, rs)).flatten();
+        let tempering = app_sampler(s, pos.seat, &belief, rs).map_or(1.0, |ns| ns.tempering());
+        let mut sir_calls = serde_json::Map::new();
         let mut variants = serde_json::Map::new();
         let mut seconds = serde_json::Map::new();
         for (name, leaf, layout, c_puct, simulations) in VARIANTS {
@@ -417,9 +438,23 @@ fn cause(args: &[String]) {
             }
             let cfg = VariantConfig { simulations, c_puct, seed: rs, leaf };
             let tv = Instant::now();
+            let power = match layout {
+                Layout::Power(t) => belief_power_sampler(s, pos.seat, &belief, rs, t),
+                Layout::Sir(k) => cands
+                    .as_ref()
+                    .and_then(|c| sir_sampler(&net, c, s, pos.seat, tempering, k, rs))
+                    .map(|(l, calls)| {
+                        sir_calls.insert(name.to_string(), json!(calls));
+                        l
+                    }),
+                _ => None,
+            };
             let moves = match (layout, &range, &hist) {
                 (Layout::Range, Some(r), _) => variant::search(s, pos.seat, &cfg, &net, &r.0),
                 (Layout::Hist, _, Some(h)) => variant::search(s, pos.seat, &cfg, &net, h),
+                (Layout::Power(_) | Layout::Sir(_), _, _) if power.is_some() => {
+                    variant::search(s, pos.seat, &cfg, &net, power.as_ref().unwrap())
+                }
                 _ => variant::search(s, pos.seat, &cfg, &net, app.as_ref()),
             };
             seconds.insert(name.to_string(), json!(tv.elapsed().as_secs_f64()));
@@ -449,7 +484,7 @@ fn cause(args: &[String]) {
                     "history_ess": c.history_ess, "overlap": c.overlap,
                     "history_on_belief_half": c.history_on_belief_half })),
                 "range_mode": range.as_ref().map(|r| r.1), "range_layouts": range.as_ref().map(|r| r.2),
-                "s_layouts": t_layouts, "s_hist": t_hist, "s_variant": seconds, "s_total": t.elapsed().as_secs_f64(),
+                "s_layouts": t_layouts, "s_hist": t_hist, "s_variant": seconds, "sir_calls": sir_calls, "s_total": t.elapsed().as_secs_f64(),
                 "variants": variants,
             }),
         );

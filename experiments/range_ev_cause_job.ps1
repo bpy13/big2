@@ -11,7 +11,7 @@
 # Runs the frozen copy cause\range-ev-cause.exe; appends to cause\<Name>-<k>.jsonl and skips
 # the positions already there, so adding the job again carries on. A second pass with other
 # variants: -Only 'hist,hist_mover' -Name extra (exe cause\range-ev-extra.exe, rows extra-<k>.jsonl).
-param([string]$Dir = '', [int]$Part = 0, [int]$Parts = 1, [string]$Only = '', [string]$Name = 'cause')
+param([string]$Dir = '', [int]$Part = 0, [int]$Parts = 1, [string]$Only = '', [string]$Name = 'cause', [switch]$NoCheck)
 . "$env:USERPROFILE/OneDrive/Documents/workspace/repo/.claude/job-queue/job-prelude.ps1"
 $repo = Split-Path $PSScriptRoot -Parent
 if (-not $Dir) { $Dir = Join-Path $repo 'runs\range_ev' }
@@ -23,5 +23,7 @@ $pos = Join-Path $Dir "cause\positions-$Part.jsonl"
 [IO.File]::WriteAllLines($pos, [string[]]$mine)
 $out = Join-Path $Dir "cause\$Name-$Part.jsonl"
 $only = if ($Only) { @('--only', $Only) } else { @() }
+# -NoCheck skips the history check of the app's layouts (2 s a position; Task 76's passes).
+if ($NoCheck) { $only += '--no-check' }
 Invoke-Native $exe cause $pos (Join-Path $Dir 'stated.jsonl') $belief $out --threads $HkqThreads @only
 exit 0

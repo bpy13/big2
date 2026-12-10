@@ -703,9 +703,32 @@ search gives the test copy's numbers exactly (`variant.rs`,
 `tests::the_copy_reproduces_judge` with the mover's-side leaf). The search stays at 2,000
 simulations (the owner's choice for hint, review and grade, decisions 0009 and 0010).
 
-**Not built, waiting for the owner** (inbox question of Task 75): hiding the score of a listed
-move with fewer than 30 visits, and dealing the hidden cards by the play history (§11 (b)). Both
-change what the app shows beyond the number itself. The app-api call's shape is unchanged.
+**The owner's answer (2026-12-10): "let's wait for the full fix".** hk-games pins nothing until
+the hidden cards are also dealt to agree with the play so far, within the phone's 800 ms, and
+few-try moves hide their score. Then one pin.
+
+**Built: few-try moves no longer show a score.** `Api::hint` lists a move below the first only
+when the search tried it at least 30 times (`EVALUATED_VISITS`), so an unvisited move no longer
+shows 0.00. The exact endgame's moves stay listed at any count: their scores are exact. The hint
+may now list one or two moves instead of three; hk-games' interface already says "up to 3
+moves", so the call's shape is unchanged.
+
+**Being measured: dealing the hidden cards by the play history at phone cost.** §11's weighing
+of all 2,048 candidates takes far more than 800 ms on a phone. Two cheaper ways, on both
+position sets (`range-ev cause`, variants `mover_pow*` and `mover_sir*`; report
+`experiments/range_ev_layouts_report.py`):
+
+1. The belief network's weights untempered or sharpened (power 1, 2, 4). Today they are
+   flattened until a quarter of the 2,048 candidates count; the history leaves about 15. No
+   extra cost on the phone.
+2. 16, 64 or 256 layouts drawn by the belief weights, each weighed by the history and divided
+   by its chance of being drawn. The phone weighs only those. On 4 trial positions that cost
+   82, 342 and 1,202 network calls (median); a call takes about 0.7 ms in Node WebAssembly, so
+   64 layouts cost about 0.25 s of the 800 ms (estimated).
+
+Queue jobs 1470 (the 1,008 positions) and 1471 (the 504 fresh ones) run them. The way that
+meets the gate at the least phone cost goes into `solver::judge`; if neither does, the numbers
+go to the owner.
 
 **The gate on the same 1,008 positions** (built by `range-ev stated` with the fixed engine;
 `experiments/range_ev_fix_report.py`). "Serious" moves have at least 30 visits; the targets are
@@ -755,8 +778,31 @@ simulations kept. Review and grade use the same search, so their scores move wit
 the pick, which drives the grade's word, is the benchmark's best as often as before (70 %).
 
 **Fresh positions** (504 decisions from a new seed, 42 a cell, never used to tune anything):
-queue job 1450 (`experiments/range_ev_fix_job.ps1`) builds the positions, today's and the fixed
-hint, the benchmark and the gate table in `runs/range_ev_fresh/gate.md`. Results to be added here.
+queue job 1450 (`experiments/range_ev_fix_job.ps1`) built the positions, today's and the fixed
+hint, the benchmark and the gate table (`runs/range_ev_fresh/gate.md`). All 504 scored:
+
+| Measure | Before | After [95 %] | Value head alone | Target | Met |
+|---|---:|---:|---:|---|---|
+| First move's score error, RMS (net of the benchmark's own) | 7.21 | **4.70** | 4.88 | at most 4.7 | yes (just) |
+| Share, every serious move | -0.64 | **0.16** [-0.12, 0.35] | 0.82 | at least 0.70 | no |
+| Share, the hint's listed serious moves | -0.50 | **0.13** [-0.19, 0.36] | – | at least 0.60 | no |
+| Listed moves (not first) shown from fewer than 30 visits | 298 | 314 | – | 0 | no (now hidden, see above) |
+| First move is the benchmark's best | 65 % | **65 %** | – | at least 69 % | no |
+| Points lost a decision | 0.59 | **0.54** | – | at most 0.55 | yes |
+| Bias of the first move's score | -0.78 ± 0.63 | +0.21 ± 0.41 | – | within ±0.5 | yes |
+
+| Cards left | n | Before: error | After: error | Before: share | After: share [95 %] |
+|---|---:|---:|---:|---:|---:|
+| 45-52 | 84 | 10.61 | 3.57 | -0.76 | -0.07 [-1.02, 0.64] |
+| 37-44 | 84 | 8.27 | 3.66 | -3.52 | -0.08 [-0.75, 0.31] |
+| 29-36 | 84 | 9.46 | 8.72 | -0.70 | -0.26 [-1.45, 0.27] |
+| 21-28 | 84 | 5.72 | 4.75 | -0.14 | 0.26 [0.03, 0.39] |
+| 13-20 | 84 | 2.82 | 2.55 | 0.22 | 0.39 [0.15, 0.59] |
+| 2-12 | 84 | 1.04 | 1.06 | 0.83 | 0.83 [0.63, 0.91] |
+
+The fresh set confirms the error cut (7.21 to 4.70) but gives a weaker share than the tuning set
+(0.16 against 0.38). The first move is the best as often as before (65 %); 69 % was the tuning
+set's level, not reached here before the fix either.
 
 **Reproduce.**
 

@@ -409,7 +409,7 @@ fn normalise(l: &[f64], t: f64) -> Vec<f64> {
 /// The app's 2,048 candidate layouts (the same random numbers as [`app_sampler`]) with
 /// the belief network's log-weight and the history posterior's log-weight of each
 /// (`-inf` for a layout the rules exclude). `None` without a history.
-fn candidates(
+pub fn candidates(
     net: &std::sync::Arc<PvNet>,
     root: &State,
     observer: usize,
@@ -450,6 +450,92 @@ pub fn history_sampler(
 ) -> Option<Layouts> {
     let (deals, _, lh) = candidates(net, root, observer, belief, seed)?;
     let p = normalise(&lh, 1.0);
+    Some(Layouts::new(deals.iter().map(|d| d.hands()).collect(), &p))
+}
+
+/// A phone-sized history weighing (Task 76, option 2): `k` layouts drawn from the app's
+/// candidates by the app's own belief weights, each then weighed by the history and
+/// divided by the chance it was drawn (importance weights), so the draws aim at the
+/// history posterior while only `k` layouts are weighed. Returns the layouts and the
+/// network calls a fresh weighing of the distinct drawn layouts makes (the phone's cost).
+/// `None` without a history.
+pub fn sir_sampler(
+    net: &std::sync::Arc<PvNet>,
+    cands: &(Vec<State>, Vec<f64>, Vec<f64>),
+    root: &State,
+    observer: usize,
+    tempering: f64,
+    k: usize,
+    seed: u64,
+) -> Option<(Layouts, u64)> {
+    let (deals, lb, lh) = cands;
+    let q = normalise(lb, tempering);
+    let cum: Vec<f64> = q
+        .iter()
+        .scan(0.0, |a, &x| {
+            *a += x;
+            Some(*a)
+        })
+        .collect();
+    let mut rng = PortableRng::seed_from_u64(seed ^ 0x51_4B);
+    let mut drawn = Vec::with_capacity(k);
+    for _ in 0..k {
+        let u = rng.gen::<f64>() * cum[cum.len() - 1];
+        drawn.push(cum.partition_point(|&c| c <= u).min(cum.len() - 1));
+    }
+    let mx = drawn
+        .iter()
+        .map(|&i| lh[i])
+        .fold(f64::NEG_INFINITY, f64::max);
+    if mx == f64::NEG_INFINITY {
+        return None; // no drawn layout explains the play: the caller falls back
+    }
+    let w: Vec<f64> = drawn.iter().map(|&i| (lh[i] - mx).exp() / q[i]).collect();
+    // What the phone would pay: one fresh weighing of the distinct drawn layouts.
+    let mut fresh = big2_big2::history::HistoryWeights::new(net.clone(), observer);
+    fresh.sync(root);
+    let mut seen = std::collections::HashSet::new();
+    for &i in &drawn {
+        if seen.insert(i) {
+            fresh.log_lik(&deals[i]);
+        }
+    }
+    let calls = fresh.stats().replay_evals;
+    let hands = drawn.iter().map(|&i| deals[i].hands()).collect();
+    Some((Layouts::new(hands, &w), calls))
+}
+
+/// The app's own 2,048 candidates weighed by the belief network raised to the fixed power
+/// `t` (Task 76: the app tempers to `t` ≤ 1 so that a quarter of the candidates count;
+/// the history leaves about 15). No history weighing, so no extra cost on the phone.
+/// `None` without a history.
+pub fn belief_power_sampler(
+    root: &State,
+    observer: usize,
+    belief: &BeliefNet,
+    seed: u64,
+    t: f64,
+) -> Option<Layouts> {
+    if root.history().is_empty() {
+        return None;
+    }
+    let mut rng = PortableRng::seed_from_u64(seed ^ BELIEF_SALT);
+    let deals: Vec<State> = (0..big2_app_api::solver::BELIEF_CANDIDATES)
+        .map(|_| root.determinize(observer, &mut rng))
+        .collect();
+    let lb: Vec<f64> = BeliefPrior(belief)
+        .log_weights(root, observer, &deals)
+        .into_iter()
+        .zip(&deals)
+        .map(|(l, d)| {
+            if big2_games::Rewind::history_consistent(d) {
+                l
+            } else {
+                f64::NEG_INFINITY
+            }
+        })
+        .collect();
+    let p = normalise(&lb, t);
     Some(Layouts::new(deals.iter().map(|d| d.hands()).collect(), &p))
 }
 
