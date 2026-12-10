@@ -18,6 +18,10 @@ so far. Changing both cuts the score's error from 6.73 to 2.21 points and makes 
 between serious moves usable (share 0.57). The phone's WebAssembly gives the same hints as this
 source.
 
+**Fix (Task 76, §12):** the engine now reads the value from the mover's side: error 6.73 to
+4.46, share on serious moves -0.81 to 0.38, the pick as good as before. Dealing by the history
+and hiding few-visit scores wait for the owner.
+
 Measured on 1,008 decisions, against a benchmark whose own error is about 0.5 points a move:
 
 | What | Result |
@@ -687,3 +691,82 @@ cargo test --release -p big2-evcheck; python -m pytest -q python/tests/test_rang
 Cost: queue jobs 1426-1429 (main pass, 1.5 thread-hours), 1434-1437 (history-weighed
 candidates), 1438-1441 (1,000 simulations), about 3 thread-hours in all, no GPU; the WebAssembly
 check about 10 minutes. No paid API spend.
+
+## 12. Fix (plan Task 76)
+
+**Built: the value of each new search position is now read from the mover's side.** This is
+§11's cheap half (a). After a move, the other seats play the network's top move until the mover
+is to move again; the network values that position from the mover's side
+(`crates/search/src/puct.rs`, `LeafView::Observer`; `solver::judge` turns it on, so hint, review
+and grade all use it). The bots and training keep the old reading (the default). The engine's
+search gives the test copy's numbers exactly (`variant.rs`,
+`tests::the_copy_reproduces_judge` with the mover's-side leaf). The search stays at 2,000
+simulations (the owner's choice for hint, review and grade, decisions 0009 and 0010).
+
+**Not built, waiting for the owner** (inbox question of Task 75): hiding the score of a listed
+move with fewer than 30 visits, and dealing the hidden cards by the play history (§11 (b)). Both
+change what the app shows beyond the number itself. The app-api call's shape is unchanged.
+
+**The gate on the same 1,008 positions** (built by `range-ev stated` with the fixed engine;
+`experiments/range_ev_fix_report.py`). "Serious" moves have at least 30 visits; the targets are
+the checker's proposal, not the owner's pass mark:
+
+| Measure | Before | After [95 %] | Value head alone | Target | Met |
+|---|---:|---:|---:|---|---|
+| First move's score error, RMS (net of the benchmark's own) | 6.73 | **4.46** | 4.71 | at most 4.7 | yes |
+| Share, every serious move | -0.81 | **0.38** [0.25, 0.49] | 0.78 | at least 0.70 | no |
+| Share, the hint's listed serious moves | -0.43 | **0.33** [0.22, 0.42] | – | at least 0.60 | no |
+| Share in each 21-52 card band (lowest band) | -1.82 | **0.19** (21-28) | – | at least 0.40 | no |
+| Listed moves (not first) shown from fewer than 30 visits | 565 | 594 | – | 0 | no: waits on the owner |
+| First move is the benchmark's best | 70 % | **70 %** | – | at least 69 % | yes |
+| Points lost a decision | 0.51 | **0.46** | – | at most 0.55 | yes |
+| Bias of the first move's score | +0.11 ± 0.42 | +0.55 ± 0.28 | – | within ±0.5 | no (just) |
+| Hint time on the PC (no budget) | – | about 1.75 times | – | dropped by the owner's choice of 2,000 | – |
+
+By stage:
+
+| Cards left | n | Before: error | After: error | Before: share | After: share [95 %] |
+|---|---:|---:|---:|---:|---:|
+| 45-52 | 168 | 10.13 | 4.25 | -0.77 | 0.58 [0.09, 0.75] |
+| 37-44 | 168 | 8.64 | 4.85 | -1.82 | 0.26 [-0.03, 0.41] |
+| 29-36 | 168 | 6.35 | 4.59 | -1.10 | 0.25 [-0.09, 0.44] |
+| 21-28 | 168 | 6.60 | 6.84 | -0.24 | 0.19 [-0.04, 0.38] |
+| 13-20 | 168 | 3.06 | 2.95 | 0.09 | 0.03 [-0.19, 0.29] |
+| 2-12 | 168 | 1.17 | 1.18 | 0.78 | 0.77 [0.62, 0.86] |
+
+These equal §9's row (a) to the last digit, as they should: the engine now runs that variant.
+The fix removes the misleading sign (every band's share is now 0 or above) and halves the error
+early in the deal. It does not reach the proposed shares: the middle of the deal (21-36 cards)
+needs the hidden cards dealt by the history as well (§9: both together give share 0.57).
+
+The example of §1 (deal `g202612100001169`, answer K♥): today the hint shows pass -1.50, 2♦
++4.19, 2♠ +4.45; after the fix pass +5.78, 2♦ +4.22, 2♠ +4.94. The benchmark: +7.35, +5.73,
++5.61. Passing now shows as the best, as it is.
+
+**Time.** On the PC, both builds alternating three times on the same 60 positions: the median
+hint went from 0.24 s to 0.42 s (sum 14.5 s to 25.3 s, about 1.75 times). In Node WebAssembly
+(the phone stand-in) at the app's 800 ms budget, the two builds taking turns on 40 positions:
+simulations done median 1,192 before and 776 after (min 320 and 112; 11 and 6 of 40 reached
+2,000). The phone's time a hint stays 800 ms; its search does about a third fewer simulations.
+(§10's 432 was measured under other load on the PC; only side-by-side numbers compare.)
+
+**Grades and puzzles.** Not re-measured: the orchestrator ruled them out with the 2,000
+simulations kept. Review and grade use the same search, so their scores move with the hint's;
+the pick, which drives the grade's word, is the benchmark's best as often as before (70 %).
+
+**Fresh positions** (504 decisions from a new seed, 42 a cell, never used to tune anything):
+queue job 1450 (`experiments/range_ev_fix_job.ps1`) builds the positions, today's and the fixed
+hint, the benchmark and the gate table in `runs/range_ev_fresh/gate.md`. Results to be added here.
+
+**Reproduce.**
+
+```powershell
+cargo build --release -p big2-evcheck --bin range-ev
+# the fixed hint on the 1,008 positions (positions and benchmark from §8's run)
+range-ev.exe stated runs\range_ev_fix\positions.jsonl models\big2-belief.pknn runs\range_ev_fix\stated.jsonl
+python experiments\range_ev_fix_report.py runs\range_ev_fix runs\range_ev_fix\gate.md
+# the phone stand-in, two nodejs builds of crates/app-api (wasm-pack --target nodejs)
+node experiments\hint_budget_wasm.mjs runs\range_ev_fix\positions.jsonl models\big2-belief.pknn 40 800 <pkg-before> <pkg-fix>
+```
+
+Cost: about 2 thread-hours of CPU on the PC, no GPU, plus queue job 1450. No paid API spend.

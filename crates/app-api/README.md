@@ -24,7 +24,10 @@ Hint, review and grade ask the same reference (`solver::judge`), so they agree (
 D163; big2 decision 0009):
 
 - **Search.** PUCT at 2,000 simulations on the hour-88 self-play network (the network `expert`
-  plays), `c_puct` 2.5, one thread, no rollouts. Hidden cards: drawn from 2,048 candidate deals
+  plays), `c_puct` 2.5, one thread, no rollouts. Each new position in the search is valued from the
+  side of the player asking: the other seats play the network's top move until that player is to
+  move again, and the network values that position (Task 76; before, the next player's view was
+  read, which put the shown scores 6.7 points off; now 4.5). Hidden cards: drawn from 2,048 candidate deals
   weighed by the belief network when the app has loaded it (`load_belief`) and the position has a
   history; otherwise uniform deals minus those the rules exclude (the rules mask).
 - **Exact endgame.** With at most 12 cards hidden from the player and at most 10 in all hands,

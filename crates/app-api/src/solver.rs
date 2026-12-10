@@ -5,7 +5,8 @@
 //!   greedy (`medium`), ISMCTS-500 (`hard`) and the network's top move (`expert`, Task
 //!   39's verdict).
 //! * **Reference.** Hint, review and grade all ask [`judge`]: PUCT at 2,000
-//!   simulations on the same network (`c_puct` 2.5), hidden cards drawn from the
+//!   simulations on the same network (`c_puct` 2.5), each new position valued from the
+//!   asking player's side (`LeafView::Observer`, Task 76), hidden cards drawn from the
 //!   belief network when the app has loaded it and the position has a history, else
 //!   the rules mask; the exact information-set endgame at 12 or fewer hidden cards.
 //!   This is Task 42's reference (decision 0009: deeper search in the background),
@@ -26,7 +27,8 @@ use big2_games::PortableRng;
 use big2_games::{Game, Policy, PriorValue};
 use big2_search::{
     infoset_endgame, ismcts, puct_from_move, puct_with, Analysis, BeliefConfig, DealPrior,
-    InfosetConfig, IsmctsConfig, MoveStats, NetSampler, Objective, PuctConfig, RulesMask, Sampler,
+    InfosetConfig, IsmctsConfig, LeafView, MoveStats, NetSampler, Objective, PuctConfig, RulesMask,
+    Sampler,
 };
 use rand::{Rng, SeedableRng};
 use std::sync::{Arc, OnceLock};
@@ -404,6 +406,8 @@ pub fn judge(
         threads: 1,
         seed,
         objective: Objective::Score,
+        // The shown score is the mover's: value each leaf from the mover's side (Task 76).
+        leaf_view: LeafView::Observer,
         ..PuctConfig::default()
     };
     let left = || deadline.map(|d| d.saturating_duration_since(Instant::now()));

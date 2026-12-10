@@ -4,13 +4,13 @@
 //! [`search`] is `big2_search::puct`'s one-thread search as `solver::judge` runs it
 //! (no rollouts, no endgame solver inside the tree, utilities = score / the largest
 //! possible score), written out here so each part can be swapped without touching the
-//! app. With [`VariantConfig::app`] and [`app_sampler`] it returns the app's own moves,
-//! visits and scores, number for number (`tests::the_copy_reproduces_judge`). The
-//! switches:
+//! app. With [`VariantConfig::app`] (leaf [`Leaf::Mover`] since Task 76) and
+//! [`app_sampler`] it returns the app's own moves, visits and scores, number for number
+//! (`tests::the_copy_reproduces_judge`). The switches:
 //!
-//! * [`Leaf`]: whose side a new node's value is read from. The app reads it from the
-//!   player to move at the new node (usually the next opponent, who sees their own
-//!   cards and not the mover's); [`Leaf::Mover`] lets the opponents play the network's
+//! * [`Leaf`]: whose side a new node's value is read from. Before Task 76 the app read it
+//!   from the player to move at the new node (usually the next opponent, who sees their
+//!   own cards and not the mover's); [`Leaf::Mover`] (the app since Task 76) lets the opponents play the network's
 //!   top move up to the mover's next turn and reads the value from the mover's side.
 //! * The sampler: the belief network's layouts ([`app_sampler`]) or layouts drawn from
 //!   the history posterior, the benchmark's own distribution ([`Layouts`]).
@@ -52,7 +52,8 @@ pub struct VariantConfig {
 }
 
 impl VariantConfig {
-    /// The app's reference search (`solver::judge`) with `seed`.
+    /// The app's reference search (`solver::judge`) with `seed` as Task 75 measured it,
+    /// before Task 76 (the app now reads leaves as [`Leaf::Mover`]).
     pub fn app(seed: u64) -> Self {
         VariantConfig {
             simulations: big2_app_api::solver::REFERENCE_SIMULATIONS,
@@ -568,7 +569,12 @@ mod tests {
                 Some(ns) => Box::new(ns),
                 None => Box::new(big2_search::RulesMask::default()),
             };
-            let v = search(s, p.seat, &VariantConfig::app(rs), &net, sampler.as_ref());
+            // Since Task 76 the app reads each leaf from the mover's side.
+            let app = VariantConfig {
+                leaf: Leaf::Mover,
+                ..VariantConfig::app(rs)
+            };
+            let v = search(s, p.seat, &app, &net, sampler.as_ref());
             assert_eq!(v.len(), j.analysis.moves.len());
             for (x, y) in v.iter().zip(&j.analysis.moves) {
                 assert_eq!(x.action, y.action, "{}", p.id);

@@ -1036,6 +1036,7 @@ fn analyze<'py>(
                         .unwrap_or(defaults.leaf_network_weight),
                     rollout_moves: rollout_moves.unwrap_or(defaults.rollout_moves),
                     infoset_endgame: None, // solved above when asked for
+                    leaf_view: defaults.leaf_view,
                 };
                 // With λ = 1 (the default) the rollout is never played: same result as `puct`.
                 let bcfg = BeliefConfig {

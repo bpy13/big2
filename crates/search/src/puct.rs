@@ -92,6 +92,23 @@ pub struct PuctConfig {
     /// ([`crate::infoset_endgame`]: every deal solved, no network); when its node
     /// budget runs out, the normal search runs. `None` (the default) never does.
     pub infoset_endgame: Option<InfosetConfig>,
+    /// Whose view of a new leaf the network values (build plan Task 76). See [`LeafView`].
+    pub leaf_view: LeafView,
+}
+
+/// Whose view of a new leaf position the network's value comes from.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LeafView {
+    /// The player to move at the leaf (an opponent in most leaves), who sees its own
+    /// sampled hand and not the observer's. The default; the bots and training use it.
+    #[default]
+    ToMove,
+    /// The observer's: the other seats play the network's top move until the observer
+    /// is to move again (or the deal ends), and the network values that position.
+    /// The range-EV check (study results 2026-12-10, section 9) found the hint's shown
+    /// score 6.7 points off with `ToMove` and 4.5 with this. Costs about 1.7 times a
+    /// simulation. Only used without rollouts (`leaf_network_weight` 1).
+    Observer,
 }
 
 impl Default for PuctConfig {
@@ -109,6 +126,7 @@ impl Default for PuctConfig {
             leaf_network_weight: 1.0,
             rollout_moves: 0,
             infoset_endgame: None,
+            leaf_view: LeafView::ToMove,
         }
     }
 }
@@ -598,7 +616,13 @@ where
     node.value_to_move = cfg.objective.utility_estimate(root, &est, to_move);
     let lambda = cfg.leaf_network_weight;
     if lambda >= 1.0 {
-        // Today's behaviour: no rollout, and the random generator is not touched.
+        // No rollout, and the random generator is not touched.
+        let observer = root
+            .current_player()
+            .expect("the root has a player to move");
+        if cfg.leaf_view == LeafView::Observer && to_move != observer {
+            return observer_view(s.clone(), observer, &legal, &node.priors, ctx.net);
+        }
         return est;
     }
     let rollout = ctx
@@ -614,6 +638,49 @@ where
     Estimate {
         scores: mix(&est.scores, &played.scores),
         wins: mix(&est.wins, &played.wins),
+    }
+}
+
+/// [`LeafView::Observer`]: from `s`, whose legal actions and their priors are given,
+/// every other seat plays the network's top move (first on ties) until `observer`
+/// is to move or the deal ends; the network's estimate there, or the outcome.
+fn observer_view<G, N>(
+    mut s: G,
+    observer: Player,
+    legal: &[G::Action],
+    priors: &[(G::Action, f64)],
+    net: &N,
+) -> Estimate
+where
+    G: Game,
+    N: PriorValue<G>,
+{
+    let top = |legal: &[G::Action], prior: &[f64]| {
+        let mut best = 0;
+        for (i, p) in prior.iter().enumerate() {
+            if *p > prior[best] {
+                best = i;
+            }
+        }
+        legal[best]
+    };
+    let first: Vec<f64> = priors.iter().map(|(_, p)| *p).collect();
+    s.apply(top(legal, &first));
+    let mut legal = Vec::with_capacity(64);
+    loop {
+        let Some(p) = s.current_player() else {
+            return Estimate::from(&s.outcome().expect("a finished game has an outcome"));
+        };
+        s.legal_actions(&mut legal);
+        if p == observer {
+            return net.prior_value(&s, &legal).1;
+        }
+        let a = if legal.len() == 1 {
+            legal[0]
+        } else {
+            top(&legal, &net.prior_value(&s, &legal).0)
+        };
+        s.apply(a);
     }
 }
 
@@ -714,6 +781,57 @@ mod tests {
             simulations,
             ..Default::default()
         }
+    }
+
+    /// The observer's leaf view: reproducible, every simulation counted, and other
+    /// values than the default view (its leaves are valued at the observer's turn).
+    #[test]
+    fn observer_leaf_view_values_from_the_observers_turn() {
+        let net = tiny_net();
+        let s = mid_game(11, 6);
+        let me = s.current_player().unwrap();
+        let obs = PuctConfig {
+            seed: 3,
+            leaf_view: LeafView::Observer,
+            ..cfg(200)
+        };
+        let a = puct(&s, me, &obs, &net).analysis;
+        let b = puct(&s, me, &obs, &net).analysis;
+        assert_eq!(fingerprint(&a), fingerprint(&b));
+        assert_eq!(a.simulations, 200);
+        let to_move = puct(
+            &s,
+            me,
+            &PuctConfig {
+                leaf_view: LeafView::ToMove,
+                ..obs
+            },
+            &net,
+        );
+        assert_ne!(fingerprint(&a), fingerprint(&to_move.analysis));
+
+        // Played on by hand: the other seats' top moves up to the observer's turn.
+        let mut t = s.clone();
+        t.apply(s.legal_actions_vec()[0]);
+        let legal = t.legal_actions_vec();
+        let (prior, _) = net.prior_value(&t, &legal);
+        let priors: Vec<_> = legal.iter().copied().zip(prior).collect();
+        let got = observer_view(t.clone(), me, &legal, &priors, &net);
+        let mut u = t;
+        while let Some(p) = u.current_player() {
+            let l = u.legal_actions_vec();
+            if p == me {
+                break;
+            }
+            let pr = net.prior_value(&u, &l).0;
+            let i = (0..l.len()).fold(0, |b, i| if pr[i] > pr[b] { i } else { b });
+            u.apply(l[i]);
+        }
+        let want = match u.current_player() {
+            Some(_) => net.prior_value(&u, &u.legal_actions_vec()).1,
+            None => Estimate::from(&u.outcome().unwrap()),
+        };
+        assert_eq!(got.scores, want.scores);
     }
 
     /// (a) One thread and a seed: two runs give byte-identical analyses.
