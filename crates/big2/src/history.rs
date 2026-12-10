@@ -320,7 +320,10 @@ impl HistoryWeights {
                 }
                 total += f;
             }
-            s.apply(a);
+            // Another seat's move may be illegal with the hand this layout gives it (that
+            // seat's own weight is then 0); seat q's weight only needs the public record,
+            // so the move is applied unchecked (release builds never check anyway).
+            s.apply_unchecked(a);
         }
         self.memo[q].insert(h, total);
         total

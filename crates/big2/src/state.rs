@@ -447,7 +447,10 @@ impl State {
         Ok(action)
     }
 
-    fn apply_unchecked(&mut self, action: Action) {
+    /// [`Game::apply`] without the debug-build legality check (release builds never check).
+    /// For replays of a history on trial hands, where another seat's move may be illegal
+    /// with the hand that layout gives it ([`crate::history`]).
+    pub(crate) fn apply_unchecked(&mut self, action: Action) {
         let p = self.current;
         let pending = self.pending_liability();
         self.prev = Some((p, action, self.trick.map(|(_, c)| c)));
