@@ -939,7 +939,7 @@ Cost so far: none beyond the earlier jobs (the 2,000-simulation rows reuse jobs 
 jobs 1503-1511 about 9 CPU thread-hours, jobs 1513-1518 about 4 (from the queue's start and
 end times, 2 threads each). No GPU, no paid API spend.
 
-**Stage 3, the value network fine-tuned on range-EV labels (built; being measured).** The
+**Stage 3, the value network fine-tuned on range-EV labels (measured: no gain).** The
 orchestrator's default from the owner's "fund a bigger fix" (2026-12-10 ~22:10): retrain the
 position judge first. What was built:
 
@@ -975,3 +975,35 @@ copy target\release\range-ev.exe <Dir>\cause\range-ev-extra-rf1.exe   # both set
 jobq.ps1 add -Lane cpu -Threads 2 -After <fit job> -Script experiments\range_ev_cause_job.ps1 -ScriptArgs "-Dir '<Dir>' -Part 0 -Parts 4 -Only 'mover,range_mover' -Name extra-rf1 -Tag '_rf1' -NoCheck -Net 'runs\rangefit\fit1\best.pknn'"
 python experiments\range_ev_layouts_report.py --rangefit runs\range_ev_fix runs\range_ev_fresh
 ```
+
+**Stage 3 results** (jobs 1521 labels, 1522 fit, 1523-1528 measure; 2026-12-11/12). The labels
+job gave 49,995 positions from 140,000 deals (45,012 to train, 4,983 held out) in 15 minutes on
+8 threads (about 2 thread-hours). The fit ran 6 passes in 24 s on the GPU. On the held-out
+labels it moved little: cards-left cross-entropy 1.808 to 1.801, error of the mover's score
+8.13 to 7.91, share 0.58 to 0.59 (`runs/rangefit/fit1/log.jsonl`); the pull kept the prior
+within KL 0.003. With few-try moves hidden (`--rangefit`):
+
+| Set | Layouts, network | Error (RMS) | Share, moves with ≥ 30 visits [95 %] | Share, listed moves | Lowest share, 21-52 card bands | First move is best | Points lost | Bias of the first move |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| tuning (1,008) | as built, the app's network | 4.46 | 0.38 [0.25, 0.49] | 0.33 | 0.19 | 70 % | 0.46 | +0.55 ± 0.28 |
+| tuning | as built, fine-tuned | 4.42 | 0.35 [0.21, 0.47] | 0.32 | 0.15 | 70 % | 0.43 | +0.56 ± 0.27 |
+| tuning | the benchmark's own, the app's network | 2.21 | 0.57 [0.46, 0.67] | 0.54 | 0.31 | 70 % | 0.40 | +0.29 ± 0.14 |
+| tuning | the benchmark's own, fine-tuned | 2.21 | 0.47 [0.30, 0.61] | 0.42 | 0.26 | 70 % | 0.40 | +0.35 ± 0.14 |
+| fresh (504) | as built, the app's network | 4.70 | 0.16 [-0.12, 0.35] | 0.13 | -0.26 | 65 % | 0.54 | +0.21 ± 0.41 |
+| fresh | as built, fine-tuned | 4.46 | 0.15 [-0.10, 0.35] | 0.21 | -0.26 | 65 % | 0.57 | +0.24 ± 0.39 |
+| fresh | the benchmark's own, the app's network | 2.32 | 0.50 [0.23, 0.64] | 0.49 | -0.05 | 66 % | 0.48 | +0.16 ± 0.21 |
+| fresh | the benchmark's own, fine-tuned | 2.19 | 0.46 [0.17, 0.62] | 0.49 | -0.17 | 66 % | 0.48 | +0.22 ± 0.19 |
+
+The fine-tuned network changes nothing that counts: every share is within its interval of the
+app's network, the first move is the best exactly as often (70 % / 65-66 %), and with perfect
+layouts the tuning share even drops (0.57 to 0.47, intervals overlap). This fit misses the gate
+on both sets. Likely (inferred) it was too gentle to move the value heads: a learning rate of
+3e-5 for 6 passes moved the held-out labels' share by 0.01, and each label is itself a
+32-layout, top-move play-out with its own noise. Cost: about 2 CPU thread-hours and under a
+minute of GPU; no paid API.
+
+**A stronger fit** (the orchestrator, 2026-12-12: one more fit before the owner decides). The
+same labels, learning rate 3e-4 (ten times), 30 passes, the pass with the lowest held-out loss
+kept; it runs on the CPU (`-Device cpu`) so it starts beside the GPU queue. Job 1564 fits
+(`runs/rangefit/fit2`), jobs 1565-1570 measure it on both sets (variants `mover_rf2`,
+`range_mover_rf2`; the `--rangefit` report lists them once in).

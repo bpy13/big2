@@ -14,7 +14,8 @@
 #   best.pknn and log.jsonl. The search with best.pknn is then measured by
 #   experiments\range_ev_cause_job.ps1 -Net <Dir>\<Run>\best.pknn.
 param([ValidateSet('labels', 'fit')][string]$Step = 'labels', [int]$Deals = 140000, [int]$Seed = 77,
-    [string]$Dir = '', [string]$Run = 'fit1', [int]$Epochs = 6, [double]$Lr = 3e-5, [double]$Pull = 1.0)
+    [string]$Dir = '', [string]$Run = 'fit1', [int]$Epochs = 6, [double]$Lr = 3e-5, [double]$Pull = 1.0,
+    [ValidateSet('auto', 'cpu', 'cuda')][string]$Device = 'auto')  # cpu: run in the cpu lane, beside GPU jobs
 . "$env:USERPROFILE/OneDrive/Documents/workspace/repo/.claude/job-queue/job-prelude.ps1"
 $repo = Split-Path $PSScriptRoot -Parent
 if (-not $Dir) { $Dir = Join-Path $repo 'runs\rangefit' }
@@ -26,5 +27,5 @@ if ($Step -eq 'labels') {
 $python = Resolve-HkqPython big2
 $env:PYTHONPATH = Join-Path $repo 'python'
 Invoke-Native $python -m big2.rl.rangefit --labels $labels --init (Join-Path $repo 'runs\selfplay_bao2\hour_88.pt') `
-    --out (Join-Path $Dir $Run) --epochs $Epochs --lr $Lr --pull $Pull --device auto --export
+    --out (Join-Path $Dir $Run) --epochs $Epochs --lr $Lr --pull $Pull --device $Device --export
 exit 0

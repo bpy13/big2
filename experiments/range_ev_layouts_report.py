@@ -52,6 +52,9 @@ RANGEFIT = [
     ("mover_rf1", "the same layouts, the fine-tuned network"),
     ("range_mover", "the benchmark's own layouts, the app's network"),
     ("range_mover_rf1", "the benchmark's own layouts, the fine-tuned network"),
+    # fit2: the stronger fit (learning rate 3e-4, 30 passes), cause pass `-Tag _rf2`.
+    ("mover_rf2", "the build's layouts, the stronger fit"),
+    ("range_mover_rf2", "the benchmark's own layouts, the stronger fit"),
 ]
 
 # The 21-52 card bands of Task 76's gate.
