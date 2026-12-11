@@ -26,6 +26,7 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
   guesser; (3) the larger position-judge training. Default: (1).
 - Note that Task 77 has cost about 20 CPU thread-hours and under a minute of GPU so far; no
   paid API. Details: `docs/study-results/2026-12-10-hint-ev-range-check.md` §13.
+- Card sent 2026-12-12 (orchestrator, in chat; its pick: 1 and 3 together).
 
 **Big 2 hint score: better guesses of the hidden cards cannot reach the mark; retrain the bot's position judge on the GPU next?** (Task 77, 2026-12-10)
 - What it is: you funded a bigger fix. Its first step tested the best case for free: the hint
