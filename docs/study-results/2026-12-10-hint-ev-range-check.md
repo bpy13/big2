@@ -1007,3 +1007,32 @@ same labels, learning rate 3e-4 (ten times), 30 passes, the pass with the lowest
 kept; it runs on the CPU (`-Device cpu`) so it starts beside the GPU queue. Job 1564 fits
 (`runs/rangefit/fit2`), jobs 1565-1570 measure it on both sets (variants `mover_rf2`,
 `range_mover_rf2`; the `--rangefit` report lists them once in).
+
+**Stronger fit results** (jobs 1564 fit, 1565-1570 measure; 2026-12-12). The fit took 16.6
+minutes on 8 CPU threads. The held-out loss was lowest after pass 2 (cards-left cross-entropy
+1.808 to 1.804, error of the mover's score 8.13 to 7.95, share 0.58 to 0.59; prior KL 0.020),
+so that pass is the one kept. From pass 3 on, the training loss kept falling (1.79 to 1.66)
+while the held-out loss rose (to 1.893 at pass 30): the network learns these labels' noise, not
+more of their signal. With few-try moves hidden (`--rangefit`):
+
+| Set | Layouts, network | Error (RMS) | Share, moves with ≥ 30 visits [95 %] | Share, listed moves | Lowest share, 21-52 card bands | First move is best | Points lost | Bias of the first move |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| tuning (1,008) | as built, the stronger fit | 4.46 | 0.51 [0.25, 0.69] | 0.47 | 0.19 | 70 % | 0.44 | +0.69 ± 0.27 |
+| tuning | the benchmark's own, the stronger fit | 2.42 | 0.72 [0.51, 0.84] | 0.69 | 0.34 | 70 % | 0.39 | +0.45 ± 0.15 |
+| fresh (504) | as built, the stronger fit | 4.51 | 0.17 [-0.05, 0.36] | 0.16 | -0.25 | 65 % | 0.56 | +0.32 ± 0.40 |
+| fresh | the benchmark's own, the stronger fit | 2.67 | 0.30 [0.02, 0.54] | 0.32 | -0.05 | 67 % | 0.51 | +0.38 ± 0.23 |
+
+The stronger fit misses the gate too. On the tuning set it lifts the share (as built 0.38 to
+0.51; perfect layouts 0.57 to 0.72), but the fresh set does not follow (0.16 to 0.17; perfect
+layouts 0.50 to 0.30), and every interval overlaps the app's network. The first move is the
+best exactly as often as before (70 % / 65-67 %), the lowest band stays under 0.40, and the
+bias grows (+0.55 to +0.69 on the tuning set). So no stage of Task 77 reaches the gate on both
+sets, and the first move never rises above 71 %. Likely (inferred) a value fix needs labels with
+far less noise and many more positions than these 50,000 of 32 layouts each; this fit's held-out
+loss turned after two passes. Cost: about 2.2 CPU thread-hours (fit) and 1.1 (measure); no GPU,
+no paid API. Task 77 in all: about 20 CPU thread-hours and under a minute of GPU.
+
+The best reached, for the owner (share on serious moves, tuning / fresh; first move the best):
+the build as it stands 0.38 / 0.16, 70 % / 65 %; with perfect hidden cards and four times the
+search 0.68 / 0.52, 71 % / 67 %; the stronger fit with perfect hidden cards 0.72 / 0.30,
+70 % / 67 %. The gate is 0.70 on both and above 70 %.

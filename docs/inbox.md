@@ -5,6 +5,28 @@ Example, Why it matters, Options with the Default marked. The orchestrator turns
 
 ## Open
 
+**Big 2 hint score: retraining the position judge did not reach the mark either; ship today's build, or keep paying for fixes?** (Task 77, 2026-12-12)
+- What it is: you funded a bigger fix, and the position judge (the bot's network that scores a
+  position) was retrained first. Two retrainings ran, a gentle one and one ten times stronger,
+  on 50,000 checker-scored positions. Neither helps on fresh decisions. The shown scores'
+  gaps still mislead often, and the hint's first move is the checker's best no more often.
+- Example: share is how much of the true gaps between moves the shown scores carry (1 is
+  perfect, the mark 0.70), on 1,008 / 504 test decisions. Today's build: 0.38 / 0.16, first
+  move best 70 % / 65 %. Perfect hidden cards and four times the thinking: 0.68 / 0.52,
+  71 % / 67 %. The stronger retraining with perfect hidden cards: 0.72 on the first set but
+  0.30 on the fresh one, 70 % / 67 %. The first set's gain does not carry to new decisions.
+  The hand from the last card (J♣ picked, 2.8 points lost) is unchanged.
+- Why it matters: option 1 stops here: the hint keeps today's error 4.5 points (was 6.7) and
+  share 0.38, and hk-games can pin it now. Option 2 retrains the hidden-card guesser, but
+  even perfect hidden cards stay under the mark (0.68 / 0.52), so it cannot pass alone.
+  Option 3 builds a much larger training set (about 300,000 positions at 128 hidden-card
+  spreads each, against 50,000 at 32 now): about 110 CPU thread-hours (some 14 hours on 8
+  threads) and about an hour of GPU, estimated, with no evidence yet that it passes.
+- Options: (1) ship today's build (Task 76) and close this fix; (2) retrain the hidden-card
+  guesser; (3) the larger position-judge training. Default: (1).
+- Note that Task 77 has cost about 20 CPU thread-hours and under a minute of GPU so far; no
+  paid API. Details: `docs/study-results/2026-12-10-hint-ev-range-check.md` §13.
+
 **Big 2 hint score: better guesses of the hidden cards cannot reach the mark; retrain the bot's position judge on the GPU next?** (Task 77, 2026-12-10)
 - What it is: you funded a bigger fix. Its first step tested the best case for free: the hint
   was given the true spread of hidden cards the play so far allows (the checker's own). Even
