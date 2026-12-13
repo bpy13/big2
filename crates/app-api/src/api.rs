@@ -5,6 +5,9 @@
 //! `{"api": 0, "error": {"code": "error.*", "detail": "..."}}`.
 
 use crate::reasons::{contrast_reasons, position_reasons, solver_reasons};
+use crate::review_ev::{
+    grade as review_grade, percent, review_ev, Settings as ReviewSettings, Source,
+};
 use crate::shapes::{
     action_from_json, action_to_json, cards_to_json, current_play_to_json, hands_from_json, round2,
     rules_from_json, rules_to_json, variants_meta, ActionJson, ApiError, ApiResult,
@@ -515,6 +518,16 @@ impl Api {
         ))
     }
 
+    /// `ReviewEv` (plan Task 78): `action` in `position` against the best-EV move, by
+    /// play-outs on hidden hands that agree with the play so far
+    /// ([`crate::review_ev`]). `options` is JSON (`""` or `{}` for the defaults):
+    /// `candidates` (a list of `Action`; else the bot's three first choices), `hands`,
+    /// `chains`, `spacing`, `burn_in`, `seed`. `budget_ms` (0 = none) stops the work
+    /// early: under 64 hands the answer is the bot's liking (source `network`).
+    pub fn review_ev(&self, position: &str, action: &str, options: &str, budget_ms: u32) -> String {
+        respond(review_ev_inner(position, action, options, budget_ms))
+    }
+
     /// `Position`: the whole hidden state, enough to `restore` an identical game.
     pub fn snapshot(&self, game_id: &str) -> String {
         respond(self.game(game_id).map(|g| to_value(&position_json(g))))
@@ -782,6 +795,98 @@ fn grade_inner(
     v["seat"] = json!(seat);
     v["budget_used_ms"] = json!(elapsed_ms(start));
     Ok(v)
+}
+
+/// The options of [`Api::review_ev`]; a missing field takes [`ReviewSettings`]' default.
+#[derive(serde::Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct ReviewEvOptions {
+    candidates: Option<Vec<ActionJson>>,
+    hands: Option<usize>,
+    chains: Option<usize>,
+    spacing: Option<usize>,
+    burn_in: Option<usize>,
+    seed: Option<u64>,
+}
+
+/// Seed salt of the review's walks.
+const REVIEW_EV_SALT: u64 = 0xE7;
+
+fn review_ev_inner(
+    position: &str,
+    action: &str,
+    options: &str,
+    budget_ms: u32,
+) -> ApiResult<Value> {
+    let start = Instant::now();
+    let g = entry_from_position(position)?;
+    let a: ActionJson = parse_json("action", action)?;
+    let o: ReviewEvOptions = if options.trim().is_empty() {
+        ReviewEvOptions::default()
+    } else {
+        parse_json("options", options)?
+    };
+    let seat = g
+        .state
+        .current_player()
+        .ok_or_else(|| ApiError::new("error.game_over", "the position is a finished deal"))?;
+    let played = action_from_json(&g.state, &a)?;
+    let list: Option<Vec<Action>> = o
+        .candidates
+        .as_ref()
+        .map(|c| c.iter().map(|m| action_from_json(&g.state, m)).collect())
+        .transpose()?;
+    let d = ReviewSettings::default();
+    let settings = ReviewSettings {
+        hands: o.hands.unwrap_or(d.hands),
+        chains: o.chains.unwrap_or(d.chains),
+        spacing: o.spacing.unwrap_or(d.spacing),
+        burn_in: o.burn_in.unwrap_or(d.burn_in),
+        ..d
+    };
+    if settings.hands == 0 || settings.chains == 0 || settings.spacing == 0 {
+        return Err(ApiError::new(
+            "error.bad_options",
+            "hands, chains and spacing must be above 0",
+        ));
+    }
+    let seed = o.seed.unwrap_or_else(|| g.decision_seed(REVIEW_EV_SALT));
+    let end = deadline(start, budget_ms);
+    let r = review_ev(
+        &crate::solver::network(),
+        &g.state,
+        played,
+        list.as_deref(),
+        &settings,
+        seed,
+        &mut |_| end.is_some_and(|e| Instant::now() >= e),
+    );
+    let scoring = g.state.rules().scoring;
+    let moves: Vec<Value> = r
+        .moves
+        .iter()
+        .map(|&(m, ev)| {
+            let gap = ev.map(|e| r.moves[r.best].1.unwrap_or(e) - e);
+            json!({
+                "action": action_to_json(m),
+                "ev": ev.map(round2),
+                "percent": gap.map_or(100.0, |g| (percent(g, scoring) * 10.0).round() / 10.0),
+            })
+        })
+        .collect();
+    Ok(json!({
+        "seat": seat,
+        "played": action_to_json(played),
+        "best": action_to_json(r.moves[r.best].0),
+        "gap": round2(r.gap),
+        "percent": (percent(r.gap, scoring) * 10.0).round() / 10.0,
+        "grade": review_grade(&r, scoring),
+        "source": r.source.name(),
+        "hands": r.hands,
+        "trivial": (r.source == Source::Forced).then_some("forced"),
+        "moves": moves,
+        "budget_used_ms": elapsed_ms(start),
+    }))
 }
 
 /// `quality` of a hint, review item or grade: the reference answered (`exact`: by the

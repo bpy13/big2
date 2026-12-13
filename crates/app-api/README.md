@@ -107,6 +107,7 @@ numbers. Native Rust uses `big2_app_api::Api` with the same methods.
 | `review_decision(game_id, turn, budget_ms)` | `turn` indexes `history` | one `ReviewItem` plus `budget_used_ms`, with the whole budget (`error.bad_turn` past the history) |
 | `load_belief(bytes)` | the bytes of `models/big2-belief.pknn` (a `Uint8Array` in JavaScript) | `{}`, or `error.bad_network`; from then on the reference weighs hidden cards by the history |
 | `grade(position, action, budget_ms)` | `Position`, `Action` | `Grade` |
+| `review_ev(position, action, options, budget_ms)` | `Position`, `Action`, options JSON (`""` for the defaults) | `ReviewEv`: the move against the best-EV move, for the review after the game (below) |
 | `snapshot(game_id)` | — | `Position` |
 | `restore(position)` | `Position` | `{game_id}` |
 | `drop_game(game_id)` | — | `{}` |
@@ -279,6 +280,34 @@ forced move (one legal action) gets `grade: "best"`, `loss: 0`, `trivial: "force
 `reasons: [reason.forced]`, empty `numbers` and no search. In `review` the budget is shared
 equally among the decisions still to review; `review_decision` gives one decision the whole
 budget.
+
+### ReviewEv
+
+The review after the game (plan Task 78; `docs/study-results/2026-12-13-review-ev.md`). Every
+candidate is played out to the end, every seat playing the network's top move, on hidden hands
+that agree with the play so far: every deal the history allows when there are at most 20,000
+(`list`: the 256 heaviest, weights renormalised), else four cold-start walks (`walk`: each from
+its own uniformly drawn deal the history allows, never the real one; a hand every 32 steps, 256
+hands in all). Live play does not use it. No error bar.
+
+Options (all optional): `candidates` (`[Action]`; default the bot's three first choices; the
+played move is always added), `hands` (256), `chains` (4), `spacing` (32), `burn_in` (0),
+`seed` (default: the game's seed and the turn). `budget_ms` stops the work between two hands:
+with 64 hands or more played the answer comes from those, with fewer it is the bot's liking
+(`ln(prior)` in points, source `network`).
+
+```json
+{"api": 0, "seat": 1, "played": Action, "best": Action, "gap": 1.42, "percent": 69.9,
+ "grade": "inaccuracy", "source": "walk", "hands": 256, "trivial": null,
+ "moves": [{"action": Action, "ev": 6.21, "percent": 100.0}, ...], "budget_used_ms": 2710}
+```
+
+`ev` is the candidate's mean final score in points; `gap` the played move's EV below the best;
+`percent` = `100 x exp(-gap / 3.97)` (gap in tiered points; 100 for the best move), per move
+and for the played move. `grade` is on today's lines: 0.69 / 2.75 / 6.86 points are 84 / 50 /
+18 %. `source` is `list`, `walk`, `network` or `forced` (one legal move: `trivial: "forced"`,
+grade `best`, 100 %, no EVs). Errors: `error.bad_options` (a count of 0), `error.bad_json`
+(an unknown option).
 
 ### Grade
 

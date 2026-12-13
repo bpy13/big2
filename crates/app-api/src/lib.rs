@@ -12,6 +12,7 @@
 
 pub mod api;
 pub mod reasons;
+pub mod review_ev;
 pub mod shapes;
 pub mod solver;
 
@@ -116,6 +117,17 @@ pub mod python {
             budget_ms: u32,
         ) -> String {
             py.detach(|| self.inner.grade(position, action, budget_ms))
+        }
+
+        pub fn review_ev(
+            &self,
+            py: Python<'_>,
+            position: &str,
+            action: &str,
+            options: &str,
+            budget_ms: u32,
+        ) -> String {
+            py.detach(|| self.inner.review_ev(position, action, options, budget_ms))
         }
 
         pub fn snapshot(&self, game_id: &str) -> String {
@@ -227,6 +239,16 @@ pub mod wasm {
 
         pub fn grade(&self, position: &str, action: &str, budget_ms: u32) -> String {
             self.inner.grade(position, action, budget_ms)
+        }
+
+        pub fn review_ev(
+            &self,
+            position: &str,
+            action: &str,
+            options: &str,
+            budget_ms: u32,
+        ) -> String {
+            self.inner.review_ev(position, action, options, budget_ms)
         }
 
         pub fn snapshot(&self, game_id: &str) -> String {
