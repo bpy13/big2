@@ -6,7 +6,8 @@
 
 use crate::reasons::{contrast_reasons, position_reasons, solver_reasons};
 use crate::review_ev::{
-    grade as review_grade, percent, review_ev, Settings as ReviewSettings, Source,
+    grade as review_grade, percent, review_ev, run_job, Calls, Job, JobResult, Part, Piece,
+    ReviewEv, ReviewQueue, Settings as ReviewSettings, Source,
 };
 use crate::shapes::{
     action_from_json, action_to_json, cards_to_json, current_play_to_json, hands_from_json, round2,
@@ -160,6 +161,9 @@ pub struct Api {
     next_id: u64,
     /// The belief network once the app has loaded it ([`Api::load_belief`]).
     belief: Option<Arc<BeliefNet>>,
+    /// The deal's review queue ([`Api::review_queue_start`]) and each decision's
+    /// position text, which its jobs carry to the workers.
+    review_queue: Option<(ReviewQueue, Vec<Value>)>,
 }
 
 /// Serializes a successful result with `"api": 0`, or the error.
@@ -528,6 +532,134 @@ impl Api {
         respond(review_ev_inner(position, action, options, budget_ms))
     }
 
+    /// Starts the deal's review queue (plan Task 79; [`ReviewQueue`]), dropping any
+    /// earlier one. `options` as [`Api::review_ev`]'s (`hands`, `chains`, `spacing`,
+    /// `burn_in`; `chains` is the number of pieces a walked decision is cut into), plus
+    /// `carry` (default true): a decision's walk chains carry on from the same seat's
+    /// earlier decision. Returns the settings in force.
+    pub fn review_queue_start(&mut self, options: &str) -> String {
+        respond((|| {
+            let o = review_options(options)?;
+            let settings = settings_from(&o)?;
+            let carry = o.carry.unwrap_or(true);
+            self.review_queue = Some((ReviewQueue::new(settings, carry), Vec::new()));
+            Ok(json!({
+                "hands": settings.hands, "chains": settings.chains, "spacing": settings.spacing,
+                "burn_in": settings.burn_in, "carry": carry,
+            }))
+        })())
+    }
+
+    /// Adds the decision `position` where the human played `action` to the queue,
+    /// once the move is known. Returns `{item, source, left}`: `source` is `forced`
+    /// (reviewed at once), `list` or `walk`; `left` counts decisions not reviewed yet.
+    pub fn review_queue_push(&mut self, position: &str, action: &str) -> String {
+        respond((|| {
+            let g = entry_from_position(position)?;
+            if g.state.current_player().is_none() {
+                return Err(ApiError::new(
+                    "error.game_over",
+                    "the position is a finished deal",
+                ));
+            }
+            let a: ActionJson = parse_json("action", action)?;
+            let played = action_from_json(&g.state, &a)?;
+            let seed = g.decision_seed(REVIEW_EV_SALT);
+            let pos: Value = parse_json("position", position)?;
+            let (q, positions) = self.queue_mut()?;
+            let i = q.push(&crate::solver::network(), g.state, played, None, seed);
+            positions.push(pos);
+            let source = match &q.items[i].review {
+                Some(_) => "forced",
+                None if crate::review_ev::uses_list(&q.items[i].state, &q.settings) => "list",
+                None => "walk",
+            };
+            Ok(json!({ "item": i, "source": source, "left": q.left() }))
+        })())
+    }
+
+    /// The next job for a worker, oldest decision first: `{job}` with a job for
+    /// [`Api::review_job`], or `{job: null}` when nothing can start now (all handed
+    /// out, or a carried chain waits for its earlier piece). Also `left`.
+    pub fn review_queue_next(&mut self) -> String {
+        respond((|| {
+            let (q, positions) = self.queue_mut()?;
+            let job = q.next_job().map(|j| {
+                let it = &q.items[j.item];
+                job_json(&j, &positions[j.item], it, &q.settings)
+            });
+            Ok(json!({ "job": job, "left": q.left() }))
+        })())
+    }
+
+    /// A worker's whole task: runs one job from [`Api::review_queue_next`] (any
+    /// `Api`, no queue needed) and returns the result for [`Api::review_queue_done`].
+    pub fn review_job(&self, job: &str) -> String {
+        respond(review_job_inner(job))
+    }
+
+    /// Takes a worker's result. Returns `{finished, left}`: `finished` when it
+    /// completed its decision's review.
+    pub fn review_queue_done(&mut self, result: &str) -> String {
+        respond((|| {
+            let r: Value = parse_json("result", result)?;
+            let (job, res) = result_from_json(&r)?;
+            let (q, _) = self.queue_mut()?;
+            if job.item >= q.items.len() {
+                return Err(ApiError::new(
+                    "error.bad_options",
+                    "no such queued decision",
+                ));
+            }
+            let finished = q.done(&crate::solver::network(), &job, res);
+            Ok(json!({ "finished": finished, "left": q.left() }))
+        })())
+    }
+
+    /// The queue's reviews in the order the decisions were pushed (`null` while one is
+    /// still running), `left`, and each decision's network calls (`weigh`, `play`,
+    /// with how many walk chains started from a carried hand).
+    pub fn review_queue_status(&self) -> String {
+        respond((|| {
+            let Some((q, _)) = &self.review_queue else {
+                return Err(ApiError::new(
+                    "error.bad_options",
+                    "no review queue started",
+                ));
+            };
+            let reviews: Vec<Value> = q
+                .items
+                .iter()
+                .map(|it| {
+                    let calls = it.parts().fold(
+                        Calls {
+                            weigh: it.list_calls,
+                            play: 0,
+                        },
+                        |c, p| Calls {
+                            weigh: c.weigh + p.calls.weigh,
+                            play: c.play + p.calls.play,
+                        },
+                    );
+                    let carried = it.parts().filter(|p| p.carried).count();
+                    json!({
+                        "review": it.review.as_ref().map(|r| review_json(r, &it.state)),
+                        "calls": { "weigh": calls.weigh, "play": calls.play },
+                        "carried": carried,
+                    })
+                })
+                .collect();
+            Ok(json!({ "left": q.left(), "items": reviews }))
+        })())
+    }
+
+    fn queue_mut(&mut self) -> ApiResult<(&mut ReviewQueue, &mut Vec<Value>)> {
+        self.review_queue
+            .as_mut()
+            .map(|(q, p)| (q, p))
+            .ok_or_else(|| ApiError::new("error.bad_options", "no review queue started"))
+    }
+
     /// `Position`: the whole hidden state, enough to `restore` an identical game.
     pub fn snapshot(&self, game_id: &str) -> String {
         respond(self.game(game_id).map(|g| to_value(&position_json(g))))
@@ -807,35 +939,19 @@ struct ReviewEvOptions {
     spacing: Option<usize>,
     burn_in: Option<usize>,
     seed: Option<u64>,
+    /// The queue only ([`Api::review_queue_start`]).
+    carry: Option<bool>,
 }
 
-/// Seed salt of the review's walks.
-const REVIEW_EV_SALT: u64 = 0xE7;
-
-fn review_ev_inner(
-    position: &str,
-    action: &str,
-    options: &str,
-    budget_ms: u32,
-) -> ApiResult<Value> {
-    let start = Instant::now();
-    let g = entry_from_position(position)?;
-    let a: ActionJson = parse_json("action", action)?;
-    let o: ReviewEvOptions = if options.trim().is_empty() {
-        ReviewEvOptions::default()
+fn review_options(options: &str) -> ApiResult<ReviewEvOptions> {
+    if options.trim().is_empty() {
+        Ok(ReviewEvOptions::default())
     } else {
-        parse_json("options", options)?
-    };
-    let seat = g
-        .state
-        .current_player()
-        .ok_or_else(|| ApiError::new("error.game_over", "the position is a finished deal"))?;
-    let played = action_from_json(&g.state, &a)?;
-    let list: Option<Vec<Action>> = o
-        .candidates
-        .as_ref()
-        .map(|c| c.iter().map(|m| action_from_json(&g.state, m)).collect())
-        .transpose()?;
+        parse_json("options", options)
+    }
+}
+
+fn settings_from(o: &ReviewEvOptions) -> ApiResult<ReviewSettings> {
     let d = ReviewSettings::default();
     let settings = ReviewSettings {
         hands: o.hands.unwrap_or(d.hands),
@@ -850,18 +966,13 @@ fn review_ev_inner(
             "hands, chains and spacing must be above 0",
         ));
     }
-    let seed = o.seed.unwrap_or_else(|| g.decision_seed(REVIEW_EV_SALT));
-    let end = deadline(start, budget_ms);
-    let r = review_ev(
-        &crate::solver::network(),
-        &g.state,
-        played,
-        list.as_deref(),
-        &settings,
-        seed,
-        &mut |_| end.is_some_and(|e| Instant::now() >= e),
-    );
-    let scoring = g.state.rules().scoring;
+    Ok(settings)
+}
+
+/// The review's JSON (without `budget_used_ms`).
+fn review_json(r: &ReviewEv, state: &State) -> Value {
+    let scoring = state.rules().scoring;
+    let played = r.moves[r.played].0;
     let moves: Vec<Value> = r
         .moves
         .iter()
@@ -874,21 +985,240 @@ fn review_ev_inner(
             })
         })
         .collect();
-    Ok(json!({
-        "seat": seat,
+    json!({
+        "seat": state.current_player(),
         "played": action_to_json(played),
         "best": action_to_json(r.moves[r.best].0),
         "gap": round2(r.gap),
         "percent": (percent(r.gap, scoring) * 10.0).round() / 10.0,
-        "grade": review_grade(&r, scoring),
+        "grade": review_grade(r, scoring),
         "source": r.source.name(),
         "hands": r.hands,
         "trivial": (r.source == Source::Forced).then_some("forced"),
         "moves": moves,
-        "budget_used_ms": elapsed_ms(start),
-    }))
+    })
 }
 
+/// A queue job as JSON: everything a worker needs, the position included. Seeds are
+/// strings (JavaScript numbers hold 53 bits); hands are card masks (52 bits).
+fn job_json(j: &Job, position: &Value, it: &crate::review_ev::Item, s: &ReviewSettings) -> Value {
+    let mut v = json!({
+        "item": j.item,
+        "piece": j.piece,
+        "position": position,
+        "moves": it.moves.iter().map(|&m| action_to_json(m)).collect::<Vec<_>>(),
+        "seed": it.seed.to_string(),
+        "options": {
+            "hands": s.hands, "chains": s.chains, "spacing": s.spacing, "burn_in": s.burn_in,
+        },
+    });
+    match &j.what {
+        Piece::List => v["kind"] = json!("list"),
+        Piece::Slice(deals) => {
+            v["kind"] = json!("slice");
+            v["deals"] = deals_json(deals);
+        }
+        Piece::Chain { chain, kept } => {
+            v["kind"] = json!("chain");
+            v["chain"] = json!(chain);
+            v["kept"] = json!(kept);
+        }
+    }
+    v
+}
+
+fn deals_json(deals: &[(crate::review_ev::Hands, f64)]) -> Value {
+    json!(deals
+        .iter()
+        .map(|(h, p)| json!([h[0], h[1], h[2], h[3], p]))
+        .collect::<Vec<_>>())
+}
+
+fn deals_from_json(v: &Value) -> ApiResult<Vec<(crate::review_ev::Hands, f64)>> {
+    let bad = || ApiError::new("error.bad_options", "deals: a list of [mask x 4, weight]");
+    v.as_array()
+        .ok_or_else(bad)?
+        .iter()
+        .map(|d| {
+            let a = d
+                .as_array()
+                .filter(|a| a.len() == NUM_PLAYERS + 1)
+                .ok_or_else(bad)?;
+            let mut h = [0u64; NUM_PLAYERS];
+            for (q, x) in h.iter_mut().enumerate() {
+                *x = a[q].as_u64().ok_or_else(bad)?;
+            }
+            Ok((h, a[NUM_PLAYERS].as_f64().ok_or_else(bad)?))
+        })
+        .collect()
+}
+
+fn hands_mask_from_json(v: &Value) -> ApiResult<Option<crate::review_ev::Hands>> {
+    if v.is_null() {
+        return Ok(None);
+    }
+    let bad = || ApiError::new("error.bad_options", "kept: four card masks");
+    let a = v
+        .as_array()
+        .filter(|a| a.len() == NUM_PLAYERS)
+        .ok_or_else(bad)?;
+    let mut h = [0u64; NUM_PLAYERS];
+    for (q, x) in h.iter_mut().enumerate() {
+        *x = a[q].as_u64().ok_or_else(bad)?;
+    }
+    Ok(Some(h))
+}
+
+fn piece_from_json(v: &Value) -> ApiResult<Piece> {
+    match v["kind"].as_str() {
+        Some("list") => Ok(Piece::List),
+        Some("slice") => Ok(Piece::Slice(deals_from_json(&v["deals"])?)),
+        Some("chain") => Ok(Piece::Chain {
+            chain: v["chain"]
+                .as_u64()
+                .ok_or_else(|| ApiError::new("error.bad_options", "chain: a number"))?
+                as usize,
+            kept: hands_mask_from_json(&v["kept"])?,
+        }),
+        _ => Err(ApiError::new(
+            "error.bad_options",
+            "kind: list, slice or chain",
+        )),
+    }
+}
+
+fn review_job_inner(job: &str) -> ApiResult<Value> {
+    let start = Instant::now();
+    let v: Value = parse_json("job", job)?;
+    let g = entry_from_position(&v["position"].to_string())?;
+    if g.state.current_player().is_none() {
+        return Err(ApiError::new(
+            "error.game_over",
+            "the position is a finished deal",
+        ));
+    }
+    let moves: Vec<Action> = v["moves"]
+        .as_array()
+        .ok_or_else(|| ApiError::new("error.bad_options", "moves: a list of Action"))?
+        .iter()
+        .map(|m| {
+            let a: ActionJson = serde_json::from_value(m.clone())
+                .map_err(|e| ApiError::new("error.bad_action", e.to_string()))?;
+            action_from_json(&g.state, &a)
+        })
+        .collect::<ApiResult<_>>()?;
+    let seed: u64 = v["seed"]
+        .as_str()
+        .and_then(|s| s.parse().ok())
+        .ok_or_else(|| ApiError::new("error.bad_options", "seed: a number as a string"))?;
+    let settings = settings_from(
+        &serde_json::from_value(v["options"].clone())
+            .map_err(|e| ApiError::new("error.bad_options", e.to_string()))?,
+    )?;
+    let what = piece_from_json(&v)?;
+    let r = run_job(
+        &crate::solver::network(),
+        &g.state,
+        &moves,
+        &settings,
+        seed,
+        &what,
+    );
+    let mut out = json!({ "item": v["item"], "piece": v["piece"], "kind": v["kind"] });
+    match r {
+        JobResult::Listed(deals, calls) => {
+            out["deals"] = deals_json(&deals);
+            out["calls"] = json!({ "weigh": calls, "play": 0 });
+        }
+        JobResult::Part(p) => {
+            out["part"] = json!({
+                "sum": p.sum, "weight": p.weight, "hands": p.hands, "end": p.end,
+                "carried": p.carried,
+            });
+            out["calls"] = json!({ "weigh": p.calls.weigh, "play": p.calls.play });
+        }
+        JobResult::Failed => out["failed"] = json!(true),
+    }
+    out["ms"] = json!(start.elapsed().as_secs_f64() * 1e3);
+    Ok(out)
+}
+
+/// A worker's result back into the job it answers (the piece itself is not needed).
+fn result_from_json(r: &Value) -> ApiResult<(Job, JobResult)> {
+    let bad = |w: &str| ApiError::new("error.bad_options", format!("result: {w}"));
+    let job = Job {
+        item: r["item"].as_u64().ok_or_else(|| bad("item"))? as usize,
+        piece: r["piece"].as_u64().ok_or_else(|| bad("piece"))? as usize,
+        what: Piece::List,
+    };
+    let res = if r["failed"].as_bool() == Some(true) {
+        JobResult::Failed
+    } else if r["kind"] == "list" {
+        let calls = r["calls"]["weigh"].as_u64().ok_or_else(|| bad("calls"))?;
+        JobResult::Listed(deals_from_json(&r["deals"])?, calls)
+    } else {
+        let p = &r["part"];
+        JobResult::Part(Part {
+            sum: p["sum"]
+                .as_array()
+                .ok_or_else(|| bad("sum"))?
+                .iter()
+                .map(|x| x.as_f64().ok_or_else(|| bad("sum")))
+                .collect::<ApiResult<_>>()?,
+            weight: p["weight"].as_f64().ok_or_else(|| bad("weight"))?,
+            hands: p["hands"].as_u64().ok_or_else(|| bad("hands"))? as usize,
+            end: hands_mask_from_json(&p["end"])?,
+            carried: p["carried"].as_bool().unwrap_or(false),
+            calls: Calls {
+                weigh: r["calls"]["weigh"].as_u64().unwrap_or(0),
+                play: r["calls"]["play"].as_u64().unwrap_or(0),
+            },
+        })
+    };
+    Ok((job, res))
+}
+
+/// Seed salt of the review's walks.
+const REVIEW_EV_SALT: u64 = 0xE7;
+
+fn review_ev_inner(
+    position: &str,
+    action: &str,
+    options: &str,
+    budget_ms: u32,
+) -> ApiResult<Value> {
+    let start = Instant::now();
+    let g = entry_from_position(position)?;
+    let a: ActionJson = parse_json("action", action)?;
+    let o = review_options(options)?;
+    if g.state.current_player().is_none() {
+        return Err(ApiError::new(
+            "error.game_over",
+            "the position is a finished deal",
+        ));
+    }
+    let played = action_from_json(&g.state, &a)?;
+    let list: Option<Vec<Action>> = o
+        .candidates
+        .as_ref()
+        .map(|c| c.iter().map(|m| action_from_json(&g.state, m)).collect())
+        .transpose()?;
+    let settings = settings_from(&o)?;
+    let seed = o.seed.unwrap_or_else(|| g.decision_seed(REVIEW_EV_SALT));
+    let end = deadline(start, budget_ms);
+    let r = review_ev(
+        &crate::solver::network(),
+        &g.state,
+        played,
+        list.as_deref(),
+        &settings,
+        seed,
+        &mut |_| end.is_some_and(|e| Instant::now() >= e),
+    );
+    let mut out = review_json(&r, &g.state);
+    out["budget_used_ms"] = json!(elapsed_ms(start));
+    Ok(out)
+}
 /// `quality` of a hint, review item or grade: the reference answered (`exact`: by the
 /// exact endgame), the budget cut it (`stopped`), and whether its word can be shown
 /// (`graded: false` = show "not graded").

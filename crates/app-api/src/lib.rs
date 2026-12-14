@@ -130,6 +130,30 @@ pub mod python {
             py.detach(|| self.inner.review_ev(position, action, options, budget_ms))
         }
 
+        pub fn review_queue_start(&mut self, options: &str) -> String {
+            self.inner.review_queue_start(options)
+        }
+
+        pub fn review_queue_push(&mut self, position: &str, action: &str) -> String {
+            self.inner.review_queue_push(position, action)
+        }
+
+        pub fn review_queue_next(&mut self) -> String {
+            self.inner.review_queue_next()
+        }
+
+        pub fn review_job(&self, py: Python<'_>, job: &str) -> String {
+            py.detach(|| self.inner.review_job(job))
+        }
+
+        pub fn review_queue_done(&mut self, result: &str) -> String {
+            self.inner.review_queue_done(result)
+        }
+
+        pub fn review_queue_status(&self) -> String {
+            self.inner.review_queue_status()
+        }
+
         pub fn snapshot(&self, game_id: &str) -> String {
             self.inner.snapshot(game_id)
         }
@@ -249,6 +273,30 @@ pub mod wasm {
             budget_ms: u32,
         ) -> String {
             self.inner.review_ev(position, action, options, budget_ms)
+        }
+
+        pub fn review_queue_start(&mut self, options: &str) -> String {
+            self.inner.review_queue_start(options)
+        }
+
+        pub fn review_queue_push(&mut self, position: &str, action: &str) -> String {
+            self.inner.review_queue_push(position, action)
+        }
+
+        pub fn review_queue_next(&mut self) -> String {
+            self.inner.review_queue_next()
+        }
+
+        pub fn review_job(&self, job: &str) -> String {
+            self.inner.review_job(job)
+        }
+
+        pub fn review_queue_done(&mut self, result: &str) -> String {
+            self.inner.review_queue_done(result)
+        }
+
+        pub fn review_queue_status(&self) -> String {
+            self.inner.review_queue_status()
         }
 
         pub fn snapshot(&self, game_id: &str) -> String {

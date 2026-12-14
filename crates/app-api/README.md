@@ -108,6 +108,12 @@ numbers. Native Rust uses `big2_app_api::Api` with the same methods.
 | `load_belief(bytes)` | the bytes of `models/big2-belief.pknn` (a `Uint8Array` in JavaScript) | `{}`, or `error.bad_network`; from then on the reference weighs hidden cards by the history |
 | `grade(position, action, budget_ms)` | `Position`, `Action` | `Grade` |
 | `review_ev(position, action, options, budget_ms)` | `Position`, `Action`, options JSON (`""` for the defaults) | `ReviewEv`: the move against the best-EV move, for the review after the game (below) |
+| `review_queue_start(options)` | options as `review_ev`'s, plus `carry` | the settings in force; starts the deal's review queue (below) |
+| `review_queue_push(position, action)` | `Position`, `Action` | `{item, source, left}`: the human's decision joins the queue |
+| `review_queue_next()` | — | `{job, left}`: the next job for a worker, or `job: null` |
+| `review_job(job)` | a job from `review_queue_next` | the job's result (any `Big2Api`; a worker thread's whole task) |
+| `review_queue_done(result)` | a result from `review_job` | `{finished, left}` |
+| `review_queue_status()` | — | `{left, items: [{review, calls, carried}]}` |
 | `snapshot(game_id)` | — | `Position` |
 | `restore(position)` | `Position` | `{game_id}` |
 | `drop_game(game_id)` | — | `{}` |
@@ -308,6 +314,37 @@ and for the played move. `grade` is on today's lines: 0.69 / 2.75 / 6.86 points 
 18 %. `source` is `list`, `walk`, `network` or `forced` (one legal move: `trivial: "forced"`,
 grade `best`, 100 %, no EVs). Errors: `error.bad_options` (a count of 0), `error.bad_json`
 (an unknown option).
+
+### The review queue (worker threads)
+
+The review of a whole deal in the background (plan Task 79), for the app's worker threads. One
+`Big2Api` (the coordinator, on the main thread) holds the deal's queue; every worker thread
+holds its own `Big2Api` and runs one job at a time with `review_job`. The coordinator passes
+job and result strings between them untouched.
+
+1. `review_queue_start(options)` when the deal starts (it drops any earlier queue).
+2. `review_queue_push(position, action)` when the human's move is known: `position` is the
+   decision before the move. A forced move is reviewed at once (`source: "forced"`).
+3. While a worker is idle: `review_queue_next()`; send `job` to the worker; the worker returns
+   `review_job(job)`; give that to `review_queue_done(result)`. `job: null` means nothing can
+   start now: every piece is out, or a carried chain waits for its earlier piece. Ask again
+   after the next `review_queue_done` or `review_queue_push`.
+4. `review_queue_status()` gives each decision's `ReviewEv` once done (`null` before), in the
+   order pushed, and `left`, the decisions not reviewed yet. The queue does not stop when the
+   deal ends: decisions still running keep running.
+
+A walked decision is cut into `chains` jobs, one walk chain each, `hands / chains` hands per
+chain; a listed one into a listing job, then `chains` slices of the listed hands. The oldest
+decision's jobs go out first. With `carry` (default `true`), chain `c` of a decision starts
+where chain `c` ended at the same seat's latest earlier walked decision: each seat keeps the
+cards it held there that are still hidden, gives back cards it no longer has room for, and the
+cards left over are dealt at random to the seats short of cards; if the history rules that
+out, the chain starts cold. A cold chain pays `burn_in` steps. The answer does not depend on
+the number of workers or on timing: every chain has its own seed.
+
+`calls` in the status counts the network calls of each decision: `weigh` (the walk's steps,
+its starts, the listing) and `play` (the play-outs); `carried` counts the chains that started
+from a carried hand.
 
 ### Grade
 
