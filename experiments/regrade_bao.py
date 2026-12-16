@@ -35,6 +35,14 @@ rules); a puzzle whose actions are not legal under the new rules is dropped. Sco
   the deal-start fix (hk-games E16): ``position.start`` is the true deal start (13 cards each,
   the 3♦ holder to lead) and ``history`` every action before the spot; every option carries
   its ``ev``. A puzzle is kept (same best), re-answered (best changed, still clear) or dropped.
+
+``BIG2_REGRADE=88`` (hk-games Task R67) runs the same stages on what Task 66 shipped instead
+(``drills/big2-deals-v2.json.gz`` seats, ``drills/big2-puzzles-v3.json``) with the app's
+hour-88 network (``runs/p6_net/selfplay-bao2-h88.pknn``, the bytes of
+``models/big2-selfplay.pknn``), every legal move graded at each spot and tree node (so the app
+grades any answer from stored data), into ``runs/p6_bao88``; ``build`` writes
+``drills/big2-deals-v3.json.gz`` and ``drills/big2-puzzles-v4.json``. The hand drills' input
+there is the hk-games pool's 10 ``hand`` rows. Unset, everything is Task 66's.
 """
 
 from __future__ import annotations
@@ -60,26 +68,29 @@ if os.environ.get("BIG2_SITE"):  # a separate build, so a rebuild of this checko
 
 import review36_h36 as R  # noqa: E402
 
-NET72 = "runs/p6_net/selfplay-bao2-h72.pknn"
-R.NET = NET72  # the grader's network (module docstring)
-OUT = ROOT / "runs/p6_bao72"
+H88 = os.environ.get("BIG2_REGRADE") == "88"  # hk-games Task R67 (module docstring)
+TAG = "88" if H88 else "72"
+ALL_LEGAL = H88  # every legal move graded, not only the old options and the top priors
+R.NET = f"runs/p6_net/selfplay-bao2-h{TAG}.pknn"  # the grader's network (module docstring)
+OUT = ROOT / f"runs/p6_bao{TAG}"
 R.OLD = ROOT / "runs/p6_mistakes/review36-h36-history.json"  # the hour-36 regrade is "old" now
-R.OUT = OUT / "review36-bao72.json"
-R.REPORT = OUT / "review36-bao72.md"
+R.OUT = OUT / f"review36-bao{TAG}.json"
+R.REPORT = OUT / f"review36-bao{TAG}.md"
 
-DEALS_V1 = ROOT / "drills/big2-deals-v1.json.gz"
-SPOT_V2 = ROOT / "drills/big2-puzzles-v2.json"
+# the shipped files regraded ("V1"/"V2" are Task 66's names; with H88 they are v2 and v3)
+DEALS_V1 = ROOT / ("drills/big2-deals-v2.json.gz" if H88 else "drills/big2-deals-v1.json.gz")
+SPOT_V2 = ROOT / ("drills/big2-puzzles-v3.json" if H88 else "drills/big2-puzzles-v2.json")
 SPOT_DEEP = ROOT / "runs/p6_mistakes/spot-deep.jsonl"
 HAND_IN = OUT / "hand-drills-in.json"
 TREES_IN = [
     ROOT / "runs/p6_branches/full/trees-h36.jsonl",
     ROOT / "runs/p6_branches/full/trees-h36-new.jsonl",
 ]
-TREES_OUT = OUT / "trees-bao72.jsonl"
-SPOT_OUT = OUT / "spot-bao72.jsonl"
-POOL_OUT = OUT / "pool-bao72.jsonl"
-DEALS_OUT = ROOT / "drills/big2-deals-v2.json.gz"
-SPOT_FILE = ROOT / "drills/big2-puzzles-v3.json"
+TREES_OUT = OUT / f"trees-bao{TAG}.jsonl"
+SPOT_OUT = OUT / f"spot-bao{TAG}.jsonl"
+POOL_OUT = OUT / f"pool-bao{TAG}.jsonl"
+DEALS_OUT = ROOT / ("drills/big2-deals-v3.json.gz" if H88 else "drills/big2-deals-v2.json.gz")
+SPOT_FILE = ROOT / ("drills/big2-puzzles-v4.json" if H88 else "drills/big2-puzzles-v3.json")
 HAND_OUT = OUT / "hand-drills.json"
 COUNTS = OUT / "counts.json"
 REPORT = OUT / "report.md"
@@ -207,7 +218,8 @@ def regrade_tree(job: tuple[dict[str, Any], list[str]]) -> str:
         extra = [x for x in dict.fromkeys(extra) if M._mask(x) in legal]
         tg = time.perf_counter()
         w = carried.weights(n["history"])
-        lab = R.grade(s, w, M._mask(top), zlib.crc32(k.encode()), [M._mask(x) for x in extra])
+        opts = [M._mask(x) for x in extra] + (legal if ALL_LEGAL else [])
+        lab = R.grade(s, w, M._mask(top), zlib.crc32(k.encode()), opts)
         grade_s += time.perf_counter() - tg
         graded += 1
         opened += old_forced
@@ -290,6 +302,7 @@ def solve_spot(c: dict[str, Any]) -> str:
     if len(legal) == 1:
         return json.dumps({**base, "dropped": "forced under the new rules"})
     extra = [M._mask(m["action"]) for m in c["moves"] if M._mask(m["action"]) in legal]
+    extra += sorted(legal) if ALL_LEGAL else []
     pri24 = M.priors(s)
     seed = ds * 1000 + turn * 2
     M.PUCT_REF["iterations"] = MP.DEEP_ITERATIONS
@@ -397,7 +410,7 @@ def solve_position(job: tuple[dict[str, Any], int]) -> str:
                 s,
                 M._mask(old[0]),
                 zlib.crc32(p["id"].encode()) + k,
-                [M._mask(x) for x in old],
+                [M._mask(x) for x in old] + (sorted(legal) if ALL_LEGAL else []),
                 belief="net",
             )  # fmt: skip
             for k in range(seeds)
