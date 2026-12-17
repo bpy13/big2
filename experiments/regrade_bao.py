@@ -500,9 +500,16 @@ def build_deals() -> dict[str, Any]:
     MP.clean_options = with_ev  # the options keep their EVs
     res = MP.build_deals(ts, lines)
     ps = res["puzzles"]
+    from big2._core import format_cards
+    from big2.games.big2 import Rules
+
     for p in ps:
         if p["id"] in old:
             p["prev_elo"] = old[p["id"]]["elo"]
+        # The app engine deals a seed differently (Task 66b, experiments/deals_initial_hands.py):
+        # without the lab's hands, hk-games' import-deals rejects every row (hk-games Task R67b).
+        hands = Rules().new_deal(p["position"]["seed"]).hands
+        p["position"]["initial_hands"] = [format_cards(h).split() for h in hands]
     bad = {p["id"]: e for p in ps if (e := MP.validate_deal(p))}
     if bad:
         raise SystemExit(f"invalid deal puzzles: {dict(list(bad.items())[:3])}")
